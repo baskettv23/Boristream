@@ -97,7 +97,7 @@ interface Datos {
     fun deCategoria(cuenta: Long, tipo: String, cat: String, todo: Boolean): PagingSource<Int, Item>
     @Query("SELECT i.* FROM Item i JOIN Favorito f ON f.cuenta=i.cuenta AND f.tipo=i.tipo AND f.ext=i.ext WHERE i.cuenta=:cuenta AND i.tipo=:tipo AND $VISIBLE ORDER BY f.fecha DESC")
     fun favoritos(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
-    @Query("SELECT i.* FROM Item i WHERE cuenta>0 AND tipo=:tipo AND nombre LIKE '%'||:texto||'%' ESCAPE '\\' AND $VISIBLE ORDER BY cuenta!=:cuenta, orden LIMIT 90")
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND nombre LIKE '%'||:texto||'%' ESCAPE '\\' AND $VISIBLE ORDER BY LENGTH(nombre), orden LIMIT 60")
     suspend fun buscar(cuenta: Long, tipo: String, texto: String, todo: Boolean): List<Item>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE ORDER BY agregado DESC, orden LIMIT 30")
     fun recientes(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
@@ -106,8 +106,8 @@ interface Datos {
     @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun item(cuenta: Long, tipo: String, ext: String): Item?
     @Query("SELECT * FROM Episodio WHERE cuenta=:cuenta AND serie=:serie ORDER BY temporada, numero") suspend fun episodios(cuenta: Long, serie: String): List<Episodio>
     @Query("SELECT cuenta, tipo, COUNT(*) total FROM Item WHERE cuenta>0 GROUP BY cuenta, tipo") fun totales(): Flow<List<Total>>
-    @Query("SELECT i.* FROM Item i WHERE cuenta>0 AND cuenta!=:cuenta AND tipo='vivo' AND nombre LIKE '%'||:palabra||'%' AND $VISIBLE LIMIT 400")
-    suspend fun canalesParecidos(cuenta: Long, palabra: String, todo: Boolean): List<Item>
+    @Query("SELECT i.* FROM Item i WHERE cuenta>0 AND cuenta!=:cuenta AND tipo='vivo' AND nombre LIKE '%'||:palabra||'%' AND nombre LIKE '%'||:otra||'%' AND $VISIBLE LIMIT 5000")
+    suspend fun canalesParecidos(cuenta: Long, palabra: String, otra: String, todo: Boolean): List<Item>
     @Query("SELECT tipo, COUNT(*) total FROM Item WHERE cuenta=:cuenta GROUP BY tipo") fun conteos(cuenta: Long): Flow<List<Conteo>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM Favorito WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext)") fun esFavorito(cuenta: Long, tipo: String, ext: String): Flow<Boolean>

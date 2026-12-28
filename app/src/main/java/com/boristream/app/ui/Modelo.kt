@@ -86,10 +86,13 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     }
 
     val texto = MutableStateFlow("")
+    /** Por tipo; dentro de cada uno, primero el servidor en uso y luego los demás. */
     val resultados: StateFlow<Map<String, List<Item>>> = combine(texto.debounce(350), vista) { t, v -> t.trim() to v }.mapLatest { (t, v) ->
         if (t.length < 2) emptyMap() else {
             val q = t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { d.buscar(v.cuenta, it, q, v.todo) }
+            listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { t2 ->
+                cuentas.value.orEmpty().sortedByDescending { it.id == v.cuenta }.flatMap { c -> d.buscar(c.id, t2, q, v.todo) }
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 

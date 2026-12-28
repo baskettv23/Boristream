@@ -46,14 +46,14 @@ fun Modifier.recordar(m: Modelo, clave: String): Modifier = composed {
 }
 
 @Composable
-private fun FilaItems(m: Modelo, titulo: String, l: List<Item>, deQuien: Boolean = false) {
+private fun FilaItems(m: Modelo, titulo: String, l: List<Item>) {
     if (l.isEmpty()) return
     Column {
         Titulo(titulo, Modifier.padding(horizontal = 20.dp))
         LazyRow(contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(l, { it.id }) { i ->
                 val canal = i.tipo == Tipo.VIVO
-                Tarjeta(i.nombre, i.logo, canal, Modifier.width(if (canal) 180.dp else 130.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), detalle = if (deQuien) m.nombreDe(i.cuenta) else "", largo = { m.favorito(i) }) { m.abrir(i) }
+                Tarjeta(i.nombre, i.logo, canal, Modifier.width(if (canal) 180.dp else 130.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), largo = { m.favorito(i) }) { m.abrir(i) }
             }
         }
     }
@@ -240,9 +240,10 @@ fun PantallaBuscar(m: Modelo) {
         if (campo.trim().length < 2) Vacio(Icons.Default.Search, "Escribe al menos 2 letras.")
         else if (r.isNotEmpty() && r.values.all { it.isEmpty() }) Vacio(Icons.Default.SearchOff, "No encontré nada con ese nombre.")
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (r[Tipo.VIVO].orEmpty().isNotEmpty()) item { FilaItems(m, "Canales", r[Tipo.VIVO].orEmpty(), true) }
-            if (r[Tipo.PELI].orEmpty().isNotEmpty()) item { FilaItems(m, "Películas", r[Tipo.PELI].orEmpty(), true) }
-            if (r[Tipo.SERIE].orEmpty().isNotEmpty()) item { FilaItems(m, "Series", r[Tipo.SERIE].orEmpty(), true) }
+            for ((tipo, titulo) in listOf(Tipo.VIVO to "Canales", Tipo.PELI to "Películas", Tipo.SERIE to "Series"))
+                r[tipo].orEmpty().groupBy { it.cuenta }.forEach { (c, l) ->
+                    item(key = "$tipo$c") { FilaItems(m, listOf(titulo, m.nombreDe(c)).filter { it.isNotEmpty() }.joinToString(" · "), l) }
+                }
         }
     }
 }

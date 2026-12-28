@@ -267,9 +267,10 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
     /** El mismo canal en los otros servidores de la persona. */
     suspend fun enOtros(cuenta: Long, nombre: String, todo: Boolean): List<Pair<Cuenta, Item>> = withContext(Dispatchers.IO) {
         val clave = M3u.canal(nombre)
-        val palabra = nombre.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 && M3u.canal(it).isNotEmpty() && M3u.canal(it) in clave }.maxByOrNull { it.length }
-        if (clave.length < 2 || palabra == null) return@withContext emptyList()
-        datos.canalesParecidos(cuenta, palabra, todo).filter { M3u.canal(it.nombre) == clave }
+        val palabras = nombre.split(Regex("[^\\p{L}\\p{N}]+")).filter { M3u.canal(it).isNotEmpty() && M3u.canal(it) in clave }.sortedByDescending { it.length }
+        if (clave.length < 2 || palabras.isEmpty()) return@withContext emptyList()
+        // La más larga y la más corta (suele ser el número) reducen mucho la búsqueda en listas enormes.
+        datos.canalesParecidos(cuenta, palabras.first(), palabras.last(), todo).filter { M3u.canal(it.nombre) == clave }
             .groupBy { it.cuenta }.mapNotNull { (id, l) -> datos.cuenta(id)?.let { it to l.first() } }
     }
 

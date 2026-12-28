@@ -125,7 +125,7 @@ fun Opcion(texto: String, activa: Boolean, m: Modifier = Modifier, icono: ImageV
 /** Póster (películas, series) o tarjeta de canal. */
 @Composable
 fun Tarjeta(
-    nombre: String, logo: String, canal: Boolean, m: Modifier = Modifier, avance: Float = 0f, detalle: String = "", largo: (() -> Unit)? = null, alPulsar: () -> Unit,
+    nombre: String, logo: String, canal: Boolean, m: Modifier = Modifier, avance: Float = 0f, largo: (() -> Unit)? = null, alPulsar: () -> Unit,
 ) {
     Column(m.pulsable(RoundedCornerShape(12.dp), largo = largo, alPulsar = alPulsar).background(Superficie)) {
         Box(Modifier.fillMaxWidth().aspectRatio(if (canal) 16f / 9 else 2f / 3).background(Alta), Alignment.Center) {
@@ -138,7 +138,6 @@ fun Tarjeta(
             if (avance > 0) LinearProgressIndicator({ avance }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp), Coral, Color(0x88000000), gapSize = 0.dp, drawStopIndicator = {})
         }
         Text(nombre, Modifier.padding(10.dp, 8.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-        if (detalle.isNotEmpty()) Text(detalle, Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp), color = Turquesa, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
