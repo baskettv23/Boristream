@@ -1,0 +1,68 @@
+"""Servidor Xtream falso con video generado, solo para las pruebas automáticas."""
+import json, os, subprocess, sys, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+D = "/tmp/medios"
+def ff(*a): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True)
+def preparar():
+    os.makedirs(D, exist_ok=True)
+    e = ["-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=90", "-f", "lavfi", "-i", "sine=440:d=90"]
+    h = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "50", "-c:a", "aac"]
+    ff(*e, *h, f"{D}/a.ts"); ff(*e, *h, "-movflags", "+faststart", f"{D}/a.mp4")
+    ff(*e, "-c:v", "wmv2", "-c:a", "wmav2", f"{D}/b.wmv")
+    for i, c in enumerate(["teal", "coral", "purple", "orange", "green", "navy"]):
+        ff("-f", "lavfi", "-i", f"color={c}:s=300x450:d=1", "-frames:v", "1", f"{D}/{i}.png")
+
+H = "http://10.0.2.2:8099"
+def cat(*n): return [dict(category_id=str(i + 1), category_name=x, parent_id=0) for i, x in enumerate(n)]
+def img(i): return f"{H}/img/{i % 6}.png"
+VIVO = [dict(num=i, name=f"Canal Prueba {i}", stream_type="live", stream_id=i, stream_icon=img(i), category_id=str(i % 3 + 1), added="1700000000") for i in range(1, 2501)]
+PELI = [dict(name=f"Película {i}", stream_id=i, stream_icon=img(i), rating=7.5, category_id=str(i % 3 + 1), added=str(1700000000 + i), container_extension="wmv" if i == 119 else "mp4") for i in range(1, 121)]
+SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category_id="1", last_modified="1700000000") for i in range(1, 21)]
+def api(q):
+    a = q.get("action", [""])[0]
+    if q.get("username") != ["prueba"] or q.get("password") != ["clave123"]: return {"user_info": {"auth": 0}}
+    return {"": {"user_info": {"auth": 1, "status": "Active", "exp_date": "1893456000"}, "server_info": {}},
+        "get_live_categories": cat("Noticias", "Deportes", "Adultos XXX"), "get_live_streams": VIVO,
+        "get_vod_categories": cat("Acción", "Comedia", "Adultos +18"), "get_vod_streams": PELI,
+        "get_series_categories": cat("Drama"), "get_series": SERIE,
+        "get_vod_info": {"info": {"plot": "Una historia inventada para probar la ficha.", "genre": "Acción", "releasedate": "2026-01-02", "rating": "7.5", "cast": "Actriz Uno, Actor Dos", "backdrop_path": [img(5)]}},
+        "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 5)] for t in (1, 2)}},
+    }.get(a, [])
+
+class S(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, f, *a): print(time.strftime("%X"), f % a, flush=True)
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path == "/player_api.php": return self.dar(json.dumps(api(parse_qs(u.query))).encode(), "application/json")
+        if u.path == "/lista.m3u":
+            t = "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="Grupo {i%4}",M3U Canal {i}\n{H}/live/prueba/clave123/{i}.ts\n' for i in range(1, 41))
+            t += "".join(f'#EXTINF:-1 tvg-logo="{img(1)}" group-title="Novelas",La Casa S01E0{i}\n{H}/series/prueba/clave123/{i}.mp4\n' for i in range(1, 4))
+            return self.dar(t.encode(), "audio/x-mpegurl")
+        if u.path.startswith("/img/"): return self.archivo(u.path[5:], "image/png")
+        p = u.path.split("/")
+        if len(p) == 5 and p[2:4] == ["prueba", "clave123"]:
+            ext = p[4].split(".")[-1]
+            return self.archivo({"ts": "a.ts", "mp4": "a.mp4", "wmv": "b.wmv"}.get(ext, "no"), "video/mp2t" if ext == "ts" else "video/mp4")
+        self.send_error(404)
+    def dar(self, b, t):
+        self.send_response(200); self.send_header("Content-Type", t); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def archivo(self, n, t):
+        f = f"{D}/{n}"
+        if not os.path.isfile(f): return self.send_error(404)
+        z = os.path.getsize(f); a, b = 0, z - 1; r = self.headers.get("Range")
+        if r: x, y = r.split("=")[1].split("-"); a = int(x or 0); b = int(y) if y else b
+        self.send_response(206 if r else 200); self.send_header("Content-Type", t); self.send_header("Accept-Ranges", "bytes")
+        if r: self.send_header("Content-Range", f"bytes {a}-{b}/{z}")
+        self.send_header("Content-Length", str(b - a + 1)); self.end_headers()
+        with open(f, "rb") as h:
+            h.seek(a); q = b - a + 1
+            try:
+                while q > 0:
+                    d = h.read(min(65536, q)); self.wfile.write(d); q -= len(d)
+            except OSError: self.close_connection = True
+
+if "--preparar" in sys.argv: preparar()
+else: ThreadingHTTPServer(("0.0.0.0", 8099), S).serve_forever()

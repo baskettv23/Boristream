@@ -1,0 +1,104 @@
+"""Usa la app como una persona: entra, navega, reproduce, bloquea y comprueba."""
+import re, subprocess, sys, time, html
+fallos = []; n = 0
+def adb(*a, b=False):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=60); return r.stdout if b else r.stdout.decode(errors="replace")
+def sh(c): return adb("shell", c)
+def foto(t):
+    global n; n += 1; open(f"capturas/{n:02d}-{t}.png", "wb").write(adb("exec-out", "screencap", "-p", b=True))
+def nodos():
+    for _ in range(4):
+        x = adb("exec-out", "uiautomator dump /dev/tty")
+        if "<node" in x:
+            l = []
+            for m in re.finditer(r"<node ([^>]*)>", x):
+                a = dict(re.findall(r'([\w-]+)="([^"]*)"', m[1])); c = list(map(int, re.findall(r"-?\d+", a["bounds"])))
+                l.append((html.unescape(a["text"] or a["content-desc"]), a["class"], ((c[0] + c[2]) // 2, (c[1] + c[3]) // 2), a.get("focused") == "true"))
+            return l
+        time.sleep(1)
+    return []
+def buscar(t, exacto=True): return next((x for x in nodos() if (x[0] == t if exacto else t in x[0])), None)
+def esperar(t, s=25, exacto=True):
+    f = time.time() + s
+    while time.time() < f:
+        x = buscar(t, exacto)
+        if x: return x
+        time.sleep(.7)
+def ver(t, s=25, exacto=True):
+    x = esperar(t, s, exacto); print(("OK   " if x else "FALLA"), "aparece:", t, flush=True)
+    if not x: fallos.append(t); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
+    return x
+def nohay(t, exacto=False):
+    x = buscar(t, exacto); print(("FALLA" if x else "OK   "), "escondido:", t, flush=True)
+    if x: fallos.append("no debía verse: " + t); foto("falla")
+def tocar(t, s=25, exacto=True, largo=False):
+    x = ver(t, s, exacto)
+    if x:
+        a, b = x[2]; sh(f"input swipe {a} {b} {a} {b} 900" if largo else f"input tap {a} {b}"); time.sleep(1.2)
+def tecla(*k):
+    for x in k: sh(f"input keyevent {x}"); time.sleep(.35)
+def escribir(i, t):
+    c = [x for x in nodos() if "EditText" in x[1]]
+    a, b = c[i][2]; sh(f"input tap {a} {b}"); time.sleep(.8); sh(f"input text '{t}'"); time.sleep(.5)
+def pin(p):
+    for c in p: tocar(c)
+def vivo():
+    p = "com.boristream.app" in sh("dumpsys window | grep mCurrentFocus"); print("OK   " if p else "FALLA", "app abierta", flush=True)
+    if not p: fallos.append("la app se cerró")
+def servido(t):
+    x = t in open("capturas/servidor.txt").read(); print("OK   " if x else "FALLA", "el servidor recibió", t, flush=True)
+    if not x: fallos.append("sin pedido " + t)
+def avanza(motor):
+    """Reproduce de verdad: dos fotos separadas deben ser distintas."""
+    time.sleep(7); a = adb("exec-out", "screencap", "-p", b=True); time.sleep(2); b = adb("exec-out", "screencap", "-p", b=True)
+    print("OK   " if a != b else "FALLA", "video en movimiento:", motor, flush=True)
+    if a == b: fallos.append("video quieto: " + motor)
+
+sh("am start -n com.boristream.app/.MainActivity")
+ver("Xtream", 60); foto("entrada")
+escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala"); tecla(111)
+tocar("Entrar"); ver("Usuario o clave incorrectos."); foto("clave-mala")
+escribir(3, "x"); tecla(123, *[67] * 6); sh("input text clave123"); tecla(111); tocar("Entrar")
+ver("Películas recientes", 90); ver("2,500 canales", 5, False); foto("inicio")
+tocar("TV"); ver("Canal Prueba 1"); foto("tv")
+tocar("Todas"); ver("Adultos XXX"); foto("categorias"); tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
+tocar("Canal Prueba 4", largo=True); ver("Añadido a favoritos.", 4)
+tocar("Canal Prueba 4"); avanza("canal con ExoPlayer"); foto("canal"); servido("/live/prueba/clave123/4.ts"); vivo()
+tecla(4); time.sleep(6); tecla(19); time.sleep(4); servido("/live/prueba/clave123/7.ts"); foto("zapping")
+for _ in range(3):
+    if buscar("Películas"): break
+    tecla(4); time.sleep(1.5)
+tocar("Películas"); tocar("Película 1"); ver("Una historia inventada para probar la ficha."); foto("ficha")
+tocar("Ver"); avanza("película con ExoPlayer"); time.sleep(9); foto("pelicula"); vivo()
+for _ in range(3):
+    if buscar("Seguir en", False): break
+    tecla(4); time.sleep(1.5)
+ver("Seguir en", 10, False); tecla(4)
+tocar("Buscar"); escribir(0, "119"); tecla(111); tocar("Película 119"); tocar("Ver")
+time.sleep(4); avanza("WMV pasa a VLC"); foto("vlc"); vivo()
+for _ in range(3):
+    if buscar("Favorito"): break
+    tecla(4); time.sleep(1.5)
+tecla(4)
+tocar("Series"); tocar("Serie 1"); ver("1. Capítulo 1"); foto("serie"); tocar("Temporada 2"); tocar("2. Capítulo 2"); avanza("episodio"); servido("/series/prueba/clave123/202.mp4"); foto("episodio")
+time.sleep(6)
+for _ in range(3):
+    if buscar("Seguir T2 E2"): break
+    tecla(4); time.sleep(1.5)
+ver("Seguir T2 E2"); tecla(4)
+tocar("Inicio"); ver("Seguir viendo"); foto("inicio-lleno")
+# control parental
+tocar("Ajustes"); foto("ajustes"); tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 6)
+tocar("TV"); tocar("Deportes"); tocar("Todas"); ver("Canal Prueba 1"); nohay("Canal Prueba 2", True); foto("oculto")
+tocar("Todas"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
+# enlace M3U como segunda cuenta
+tocar("Ajustes"); tocar("Añadir otra cuenta"); tocar("Enlace M3U"); escribir(1, "http://10.0.2.2:8099/lista.m3u"); tecla(111); tocar("Entrar")
+ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
+# pantalla de TV con control remoto
+sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
+sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3)
+tecla(61); foto("tv-inicio"); tecla(20, 20, 23); time.sleep(2); foto("tv-foco"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla"); tecla(23); time.sleep(6); foto("tv-reproductor"); vivo()
+sh("wm size reset"); sh("wm density reset")
+f = adb("logcat", "-d", "-b", "crash")
+if "com.boristream.app" in f: fallos.append("hubo un cierre inesperado"); print(f[-3000:])
+print("\nRESULTADO:", "TODO BIEN" if not fallos else fallos); sys.exit(bool(fallos))

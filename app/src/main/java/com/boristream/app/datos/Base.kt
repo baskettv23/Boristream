@@ -1,0 +1,154 @@
+package com.boristream.app.datos
+
+import android.content.Context
+import androidx.paging.PagingSource
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+object Tipo {
+    const val VIVO = "vivo"
+    const val PELI = "peli"
+    const val SERIE = "serie"
+    const val EPISODIO = "episodio"
+}
+
+/** [secreto] es la dirección, usuario y clave cifrados con el Keystore de Android. */
+@Entity
+data class Cuenta(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
+    val xtream: Boolean,
+    val secreto: String,
+    val sincronizada: Long = 0,
+    val vence: Long = 0,
+)
+
+@Entity(primaryKeys = ["cuenta", "tipo", "cat"])
+data class Categoria(
+    val cuenta: Long, val tipo: String, val cat: String,
+    val nombre: String, val orden: Int, val bloqueada: Boolean,
+)
+
+/** Lo que el usuario bloqueó o desbloqueó a mano; sobrevive a las sincronizaciones. */
+@Entity(primaryKeys = ["cuenta", "tipo", "cat"])
+data class Bloqueo(val cuenta: Long, val tipo: String, val cat: String, val bloqueada: Boolean)
+
+@Entity(indices = [Index("cuenta", "tipo", "ext", unique = true), Index("cuenta", "tipo", "cat", "orden")])
+data class Item(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val cuenta: Long, val tipo: String, val ext: String,
+    val nombre: String, val logo: String, val cat: String,
+    val orden: Int,
+    val url: String = "", val formato: String = "", val nota: String = "", val agregado: Long = 0,
+)
+
+/** Episodios de listas M3U. En Xtream se piden al abrir la serie. */
+@Entity(indices = [Index("cuenta", "serie")])
+data class Episodio(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val cuenta: Long, val serie: String, val ext: String,
+    val temporada: Int, val numero: Int, val nombre: String,
+    val url: String = "", val formato: String = "",
+)
+
+@Entity(primaryKeys = ["cuenta", "tipo", "ext"])
+data class Favorito(val cuenta: Long, val tipo: String, val ext: String, val fecha: Long)
+
+@Entity(primaryKeys = ["cuenta", "tipo", "ext"])
+data class Progreso(
+    val cuenta: Long, val tipo: String, val ext: String,
+    val nombre: String, val logo: String, val cat: String,
+    val serie: String, val posicion: Long, val duracion: Long, val fecha: Long,
+)
+
+data class Conteo(val tipo: String, val total: Int)
+
+private const val VISIBLE = """(:todo OR NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta
+    AND c.tipo=i.tipo AND c.cat=i.cat AND c.bloqueada))"""
+
+@Dao
+interface Datos {
+    @Query("SELECT * FROM Cuenta ORDER BY id") fun cuentas(): Flow<List<Cuenta>>
+    @Query("SELECT * FROM Cuenta WHERE id=:id") suspend fun cuenta(id: Long): Cuenta?
+    @Insert suspend fun guardar(c: Cuenta): Long
+    @Query("UPDATE Cuenta SET sincronizada=:fecha, vence=:vence WHERE id=:id") suspend fun marcar(id: Long, fecha: Long, vence: Long)
+
+    @Query("SELECT * FROM Categoria WHERE cuenta=:cuenta AND tipo=:tipo ORDER BY orden") fun categorias(cuenta: Long, tipo: String): Flow<List<Categoria>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ponerCategorias(l: List<Categoria>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ponerItems(l: List<Item>)
+    @Insert suspend fun ponerEpisodios(l: List<Episodio>)
+
+    @Query("SELECT * FROM Bloqueo WHERE cuenta=:cuenta") suspend fun bloqueos(cuenta: Long): List<Bloqueo>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun ponerBloqueo(b: Bloqueo)
+    @Query("UPDATE Categoria SET bloqueada=:si WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat") suspend fun bloquearCat(cuenta: Long, tipo: String, cat: String, si: Boolean)
+    @Transaction suspend fun bloquear(b: Bloqueo) { ponerBloqueo(b); bloquearCat(b.cuenta, b.tipo, b.cat, b.bloqueada) }
+
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE ORDER BY orden")
+    fun todos(cuenta: Long, tipo: String, todo: Boolean): PagingSource<Int, Item>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat AND $VISIBLE ORDER BY orden")
+    fun deCategoria(cuenta: Long, tipo: String, cat: String, todo: Boolean): PagingSource<Int, Item>
+    @Query("SELECT i.* FROM Item i JOIN Favorito f ON f.cuenta=i.cuenta AND f.tipo=i.tipo AND f.ext=i.ext WHERE i.cuenta=:cuenta AND i.tipo=:tipo AND $VISIBLE ORDER BY f.fecha DESC")
+    fun favoritos(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND nombre LIKE '%'||:texto||'%' ESCAPE '\\' AND $VISIBLE ORDER BY orden LIMIT 60")
+    suspend fun buscar(cuenta: Long, tipo: String, texto: String, todo: Boolean): List<Item>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE ORDER BY agregado DESC, orden LIMIT 30")
+    fun recientes(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo='vivo' AND cat=:cat ORDER BY orden LIMIT 3000")
+    suspend fun canales(cuenta: Long, cat: String): List<Item>
+    @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun item(cuenta: Long, tipo: String, ext: String): Item?
+    @Query("SELECT * FROM Episodio WHERE cuenta=:cuenta AND serie=:serie ORDER BY temporada, numero") suspend fun episodios(cuenta: Long, serie: String): List<Episodio>
+    @Query("SELECT tipo, COUNT(*) total FROM Item WHERE cuenta=:cuenta GROUP BY tipo") fun conteos(cuenta: Long): Flow<List<Conteo>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM Favorito WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext)") fun esFavorito(cuenta: Long, tipo: String, ext: String): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM Favorito WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext)") suspend fun hayFavorito(cuenta: Long, tipo: String, ext: String): Boolean
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun ponerFavorito(f: Favorito)
+    @Query("DELETE FROM Favorito WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun quitarFavorito(cuenta: Long, tipo: String, ext: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun ponerProgreso(p: Progreso)
+    @Query("SELECT * FROM Progreso WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun progreso(cuenta: Long, tipo: String, ext: String): Progreso?
+    @Query("SELECT * FROM Progreso WHERE cuenta=:cuenta AND serie=:serie") fun progresoSerie(cuenta: Long, serie: String): Flow<List<Progreso>>
+    @Query("DELETE FROM Progreso WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun quitarProgreso(cuenta: Long, tipo: String, ext: String)
+    @Query("DELETE FROM Progreso WHERE cuenta=:cuenta") suspend fun borrarHistorial(cuenta: Long)
+    @Query("""SELECT * FROM Progreso p WHERE cuenta=:cuenta AND tipo!='vivo' AND (:todo OR NOT EXISTS(SELECT 1 FROM Categoria c
+        WHERE c.cuenta=p.cuenta AND c.cat=p.cat AND c.bloqueada AND c.tipo=CASE p.tipo WHEN 'episodio' THEN 'serie' ELSE p.tipo END))
+        ORDER BY fecha DESC LIMIT 40""")
+    fun seguirViendo(cuenta: Long, todo: Boolean): Flow<List<Progreso>>
+    @Query("SELECT i.* FROM Item i JOIN Progreso p ON p.cuenta=i.cuenta AND p.tipo=i.tipo AND p.ext=i.ext WHERE i.cuenta=:cuenta AND i.tipo='vivo' AND $VISIBLE ORDER BY p.fecha DESC LIMIT 20")
+    fun ultimosCanales(cuenta: Long, todo: Boolean): Flow<List<Item>>
+
+    // La sincronización escribe en la cuenta "-id" y al terminar la cambia de golpe:
+    // si algo falla a mitad, la lista anterior queda intacta.
+    @Query("DELETE FROM Categoria WHERE cuenta=:c AND tipo=:tipo") suspend fun borrarCats(c: Long, tipo: String)
+    @Query("DELETE FROM Item WHERE cuenta=:c AND tipo=:tipo") suspend fun borrarItems(c: Long, tipo: String)
+    @Query("DELETE FROM Episodio WHERE cuenta=:c") suspend fun borrarEpisodios(c: Long)
+    @Query("UPDATE Categoria SET cuenta=:c WHERE cuenta=-:c AND tipo=:tipo") suspend fun pasarCats(c: Long, tipo: String)
+    @Query("UPDATE Item SET cuenta=:c WHERE cuenta=-:c AND tipo=:tipo") suspend fun pasarItems(c: Long, tipo: String)
+    @Query("UPDATE Episodio SET cuenta=:c WHERE cuenta=-:c") suspend fun pasarEpisodios(c: Long)
+
+    @Transaction suspend fun publicar(c: Long, tipo: String) {
+        borrarCats(c, tipo); borrarItems(c, tipo); pasarCats(c, tipo); pasarItems(c, tipo)
+        if (tipo == Tipo.SERIE) { borrarEpisodios(c); pasarEpisodios(c) }
+    }
+    @Transaction suspend fun vaciar(c: Long) {
+        for (t in listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE)) { borrarCats(c, t); borrarItems(c, t) }
+        borrarEpisodios(c)
+    }
+    @Query("DELETE FROM Favorito WHERE cuenta=:c") suspend fun borrarFavoritos(c: Long)
+    @Query("DELETE FROM Bloqueo WHERE cuenta=:c") suspend fun borrarBloqueos(c: Long)
+    @Query("DELETE FROM Cuenta WHERE id=:c") suspend fun borrarFilaCuenta(c: Long)
+    @Transaction suspend fun borrarCuenta(c: Long) {
+        vaciar(c); vaciar(-c); borrarHistorial(c); borrarFavoritos(c); borrarBloqueos(c); borrarFilaCuenta(c)
+    }
+}
+
+@Database(
+    entities = [Cuenta::class, Categoria::class, Bloqueo::class, Item::class, Episodio::class, Favorito::class, Progreso::class],
+    version = 1, exportSchema = false,
+)
+abstract class Base : RoomDatabase() {
+    abstract fun datos(): Datos
+
+    companion object {
+        fun crear(c: Context) = Room.databaseBuilder(c, Base::class.java, "boristream.db").build()
+    }
+}

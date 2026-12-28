@@ -1,0 +1,340 @@
+package com.boristream.app.player
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.boristream.app.App
+import com.boristream.app.datos.*
+import com.boristream.app.ui.*
+import kotlinx.coroutines.*
+
+/** Algo que se puede reproducir. En los episodios [serie] es el id de la serie. */
+data class Pase(
+    val cuenta: Long, val tipo: String, val ext: String, val nombre: String, val logo: String,
+    val cat: String, val url: String, val formato: String, val serie: String = "", val nombreSerie: String = "",
+)
+
+object Cola { var pases: List<Pase> = emptyList(); var indice = 0 }
+
+class PlayerActivity : ComponentActivity(), Motor.Oyente {
+    private val app get() = application as App
+    private lateinit var marco: FrameLayout
+    private var motor: Motor? = null
+    private var tarea: Job? = null
+    private var intentos = 0
+    private var restante = 0L
+    private var visible = false
+
+    private var pase by mutableStateOf<Pase?>(null)
+    private var cargando by mutableStateOf(true)
+    private var sonando by mutableStateOf(true)
+    private var error by mutableStateOf<String?>(null)
+    private var controles by mutableStateOf(true)
+    private var toque by mutableIntStateOf(0)
+    private var posicion by mutableLongStateOf(0L)
+    private var duracion by mutableLongStateOf(0L)
+    private var velocidad by mutableFloatStateOf(1f)
+    private var aspecto by mutableIntStateOf(0)
+    private var hoja by mutableStateOf(false)
+    private val vivo get() = pase?.tipo == Tipo.VIVO
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        if (Cola.pases.isEmpty()) { finish(); return }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        marco = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+        setContent { Tema { Pantalla() } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        if (Cola.pases.isNotEmpty()) { pase = null; ir(Cola.indice) }
+        lifecycleScope.launch {
+            var n = 0
+            while (visible) {
+                delay(500)
+                motor?.let { posicion = it.posicion; duracion = it.duracion }
+                // Tras un minuto estable se perdonan los fallos anteriores.
+                if (!cargando && error == null && ++n % 120 == 0) intentos = 0
+                if (n % 20 == 19) guardar()
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        guardar(); visible = false; tarea?.cancel(); quitarMotor()
+    }
+
+    private fun quitarMotor() { motor?.soltar(); motor = null; marco.removeAllViews() }
+
+    private fun ir(i: Int) {
+        val p = Cola.pases.getOrNull(i) ?: return
+        if (pase != null) guardar()
+        Cola.indice = i; pase = p; intentos = 0; restante = 0; posicion = 0; duracion = 0; velocidad = 1f
+        mostrar()
+        tarea?.cancel()
+        tarea = lifecycleScope.launch {
+            // Al pasar canales rápido no se abre cada uno.
+            if (motor != null && p.tipo == Tipo.VIVO) { motor?.pausar(); cargando = true; delay(350) }
+            val g = withContext(Dispatchers.IO) { app.repo.datos.progreso(p.cuenta, p.tipo, p.ext) }
+            restante = if (p.tipo == Tipo.VIVO) 0 else g?.posicion ?: 0
+            if (p.tipo == Tipo.VIVO) guardar()
+            abrir(app.ajustes.primeroVlc.value)
+        }
+    }
+
+    private suspend fun abrir(vlc: Boolean) {
+        val p = pase ?: return
+        error = null; cargando = true
+        try {
+            val url = app.repo.enlace(p.cuenta, p.tipo, p.ext, p.url, p.formato, app.ajustes.formatoVivo.value)
+            if (!visible) return
+            quitarMotor()
+            val m = if (vlc) MotorVlc(this, this) else MotorExo(this, this)
+            motor = m
+            marco.addView(m.vista, FrameLayout.LayoutParams(-1, -1))
+            m.aspecto(aspecto)
+            m.abrir(url, restante)
+            if (velocidad != 1f) m.velocidad(velocidad)
+        } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+            cargando = false; error = Repositorio.mensaje(e)
+        }
+    }
+
+    override fun alEstado(cargando: Boolean, sonando: Boolean) { this.cargando = cargando; this.sonando = sonando }
+
+    override fun alFallar() {
+        val m = motor ?: return
+        if (!vivo && m.posicion > 0) restante = m.posicion
+        val eraVlc = m is MotorVlc
+        intentos++
+        tarea?.cancel()
+        tarea = lifecycleScope.launch {
+            // Primero el otro reproductor; en vivo, además, se reintenta unas veces.
+            if (intentos <= if (vivo) 5 else 1) {
+                cargando = true
+                if (intentos > 1) delay(2_000)
+                abrir(!eraVlc)
+            } else {
+                quitarMotor(); cargando = false; mostrar()
+                error = if (vivo) "Este canal no responde ahora mismo." else "No se pudo reproducir este video."
+            }
+        }
+    }
+
+    override fun alTerminar() {
+        if (vivo) return alFallar()
+        val p = pase ?: return
+        // Un corte de red puede parecer el final.
+        if (duracion > 0 && posicion < duracion * 0.9 && intentos == 0) return alFallar()
+        app.alcance.launch { app.repo.datos.quitarProgreso(p.cuenta, p.tipo, p.ext) }
+        pase = null
+        if (p.tipo == Tipo.EPISODIO && Cola.indice + 1 < Cola.pases.size) lifecycleScope.launch { ir(Cola.indice + 1) } else finish()
+    }
+
+    private fun guardar() {
+        val p = pase ?: return
+        val pos = motor?.posicion ?: 0
+        val dur = motor?.duracion ?: 0
+        val ahora = System.currentTimeMillis()
+        val g = Progreso(p.cuenta, p.tipo, p.ext, if (p.nombreSerie.isEmpty()) p.nombre else "${p.nombreSerie} · ${p.nombre}", p.logo, p.cat, p.serie, pos, dur, ahora)
+        app.alcance.launch {
+            when {
+                p.tipo == Tipo.VIVO -> app.repo.datos.ponerProgreso(g.copy(posicion = 0, duracion = 0))
+                dur <= 0 || pos < 10_000 -> {}
+                pos > dur * 0.95 -> app.repo.datos.quitarProgreso(p.cuenta, p.tipo, p.ext)
+                else -> app.repo.datos.ponerProgreso(g)
+            }
+        }
+    }
+
+    private fun mostrar() { controles = true; toque++ }
+    private fun saltar(ms: Long) {
+        val m = motor ?: return
+        if (duracion <= 0) return
+        val a = (m.posicion + ms).coerceIn(0, (duracion - 1000).coerceAtLeast(0)); m.irA(a); posicion = a; mostrar()
+    }
+    private fun alternar() { motor?.let { if (it.sonando) it.pausar() else it.seguir() }; mostrar() }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        val baja = e.action == KeyEvent.ACTION_DOWN
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> { if (baja && e.repeatCount == 0) alternar(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (baja) motor?.seguir(); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> { if (baja) motor?.pausar(); return true }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (baja) saltar(30_000); return true }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { if (baja) saltar(-10_000); return true }
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> { if (baja) ir(Cola.indice + 1); return true }
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { if (baja) ir(Cola.indice - 1); return true }
+        }
+        if (!controles && !hoja) {
+            val usada = when (e.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_MENU -> {
+                    // Se abre al soltar para que la misma pulsación no active un botón.
+                    if (!baja) mostrar(); true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> { if (baja) { if (vivo) ir(Cola.indice + 1) else mostrar() }; true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { if (baja) { if (vivo) ir(Cola.indice - 1) else mostrar() }; true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { if (baja) { if (vivo) mostrar() else saltar(10_000) }; true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { if (baja) { if (vivo) mostrar() else saltar(-10_000) }; true }
+                else -> false
+            }
+            if (usada) return true
+        } else if (baja) toque++
+        return super.dispatchKeyEvent(e)
+    }
+
+    @Composable
+    private fun Pantalla() {
+        Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+            detectTapGestures(onTap = { if (controles && error == null) controles = false else mostrar() },
+                onDoubleTap = { p -> saltar(if (p.x > size.width / 2) 10_000 else -10_000) })
+        }) {
+            AndroidView({ marco }, Modifier.fillMaxSize())
+            if (cargando && error == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Turquesa)
+            LaunchedEffect(toque, controles, hoja, sonando, error) {
+                if (controles && !hoja && sonando && error == null) { delay(5_000); controles = false }
+            }
+            BackHandler(hoja || (controles && error == null)) { if (hoja) hoja = false else controles = false }
+            if (controles) Controles()
+            if (hoja) Opciones()
+        }
+    }
+
+    @Composable
+    private fun BoxScope.Controles() {
+        val p = pase ?: return
+        val foco = remember { FocusRequester() }
+        LaunchedEffect(error, hoja) { if (!hoja) { withFrameNanos { }; runCatching { foco.requestFocus() } } }
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).padding(20.dp, 16.dp, 20.dp, 32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, "Volver") { finish() }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(p.nombre, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = if (vivo) "EN VIVO" else p.nombreSerie
+                if (sub.isNotEmpty()) Text(sub, color = if (vivo) Coral else Suave, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        error?.let { e ->
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.CloudOff, null, tint = Coral, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(8.dp)); Text(e); Spacer(Modifier.height(16.dp))
+                Boton("Reintentar", Modifier.focusRequester(foco)) {
+                    intentos = 0; tarea?.cancel(); tarea = lifecycleScope.launch { abrir(app.ajustes.primeroVlc.value) }
+                }
+            }
+            return
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000)))).padding(24.dp, 40.dp, 24.dp, 16.dp),
+        ) {
+            if (!vivo && duracion > 0) {
+                var arrastre by remember { mutableStateOf<Float?>(null) }
+                Slider(
+                    arrastre ?: (posicion.toFloat() / duracion).coerceIn(0f, 1f),
+                    { arrastre = it; toque++ },
+                    onValueChangeFinished = { arrastre?.let { motor?.irA((it * duracion).toLong()); posicion = (it * duracion).toLong() }; arrastre = null },
+                    colors = SliderDefaults.colors(thumbColor = Coral, activeTrackColor = Coral, inactiveTrackColor = Color(0x55FFFFFF)),
+                    modifier = Modifier.height(28.dp).sinFocoTv(),
+                )
+                Text("${reloj(arrastre?.let { (it * duracion).toLong() } ?: posicion)} / ${reloj(duracion)}", style = MaterialTheme.typography.bodySmall, color = Suave)
+                Spacer(Modifier.height(6.dp))
+            }
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                val varios = Cola.pases.size > 1
+                if (varios) BotonIcono(Icons.Default.SkipPrevious, if (vivo) "Canal anterior" else "Anterior") { ir(Cola.indice - 1) }
+                if (!vivo) BotonIcono(Icons.Default.Replay10, "Atrás 10 segundos") { saltar(-10_000) }
+                BotonIcono(if (sonando) Icons.Default.Pause else Icons.Default.PlayArrow, if (sonando) "Pausa" else "Reproducir", Modifier.focusRequester(foco), grande = true) { alternar() }
+                if (!vivo) BotonIcono(Icons.Default.Forward10, "Adelante 10 segundos") { saltar(10_000) }
+                if (varios) BotonIcono(Icons.Default.SkipNext, if (vivo) "Canal siguiente" else "Siguiente") { ir(Cola.indice + 1) }
+                BotonIcono(Icons.Default.AspectRatio, "Tamaño: " + listOf("Ajustar", "Recortar", "Estirar")[aspecto]) { aspecto = (aspecto + 1) % 3; motor?.aspecto(aspecto) }
+                BotonIcono(Icons.Default.Tune, "Opciones") { hoja = true }
+            }
+        }
+    }
+
+    @Composable
+    private fun BoxScope.Opciones() {
+        val m = motor ?: return
+        var vuelta by remember { mutableIntStateOf(0) }
+        val audios = remember(vuelta) { m.audios() }
+        val subs = remember(vuelta) { m.subtitulos() }
+        val foco = remember { FocusRequester() }
+        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { foco.requestFocus() } }
+        LaunchedEffect(vuelta) { if (vuelta % 2 == 1) { delay(400); vuelta++ } }
+        Column(
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(320.dp).background(Superficie)
+                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(20.dp),
+            Arrangement.spacedBy(6.dp),
+        ) {
+            Titulo("Reproductor")
+            Opcion("Usar ${if (m is MotorVlc) "ExoPlayer" else "VLC"}", false, Modifier.focusRequester(foco)) {
+                hoja = false; if (!vivo) restante = m.posicion
+                tarea?.cancel(); tarea = lifecycleScope.launch { abrir(m !is MotorVlc) }
+            }
+            if (audios.isNotEmpty()) { Titulo("Audio"); audios.forEach { a -> Opcion(a.nombre, a.activa) { m.ponerAudio(a.id); vuelta++ } } }
+            if (subs.isNotEmpty()) {
+                Titulo("Subtítulos")
+                Opcion("Sin subtítulos", subs.none { it.activa }) { m.ponerSubtitulo(null); vuelta++ }
+                subs.forEach { a -> Opcion(a.nombre, a.activa) { m.ponerSubtitulo(a.id); vuelta++ } }
+            }
+            if (!vivo) {
+                Titulo("Velocidad")
+                listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> Opcion("${v}x", v == velocidad) { velocidad = v; m.velocidad(v) } }
+            }
+        }
+    }
+
+    companion object {
+        fun abrir(c: Context, pases: List<Pase>, indice: Int) {
+            Cola.pases = pases; Cola.indice = indice.coerceAtLeast(0)
+            c.startActivity(Intent(c, PlayerActivity::class.java))
+        }
+        fun reloj(ms: Long): String {
+            val s = ms / 1000
+            return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+        }
+    }
+}

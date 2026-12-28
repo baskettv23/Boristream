@@ -1,0 +1,281 @@
+package com.boristream.app.datos
+
+import com.boristream.app.datos.Xtream.obj
+import com.boristream.app.datos.Xtream.txt
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.security.MessageDigest
+
+data class Servidor(val nombre: String, val tipo: String, val url: String)
+data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "")
+
+class Repositorio(base: Base, private val http: OkHttpClient) {
+    val datos = base.datos()
+    private val turno = Mutex()
+
+    fun acceso(c: Cuenta): Acceso = try {
+        JsonParser.parseString(Cifrado.abrir(c.secreto)).asJsonObject.let { Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")) }
+    } catch (e: Exception) {
+        throw ErrorLista("No se pudo abrir esta cuenta. Bórrala y vuelve a añadirla.")
+    }
+
+    private fun sellar(a: Acceso) = Cifrado.cifrar(JsonObject().apply {
+        addProperty("url", a.url); addProperty("usuario", a.usuario); addProperty("clave", a.clave)
+    }.toString())
+
+    private fun pedir(url: HttpUrl): Response {
+        val r = http.newCall(Request.Builder().url(url).build()).execute()
+        if (!r.isSuccessful) {
+            r.close()
+            throw ErrorLista(when (r.code) {
+                401, 403 -> "El servidor rechazó la cuenta (código ${r.code}). Revisa usuario y clave."
+                404 -> "El servidor no encontró la lista (código 404). Revisa la dirección."
+                else -> "El servidor respondió con el error ${r.code}."
+            })
+        }
+        return r
+    }
+
+    /** Crea la cuenta y la sincroniza. Si falla la conexión, no queda guardada. */
+    suspend fun agregar(nombre: String, a: Acceso, xtream: Boolean, aviso: (String) -> Unit): Long {
+        val convertida = if (xtream) null else Xtream.desdeM3u(a.url)?.takeIf { entra(it) }
+        val real = convertida ?: a
+        val host = Xtream.base(real.url)?.host ?: throw ErrorLista("La dirección no es válida.")
+        val id = withContext(Dispatchers.IO) {
+            datos.guardar(Cuenta(nombre = nombre.ifBlank { host }, xtream = xtream || convertida != null, secreto = sellar(real)))
+        }
+        try {
+            sincronizar(id, aviso)
+        } catch (e: Throwable) {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { datos.borrarCuenta(id) }
+            throw e
+        }
+        return id
+    }
+
+    private suspend fun entra(a: Acceso): Boolean = withContext(Dispatchers.IO) {
+        try { autorizar(a); true } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+    }
+
+    private fun autorizar(a: Acceso): JsonObject {
+        val r = pedir(Xtream.api(a)).use { Xtream.leer(it.body!!.charStream()) }
+        val u = r?.get("user_info").obj() ?: throw ErrorLista("Ese servidor no responde como Xtream. Revisa la dirección.")
+        if (u.txt("auth") == "0") throw ErrorLista("Usuario o clave incorrectos.")
+        val estado = u.txt("status")
+        if (estado.isNotEmpty() && !estado.equals("Active", true) && !estado.equals("Trial", true))
+            throw ErrorLista(if (estado.equals("Expired", true)) "Esta cuenta está vencida." else "La cuenta no está activa ($estado).")
+        return u
+    }
+
+    suspend fun sincronizar(id: Long, aviso: (String) -> Unit) = withContext(Dispatchers.IO) {
+        turno.withLock {
+            val c = datos.cuenta(id) ?: return@withLock
+            val a = acceso(c)
+            datos.vaciar(-id)
+            try {
+                val manual = datos.bloqueos(id).associate { (it.tipo to it.cat) to it.bloqueada }
+                val vence = if (c.xtream) porXtream(id, a, manual, aviso) else { porM3u(id, a, manual, aviso); 0L }
+                datos.marcar(id, System.currentTimeMillis(), vence)
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable) { datos.vaciar(-id) }
+            }
+        }
+    }
+
+    private suspend fun porXtream(id: Long, a: Acceso, manual: Map<Pair<String, String>, Boolean>, aviso: (String) -> Unit): Long {
+        aviso("Entrando a la cuenta…")
+        val u = autorizar(a)
+        var buenas = 0
+        var fallo: Exception? = null
+        for ((tipo, cats, lista, nombre) in listOf(
+            Seccion(Tipo.VIVO, "get_live_categories", "get_live_streams", "canales"),
+            Seccion(Tipo.PELI, "get_vod_categories", "get_vod_streams", "películas"),
+            Seccion(Tipo.SERIE, "get_series_categories", "get_series", "series"),
+        )) {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            try {
+                aviso("Buscando $nombre…")
+                val cl = ArrayList<Categoria>()
+                pedir(Xtream.api(a, cats)).use { r ->
+                    Xtream.recorrer(r.body!!.charStream()) { m ->
+                        val cat = m["category_id"] ?: return@recorrer
+                        val n = m["category_name"].orEmpty().ifBlank { "Sin nombre" }
+                        cl += Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n))
+                    }
+                }
+                datos.ponerCategorias(cl)
+                val lote = ArrayList<Item>(500)
+                var n = 0
+                pedir(Xtream.api(a, lista)).use { r ->
+                    Xtream.recorrer(r.body!!.charStream()) { m ->
+                        val ext = m["stream_id"] ?: m["series_id"] ?: return@recorrer
+                        lote += Item(
+                            cuenta = -id, tipo = tipo, ext = ext, nombre = m["name"].orEmpty().ifBlank { "Sin nombre" },
+                            logo = m["stream_icon"] ?: m["cover"].orEmpty(), cat = m["category_id"].orEmpty(), orden = n++,
+                            formato = m["container_extension"].orEmpty(), nota = m["rating"].orEmpty(),
+                            agregado = (m["added"] ?: m["last_modified"])?.toLongOrNull() ?: 0,
+                        )
+                        if (lote.size == 500) {
+                            datos.ponerItems(lote); lote.clear(); aviso("%,d %s…".format(n, nombre))
+                        }
+                    }
+                }
+                datos.ponerItems(lote)
+                if (n > 0) huerfanas(id, tipo, cl)
+                datos.publicar(id, tipo)
+                buenas++
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { fallo = e }
+        }
+        // Si solo falló una sección se conserva la versión anterior de esa sección.
+        if (buenas == 0) throw fallo ?: ErrorLista("La cuenta no trajo contenido.")
+        return u.txt("exp_date").toLongOrNull()?.times(1000) ?: 0
+    }
+
+    private data class Seccion(val tipo: String, val cats: String, val lista: String, val nombre: String)
+
+    private suspend fun huerfanas(id: Long, tipo: String, cl: List<Categoria>) {
+        if (cl.isEmpty()) datos.ponerCategorias(listOf(Categoria(-id, tipo, "", "Sin categoría", 0, false)))
+    }
+
+    private suspend fun porM3u(id: Long, a: Acceso, manual: Map<Pair<String, String>, Boolean>, aviso: (String) -> Unit) {
+        aviso("Descargando la lista…")
+        val url = a.url.trim().toHttpUrlOrNull() ?: throw ErrorLista("El enlace M3U no es válido.")
+        val (u, p) = credenciales(url)
+        val cats = LinkedHashMap<Pair<String, String>, Int>()
+        val series = HashMap<String, String>()
+        val vistos = HashMap<String, Int>()
+        val lote = ArrayList<Item>(500)
+        val caps = ArrayList<Episodio>(500)
+        var n = 0
+        val valida = pedir(url).use { r ->
+            M3u.leer(r.body!!.charStream().buffered()) { e ->
+                val tipo = M3u.tipo(e)
+                val grupo = e.grupo.ifBlank { "Sin categoría" }
+                if (cats[tipo to grupo] == null) {
+                    cats[tipo to grupo] = cats.size
+                    datos.ponerCategorias(listOf(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo))))
+                }
+                val guardada = ocultar(e.url, u, p)
+                fun unico(clave: String): String {
+                    val v = vistos.merge(clave, 1, Int::plus)!!
+                    return huella(if (v == 1) clave else "$clave#$v")
+                }
+                if (tipo == Tipo.SERIE) {
+                    val c = M3u.capitulo(e.nombre) ?: Capitulo(e.nombre, 1, 1)
+                    val clave = "s|$grupo|${c.serie.lowercase()}"
+                    val s = series.getOrPut(clave) {
+                        huella(clave).also {
+                            lote += Item(cuenta = -id, tipo = tipo, ext = it, nombre = c.serie, logo = e.logo, cat = grupo, orden = n)
+                        }
+                    }
+                    caps += Episodio(
+                        cuenta = -id, serie = s, ext = unico("e|$clave|${c.temporada}|${c.numero}"),
+                        temporada = c.temporada, numero = c.numero, nombre = e.nombre, url = guardada, formato = M3u.formato(e.url),
+                    )
+                } else {
+                    lote += Item(
+                        cuenta = -id, tipo = tipo, ext = unico("$tipo|$grupo|${e.nombre}"), nombre = e.nombre,
+                        logo = e.logo, cat = grupo, orden = n, url = guardada, formato = M3u.formato(e.url),
+                    )
+                }
+                n++
+                if (lote.size >= 500) { datos.ponerItems(lote); lote.clear() }
+                if (caps.size >= 500) { datos.ponerEpisodios(caps); caps.clear() }
+                if (n % 1000 == 0) aviso("%,d elementos…".format(n))
+            }
+        }
+        if (!valida || n == 0) throw ErrorLista("Ese enlace no devolvió una lista M3U.")
+        datos.ponerItems(lote); datos.ponerEpisodios(caps)
+        for (t in listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE)) datos.publicar(id, t)
+    }
+
+    private fun credenciales(u: HttpUrl) = u.queryParameter("username").orEmpty() to u.queryParameter("password").orEmpty()
+
+    /** Los enlaces M3U llevan usuario y clave: se guardan con marcas en su lugar. */
+    private fun ocultar(url: String, u: String, p: String) =
+        if (u.length < 3 || p.length < 3) url else url.replace("/$u/$p/", "/{u}/{p}/")
+
+    private fun huella(s: String) =
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).take(10).joinToString("") { "%02x".format(it) }
+
+    /** Enlace final para reproducir. */
+    suspend fun enlace(cuenta: Long, tipo: String, ext: String, url: String, formato: String, vivo: String): String = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(cuenta) ?: throw ErrorLista("La cuenta ya no existe.")
+        val a = acceso(c)
+        if (!c.xtream) {
+            val (u, p) = a.url.trim().toHttpUrlOrNull()?.let { credenciales(it) } ?: ("" to "")
+            return@withContext url.replace("/{u}/{p}/", "/$u/$p/")
+        }
+        when (tipo) {
+            Tipo.VIVO -> Xtream.video(a, "live", ext, vivo)
+            Tipo.PELI -> Xtream.video(a, "movie", ext, formato.ifEmpty { "mp4" })
+            else -> Xtream.video(a, "series", ext, formato.ifEmpty { "mp4" })
+        }
+    }
+
+    suspend fun ficha(i: Item): Ficha = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(i.cuenta)
+        if (c == null || !c.xtream) return@withContext Ficha(nota = i.nota)
+        val info = pedir(Xtream.api(acceso(c), "get_vod_info", "vod_id" to i.ext)).use { Xtream.leer(it.body!!.charStream()) }
+        aFicha(info?.get("info").obj(), i)
+    }
+
+    suspend fun serie(i: Item): Pair<Ficha, List<Episodio>> = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(i.cuenta) ?: return@withContext Ficha() to emptyList()
+        if (!c.xtream) return@withContext Ficha() to datos.episodios(i.cuenta, i.ext)
+        val r = pedir(Xtream.api(acceso(c), "get_series_info", "series_id" to i.ext)).use { Xtream.leer(it.body!!.charStream()) }
+        aFicha(r?.get("info").obj(), i) to Xtream.episodios(r, i.cuenta, i.ext)
+    }
+
+    private fun aFicha(o: JsonObject?, i: Item): Ficha {
+        val fondo = o?.get("backdrop_path")?.let { b ->
+            if (b.isJsonArray && b.asJsonArray.size() > 0 && b.asJsonArray[0].isJsonPrimitive) b.asJsonArray[0].asString
+            else if (b.isJsonPrimitive) b.asString else null
+        }.orEmpty()
+        return Ficha(
+            sinopsis = o.txt("plot").ifEmpty { o.txt("description") }, genero = o.txt("genre"),
+            anio = (o.txt("releasedate") + o.txt("releaseDate") + o.txt("release_date")).take(4),
+            nota = o.txt("rating").ifEmpty { i.nota }, reparto = o.txt("cast").ifEmpty { o.txt("actors") }, fondo = fondo,
+        )
+    }
+
+    /** Lista de servidores del repo. Solo nombre y dirección, nunca credenciales. */
+    suspend fun servidores(): List<Servidor> = withContext(Dispatchers.IO) {
+        val u = "https://raw.githubusercontent.com/baskettv23/Boristream/main/servidores.json".toHttpUrlOrNull()!!
+        val o = pedir(u).use { Xtream.leer(it.body!!.charStream()) }
+        o?.getAsJsonArray("servidores")?.mapNotNull { e ->
+            Gson().fromJson(e, JsonObject::class.java).let { s ->
+                Servidor(s.txt("nombre"), s.txt("tipo").ifEmpty { "xtream" }, s.txt("url")).takeIf { it.url.isNotEmpty() }
+            }
+        }.orEmpty()
+    }
+
+    companion object {
+        fun mensaje(e: Throwable): String = when (e) {
+            is ErrorLista -> e.message!!
+            is java.net.UnknownHostException -> "No se encontró ese servidor. Revisa la dirección y tu internet."
+            is java.net.SocketTimeoutException -> "El servidor tardó demasiado en responder."
+            is javax.net.ssl.SSLException -> "Falló la conexión segura con el servidor."
+            is IOException -> "No se pudo conectar con el servidor."
+            else -> "Algo falló (${e.javaClass.simpleName})."
+        }
+    }
+}
+
+object Adultos {
+    private val r = Regex("""(?i)(\bxxx\b|\badult(s|os?|as?)?\b|\+\s?18\b|\b18\s?\+|\bporn|\bfor adults\b|\berotic)""")
+    fun es(nombre: String) = r.containsMatchIn(nombre)
+}

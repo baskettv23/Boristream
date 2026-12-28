@@ -1,0 +1,203 @@
+package com.boristream.app.ui
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import com.boristream.app.App
+import com.boristream.app.datos.*
+import com.boristream.app.player.Pase
+import com.boristream.app.player.PlayerActivity
+import com.boristream.app.sistema.Version
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Seccion(val titulo: String) { INICIO("Inicio"), TV("TV en vivo"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes") }
+
+/** Cuenta activa y si se puede enseñar todo (no hay PIN, o ya se escribió). */
+data class Vista(val cuenta: Long, val todo: Boolean)
+data class Filtro(val vista: Vista, val tipo: String, val cat: String?)
+
+const val FAVORITOS = "\u0000fav"
+
+@OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+class Modelo(a: Application) : AndroidViewModel(a) {
+    private val app = a as App
+    private val repo = app.repo
+    private val d = repo.datos
+    val ajustes = app.ajustes
+
+    var seccion by mutableStateOf(Seccion.INICIO)
+    val fichas = mutableStateListOf<Item>()
+    var agregando by mutableStateOf(false)
+    var aviso by mutableStateOf<String?>(null)
+    var pidiendoPin by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    var errorPin by mutableStateOf<String?>(null)
+    var sincronizando by mutableStateOf<String?>(null); private set
+    var version by mutableStateOf<Version?>(null)
+    var avance by mutableStateOf<Float?>(null); private set
+    var ultimoFoco: String? = null
+
+    val abierto = MutableStateFlow(false)
+    val cuentas: StateFlow<List<Cuenta>?> = d.cuentas().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val cuenta: StateFlow<Cuenta?> = combine(cuentas, ajustes.activa) { l, id -> l?.firstOrNull { it.id == id } ?: l?.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val vista: StateFlow<Vista> = combine(cuenta.map { it?.id ?: 0L }, ajustes.hayPin, abierto) { c, pin, ab -> Vista(c, !pin || ab) }
+        .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, Vista(0, false))
+
+    private fun <T> lista(f: (Vista) -> Flow<List<T>>) = vista.flatMapLatest(f).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val seguir = lista { d.seguirViendo(it.cuenta, it.todo) }
+    val ultimos = lista { d.ultimosCanales(it.cuenta, it.todo) }
+    val pelisNuevas = lista { d.recientes(it.cuenta, Tipo.PELI, it.todo) }
+    val seriesNuevas = lista { d.recientes(it.cuenta, Tipo.SERIE, it.todo) }
+    val conteos = lista { d.conteos(it.cuenta) }
+    private val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { t -> lista { d.favoritos(it.cuenta, t, it.todo) } }
+    fun favoritos(tipo: String) = favs.getValue(tipo)
+    private val cats = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { t -> lista { d.categorias(it.cuenta, t) } }
+    fun categorias(tipo: String) = cats.getValue(tipo)
+
+    val elegida = mutableMapOf<String, MutableStateFlow<String?>>()
+    fun elegida(tipo: String) = elegida.getOrPut(tipo) { MutableStateFlow(null) }
+    private val paginas = mutableMapOf<String, Flow<PagingData<Item>>>()
+    fun items(tipo: String) = paginas.getOrPut(tipo) {
+        combine(vista, elegida(tipo)) { v, c -> Filtro(v, tipo, c) }.distinctUntilChanged().flatMapLatest { f ->
+            Pager(PagingConfig(60, enablePlaceholders = true, jumpThreshold = 300)) {
+                if (f.cat == null) d.todos(f.vista.cuenta, tipo, f.vista.todo) else d.deCategoria(f.vista.cuenta, tipo, f.cat, f.vista.todo)
+            }.flow
+        }.cachedIn(viewModelScope)
+    }
+
+    val texto = MutableStateFlow("")
+    val resultados: StateFlow<Map<String, List<Item>>> = combine(texto.debounce(350), vista) { t, v -> t.trim() to v }.mapLatest { (t, v) ->
+        if (t.length < 2) emptyMap() else {
+            val q = t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { d.buscar(v.cuenta, it, q, v.todo) }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    init {
+        viewModelScope.launch {
+            // Al cambiar de cuenta se vuelve a "Todas".
+            vista.map { it.cuenta }.distinctUntilChanged().drop(1).collect { elegida.values.forEach { it.value = null } }
+        }
+        viewModelScope.launch {
+            val c = cuentas.filterNotNull().first().let { l -> l.firstOrNull { it.id == ajustes.activa.value } ?: l.firstOrNull() } ?: return@launch
+            if (System.currentTimeMillis() - c.sincronizada > 24 * 3_600_000L) actualizarLista(c.id, true)
+        }
+        viewModelScope.launch { try { version = app.actualizador.buscar() } catch (e: Exception) { if (e is CancellationException) throw e } }
+    }
+
+    // ---- cuentas ----
+    private var tarea: Job? = null
+
+    fun actualizarLista(id: Long, callado: Boolean = false) {
+        if (sincronizando != null) return
+        tarea = viewModelScope.launch {
+            sincronizando = "Conectando…"
+            try {
+                repo.sincronizar(id) { sincronizando = it }
+                if (!callado) aviso = "Lista actualizada."
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) } finally { sincronizando = null }
+        }
+    }
+
+    fun agregar(nombre: String, a: Acceso, xtream: Boolean, alFallar: (String) -> Unit) {
+        if (sincronizando != null) return
+        tarea = viewModelScope.launch {
+            sincronizando = "Conectando…"
+            try {
+                val id = repo.agregar(nombre, a, xtream) { sincronizando = it }
+                ajustes.activar(id); agregando = false; seccion = Seccion.INICIO
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) } finally { sincronizando = null }
+        }
+    }
+
+    fun cancelar() { tarea?.cancel() }
+    fun borrar(c: Cuenta) = viewModelScope.launch { d.borrarCuenta(c.id) }
+    fun borrarHistorial() = viewModelScope.launch { d.borrarHistorial(vista.value.cuenta); aviso = "Historial borrado." }
+    suspend fun servidores(): List<Servidor> = try { repo.servidores() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+
+    // ---- control parental ----
+    /** Ejecuta [hacer] si no hay PIN o ya está desbloqueado; si no, lo pide. */
+    fun conPin(motivo: String, siempre: Boolean = false, hacer: () -> Unit) {
+        if (!ajustes.hayPin.value || (abierto.value && !siempre)) hacer() else { errorPin = null; pidiendoPin = motivo to hacer }
+    }
+
+    fun escribirPin(pin: String) {
+        val (_, hacer) = pidiendoPin ?: return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.Default) { ajustes.probar(pin) }
+            if (ok) { pidiendoPin = null; abierto.value = true; hacer() }
+            else errorPin = ajustes.espera().let { if (it > 0) "Demasiados intentos. Espera $it segundos." else "PIN incorrecto." }
+        }
+    }
+
+    fun bloquear(c: Categoria, si: Boolean) = viewModelScope.launch { d.bloquear(Bloqueo(c.cuenta, c.tipo, c.cat, si)) }
+
+    // ---- favoritos y reproducción ----
+    fun esFavorito(i: Item) = d.esFavorito(i.cuenta, i.tipo, i.ext)
+    fun favorito(i: Item) = viewModelScope.launch {
+        if (d.hayFavorito(i.cuenta, i.tipo, i.ext)) { d.quitarFavorito(i.cuenta, i.tipo, i.ext); aviso = "Quitado de favoritos." }
+        else { d.ponerFavorito(Favorito(i.cuenta, i.tipo, i.ext, System.currentTimeMillis())); aviso = "Añadido a favoritos." }
+    }
+
+    fun abrir(i: Item) {
+        if (i.tipo != Tipo.VIVO) { fichas += i; return }
+        viewModelScope.launch {
+            val l = d.canales(i.cuenta, i.cat).ifEmpty { listOf(i) }
+            ver(l.map(::pase), l.indexOfFirst { it.ext == i.ext })
+        }
+    }
+
+    fun pase(i: Item) = Pase(i.cuenta, i.tipo, i.ext, i.nombre, i.logo, i.cat, i.url, i.formato)
+    fun pase(e: Episodio, s: Item) = Pase(e.cuenta, Tipo.EPISODIO, e.ext, "T${e.temporada} E${e.numero} · ${e.nombre}", s.logo, s.cat, e.url, e.formato, s.ext, s.nombre)
+    fun ver(l: List<Pase>, n: Int) = PlayerActivity.abrir(app.primera ?: return, l, n)
+
+    fun continuar(p: Progreso) = viewModelScope.launch {
+        try {
+            if (p.tipo == Tipo.PELI) d.item(p.cuenta, p.tipo, p.ext)?.let { ver(listOf(pase(it)), 0) } ?: run { aviso = "Ya no está en tu lista." }
+            else {
+                val s = d.item(p.cuenta, Tipo.SERIE, p.serie) ?: run { aviso = "Ya no está en tu lista."; return@launch }
+                val eps = repo.serie(s).second
+                val n = eps.indexOfFirst { it.ext == p.ext }
+                if (n >= 0) ver(eps.map { pase(it, s) }, n) else fichas += s
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) }
+    }
+
+    fun desdeCero(i: Item) = viewModelScope.launch { d.quitarProgreso(i.cuenta, i.tipo, i.ext); ver(listOf(pase(i)), 0) }
+    fun olvidar(p: Progreso) = viewModelScope.launch { d.quitarProgreso(p.cuenta, p.tipo, p.ext); aviso = "Quitado de Seguir viendo." }
+    suspend fun ficha(i: Item) = try { repo.ficha(i) } catch (e: CancellationException) { throw e } catch (e: Exception) { Ficha(nota = i.nota) }
+    suspend fun serie(i: Item) = repo.serie(i)
+    suspend fun progreso(i: Item) = d.progreso(i.cuenta, i.tipo, i.ext)
+    fun progresoSerie(i: Item) = d.progresoSerie(i.cuenta, i.ext)
+
+    // ---- actualización ----
+    fun buscarVersion() = viewModelScope.launch {
+        try { version = app.actualizador.buscar(); if (version == null) aviso = "Ya tienes la versión más nueva." }
+        catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) }
+    }
+
+    fun instalar(v: Version) {
+        if (avance != null) return
+        val a = app.actualizador
+        if (!a.puedeInstalar()) { aviso = "Permite que Boristream instale apps y vuelve a tocar Actualizar."; a.pedirPermiso(); return }
+        viewModelScope.launch {
+            avance = 0f
+            try { a.instalar(a.descargar(v) { avance = it }) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) } finally { avance = null }
+        }
+    }
+}

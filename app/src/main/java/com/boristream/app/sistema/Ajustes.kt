@@ -1,0 +1,48 @@
+package com.boristream.app.sistema
+
+import android.content.Context
+import android.util.Base64
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+class Ajustes(c: Context) {
+    private val p = c.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+
+    val activa = MutableStateFlow(p.getLong("activa", 0))
+    val hayPin = MutableStateFlow(p.contains("pin"))
+    val formatoVivo = MutableStateFlow(p.getString("vivo", "ts")!!)
+    val primeroVlc = MutableStateFlow(p.getBoolean("vlc", false))
+
+    fun activar(id: Long) { activa.value = id; p.edit().putLong("activa", id).apply() }
+    fun ponerFormato(f: String) { formatoVivo.value = f; p.edit().putString("vivo", f).apply() }
+    fun ponerVlc(si: Boolean) { primeroVlc.value = si; p.edit().putBoolean("vlc", si).apply() }
+
+    fun crearPin(pin: String) {
+        val sal = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        p.edit().putString("pin", b64(sal) + ":" + b64(resumen(pin, sal))).putInt("fallos", 0).apply()
+        hayPin.value = true
+    }
+
+    fun quitarPin() { p.edit().remove("pin").apply(); hayPin.value = false }
+
+    /** Segundos de espera tras muchos intentos fallidos; 0 si se puede intentar. */
+    fun espera(): Long = ((p.getLong("espera", 0) - System.currentTimeMillis()) / 1000).coerceIn(0, 60)
+
+    fun probar(pin: String): Boolean {
+        if (espera() > 0) return false
+        val (s, h) = (p.getString("pin", null) ?: return true).split(":").map { Base64.decode(it, Base64.NO_WRAP) }
+        val ok = MessageDigest.isEqual(h, resumen(pin, s))
+        val fallos = if (ok) 0 else p.getInt("fallos", 0) + 1
+        p.edit().putInt("fallos", if (fallos >= 5) 0 else fallos)
+            .putLong("espera", if (fallos >= 5) System.currentTimeMillis() + 60_000 else 0).apply()
+        return ok
+    }
+
+    private fun resumen(pin: String, sal: ByteArray) = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
+        .generateSecret(PBEKeySpec(pin.toCharArray(), sal, 20_000, 256)).encoded
+
+    private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
+}

@@ -1,0 +1,65 @@
+package com.boristream.app
+
+import com.boristream.app.datos.*
+import com.boristream.app.sistema.Actualizador
+import org.junit.Assert.*
+import org.junit.Test
+
+class ListasTest {
+    private fun leer(t: String) = ArrayList<Entrada>().also { l -> M3u.leer(t.reader().buffered()) { l += it } }
+
+    @Test fun leeCanalesConComasYComillas() {
+        val l = leer("\uFEFF#EXTM3U\n#EXTINF:-1 tvg-id=\"a\" tvg-logo=\"http://x/a.png\" group-title=\"Noticias, PR\",Canal 1, HD\n\nhttp://s/live/u/p/1.ts\n#EXTINF:-1,Dos\n#EXTGRP:Deportes\nhttp://s/2.m3u8\n")
+        assertEquals(2, l.size)
+        assertEquals(Entrada("Canal 1, HD", "http://x/a.png", "Noticias, PR", "http://s/live/u/p/1.ts"), l[0])
+        assertEquals("Deportes", l[1].grupo)
+    }
+
+    @Test fun rechazaHtml() = assertFalse(M3u.leer("<html>no</html>".reader().buffered()) {})
+
+    @Test fun clasifica() {
+        fun t(n: String, u: String) = M3u.tipo(Entrada(n, "", "", u))
+        assertEquals(Tipo.VIVO, t("ESPN", "http://s/u/p/10"))
+        assertEquals(Tipo.VIVO, t("ESPN", "http://s/x.m3u8?token=a.mp4"))
+        assertEquals(Tipo.PELI, t("Peli (2024)", "http://s/x.mkv"))
+        assertEquals(Tipo.SERIE, t("Algo S01E02", "http://s/x.mp4"))
+        assertEquals(Tipo.PELI, t("Peli", "http://s/movie/u/p/3.mp4"))
+    }
+
+    @Test fun capitulos() {
+        assertEquals(Capitulo("La Casa", 1, 2), M3u.capitulo("La Casa S01 E02"))
+        assertEquals(Capitulo("La Casa", 3, 14), M3u.capitulo("La Casa - 3x14 Final"))
+        assertNull(M3u.capitulo("Una película 1080p"))
+    }
+
+    @Test fun direccionesXtream() {
+        val a = Acceso("servidor.com:8080", "u ser", "p/1")
+        assertEquals("http://servidor.com:8080/player_api.php?username=u%20ser&password=p%2F1", Xtream.api(a).toString().replace("+", "%20").replace("p/1", "p%2F1"))
+        assertEquals("http://servidor.com:8080/live/u%20ser/p%2F1/7.ts", Xtream.video(a, "live", "7", "ts"))
+        assertEquals("http://s.com/panel/movie/a/b/1.mkv", Xtream.video(Acceso("http://s.com/panel/", "a", "b"), "movie", "1", "mkv"))
+        assertEquals(Acceso("http://s.com:80/".replace(":80", ""), "a", "b"), Xtream.desdeM3u("http://s.com/get.php?username=a&password=b&type=m3u_plus"))
+        assertNull(Xtream.desdeM3u("http://s.com/lista.m3u"))
+    }
+
+    @Test fun recorreJsonRaro() {
+        val l = ArrayList<Map<String, String>>()
+        Xtream.recorrer("""[{"stream_id":5,"name":"A","x":null,"y":[1]},3]""".reader()) { l += it }
+        Xtream.recorrer("""{"1":{"stream_id":"6"}}""".reader()) { l += it }
+        Xtream.recorrer("{}".reader()) { l += it }
+        assertEquals(listOf("5", "6"), l.map { it["stream_id"] })
+    }
+
+    @Test fun episodiosEnLasDosFormas() {
+        val a = Xtream.leer("""{"episodes":{"2":[{"id":"9","episode_num":1,"title":"T"}],"1":[{"id":8,"episode_num":"1"}]}}""".reader())
+        assertEquals(listOf("8", "9"), Xtream.episodios(a, 1, "s").map { it.ext })
+        val b = Xtream.leer("""{"episodes":[[{"id":"1","season":4,"episode_num":2}]]}""".reader())
+        assertEquals(4, Xtream.episodios(b, 1, "s")[0].temporada)
+    }
+
+    @Test fun adultos() {
+        assertTrue(Adultos.es("XXX | VOD")); assertTrue(Adultos.es("Adultos +18")); assertTrue(Adultos.es("18+"))
+        assertFalse(Adultos.es("Adulting comedia")); assertFalse(Adultos.es("Canales 180"))
+    }
+
+    @Test fun versiones() { assertEquals(12, Actualizador.numero("v1.0.12")); assertEquals(0, Actualizador.numero("beta")) }
+}
