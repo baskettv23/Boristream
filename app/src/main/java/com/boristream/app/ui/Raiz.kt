@@ -37,7 +37,7 @@ fun Raiz(m: Modelo = viewModel()) {
         val ancha = maxWidth >= 700.dp
         when {
             cuentas == null -> {}
-            cuentas!!.isEmpty() || m.agregando -> PantallaCuenta(m, cuentas!!.isEmpty(), ancha)
+            cuentas!!.isEmpty() || m.agregando -> PantallaCuenta(m, cuentas!!.isEmpty())
             m.fichas.isNotEmpty() -> {
                 BackHandler { m.fichas.removeAt(m.fichas.lastIndex) }
                 val i = m.fichas.last()

@@ -26,7 +26,8 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun PantallaCuenta(m: Modelo, primera: Boolean, ancha: Boolean) {
+fun PantallaCuenta(m: Modelo, sinCuentas: Boolean) {
+    val primera = remember { sinCuentas }
     var xtream by remember { mutableStateOf(true) }
     var nombre by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
@@ -69,7 +70,7 @@ fun PantallaCuenta(m: Modelo, primera: Boolean, ancha: Boolean) {
             }
             Campo(nombre, "Nombre (opcional)") { nombre = it }
             if (xtream) {
-                Campo(url, "Servidor, por ejemplo http://servidor.com:8080", enlace = true) { url = it }
+                Campo(url, "Servidor (dirección y puerto)", enlace = true) { url = it }
                 Campo(usuario, "Usuario") { usuario = it }
                 Campo(clave, "Clave", clave = true, fin = entrar) { clave = it }
             } else Campo(url, "Enlace de la lista M3U", enlace = true, fin = entrar) { url = it }

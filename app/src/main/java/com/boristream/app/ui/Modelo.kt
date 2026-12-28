@@ -117,6 +117,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         if (sincronizando != null) return
         tarea = viewModelScope.launch {
             sincronizando = "Conectando…"
+            agregando = true // la cuenta existe mientras se prueba: que no cambie de pantalla
             try {
                 val id = repo.agregar(nombre, a, xtream) { sincronizando = it }
                 ajustes.activar(id); agregando = false; seccion = Seccion.INICIO
