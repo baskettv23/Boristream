@@ -234,16 +234,20 @@ fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
 fun PantallaBuscar(m: Modelo) {
     val t by m.texto.collectAsStateWithLifecycle()
     val r by m.resultados.collectAsStateWithLifecycle()
+    val cuenta by m.cuenta.collectAsStateWithLifecycle()
     var campo by remember { mutableStateOf(t) }
     Column(Modifier.fillMaxSize()) {
         Campo(campo, "Buscar en todos tus servidores", Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), fin = {}) { campo = it; m.texto.value = it }
         if (campo.trim().length < 2) Vacio(Icons.Default.Search, "Escribe al menos 2 letras.")
         else if (r.isNotEmpty() && r.values.all { it.isEmpty() }) Vacio(Icons.Default.SearchOff, "No encontré nada con ese nombre.")
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            for ((tipo, titulo) in listOf(Tipo.VIVO to "Canales", Tipo.PELI to "Películas", Tipo.SERIE to "Series"))
-                r[tipo].orEmpty().groupBy { it.cuenta }.forEach { (c, l) ->
-                    item(key = "$tipo$c") { FilaItems(m, listOf(titulo, m.nombreDe(c)).filter { it.isNotEmpty() }.joinToString(" · "), l) }
-                }
+            // Primero todo lo del servidor en uso; después, los demás.
+            val filas = listOf(Tipo.VIVO to "Canales", Tipo.PELI to "Películas", Tipo.SERIE to "Series")
+                .flatMap { (tipo, titulo) -> r[tipo].orEmpty().groupBy { it.cuenta }.map { (c, l) -> Triple(titulo, c, l) } }
+                .sortedBy { it.second != cuenta?.id }
+            items(filas, { it.first + it.second }) { (titulo, c, l) ->
+                FilaItems(m, listOf(titulo, m.nombreDe(c)).filter { it.isNotEmpty() }.joinToString(" · "), l)
+            }
         }
     }
 }

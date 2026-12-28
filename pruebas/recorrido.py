@@ -123,7 +123,13 @@ for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
 tocar("Inicio"); tocar("Cambiar servidor"); ver("En uso"); ver("9 servidores", 20, False); ver("Activo", 20, False); time.sleep(3); foto("servidores")
-tocar("10.0.2.2"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); ver("Canales · Segundo", 10); ver("PR: Canal Prueba 7 HD", 5); foto("buscar-todos")
+tocar("10.0.2.2"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); time.sleep(3)
+for _ in range(5):
+    if buscar("PR: Canal Prueba 7 HD"): break
+    sh("input swipe 500 1500 500 800 400"); time.sleep(1)
+ver("Canales · Segundo", 10); ver("PR: Canal Prueba 7 HD", 5); foto("buscar-todos")
+for _ in range(4): sh("input swipe 500 800 500 1500 300")
+time.sleep(1)
 tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); time.sleep(3); ver("PR: Canal Prueba 7 HD", 5); avanza("mismo canal en el otro servidor"); vivo()
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
