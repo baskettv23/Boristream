@@ -89,7 +89,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
             Titulo("Seguir viendo", Modifier.padding(horizontal = 20.dp))
             LazyRow(contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(seguir, { it.tipo + it.ext }) { p ->
-                    Tarjeta(p.nombre, p.logo, false, Modifier.width(130.dp).recordar(m, "seguir${p.ext}"), (p.posicion.toFloat() / p.duracion.coerceAtLeast(1)).coerceIn(0.02f, 1f), { m.olvidar(p) }) { m.continuar(p) }
+                    Tarjeta(p.nombre, p.logo, false, Modifier.width(130.dp).recordar(m, "seguir${p.ext}"), (p.posicion.toFloat() / p.duracion.coerceAtLeast(1)).coerceIn(0.02f, 1f), largo = { m.olvidar(p) }) { m.continuar(p) }
                 }
             }
         }
