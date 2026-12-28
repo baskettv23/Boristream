@@ -163,7 +163,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     fun pase(i: Item) = Pase(i.cuenta, i.tipo, i.ext, i.nombre, i.logo, i.cat, i.url, i.formato)
     fun pase(e: Episodio, s: Item) = Pase(e.cuenta, Tipo.EPISODIO, e.ext, "T${e.temporada} E${e.numero} · ${e.nombre}", s.logo, s.cat, e.url, e.formato, s.ext, s.nombre)
-    fun ver(l: List<Pase>, n: Int) = PlayerActivity.abrir(app.primera ?: return, l, n)
+    fun ver(l: List<Pase>, n: Int) { app.primera?.let { PlayerActivity.abrir(it, l, n) } }
 
     fun continuar(p: Progreso) = viewModelScope.launch {
         try {
