@@ -26,8 +26,11 @@ def esperar(t, s=25, exacto=True):
         time.sleep(.7)
 def ver(t, s=25, exacto=True):
     x = esperar(t, s, exacto); print(("OK   " if x else "FALLA"), "aparece:", t, flush=True)
-    if not x: fallos.append(t); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
+    if not x: fallos.append(t); fin(len(fallos) > 5); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
     return x
+def fin(cortar=True):
+    if not cortar: return
+    foto("fin"); print([a[0] for a in nodos() if a[0]][:60]); print("RESULTADO:", fallos, flush=True); sys.exit(1)
 def nohay(t, exacto=False):
     x = buscar(t, exacto); print(("FALLA" if x else "OK   "), "escondido:", t, flush=True)
     if x: fallos.append("no debía verse: " + t); foto("falla")
@@ -37,9 +40,17 @@ def tocar(t, s=25, exacto=True, largo=False):
         a, b = x[2]; sh(f"input swipe {a} {b} {a} {b} 900" if largo else f"input tap {a} {b}"); time.sleep(1.2)
 def tecla(*k):
     for x in k: sh(f"input keyevent {x}"); time.sleep(.35)
-def escribir(i, t):
-    c = [x for x in nodos() if "EditText" in x[1]]
-    a, b = c[i][2]; sh(f"input tap {a} {b}"); time.sleep(.8); sh(f"input text '{t}'"); time.sleep(.5)
+def escribir(i, t, clave=False):
+    """Toca el campo, borra lo que haya, escribe y comprueba que se vea."""
+    for _ in range(4):
+        c = [x for x in nodos() if "EditText" in x[1]]
+        if len(c) <= i: time.sleep(1); continue
+        a, b = c[i][2]; sh(f"input tap {a} {b}"); time.sleep(1.5)
+        sh("input keyevent 123 " + " ".join(["67"] * 12) if clave else "input keyevent 123"); sh(f"input text '{t}'"); time.sleep(1)
+        c = [x for x in nodos() if "EditText" in x[1]]
+        if len(c) > i and (c[i][0] == ("•" * len(t) if clave else t)): return
+        print("reintento al escribir en", i, [x[0] for x in c], flush=True)
+    fallos.append(f"no se pudo escribir en el campo {i}"); foto("falla")
 def pin(p):
     for c in p: tocar(c)
 def vivo():
@@ -56,9 +67,10 @@ def avanza(motor):
 
 sh("am start -n com.boristream.app/.MainActivity")
 ver("Xtream", 60); foto("entrada")
-escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala"); tecla(111)
+escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala", True); tecla(111)
 tocar("Entrar"); ver("Usuario o clave incorrectos."); foto("clave-mala")
-escribir(3, "x"); tecla(123, *[67] * 6); sh("input text clave123"); tecla(111); tocar("Entrar")
+fin(bool(fallos))
+escribir(3, "clave123", True); tecla(111); tocar("Entrar")
 ver("Películas recientes", 90); ver("2,500 canales", 5, False); foto("inicio")
 tocar("TV"); ver("Canal Prueba 1"); foto("tv")
 tocar("Todas"); ver("Adultos XXX"); foto("categorias"); tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
