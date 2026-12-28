@@ -46,7 +46,7 @@ def escribir(i, t, clave=False):
         c = [x for x in nodos() if "EditText" in x[1]]
         if len(c) <= i: time.sleep(1); continue
         a, b = c[i][2]; sh(f"input tap {a} {b}"); time.sleep(1.5)
-        sh("input keyevent 123 " + " ".join(["67"] * 12) if clave else "input keyevent 123"); sh(f"input text '{t}'"); time.sleep(1)
+        sh("input keyevent 123 " + " ".join(["67"] * 12 + ["112"] * 12)); sh(f"input text '{t}'"); time.sleep(1)
         c = [x for x in nodos() if "EditText" in x[1]]
         if len(c) > i and (c[i][0] == ("•" * len(t) if clave else t)): return
         print("reintento al escribir en", i, [x[0] for x in c], flush=True)
@@ -122,7 +122,7 @@ ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ve
 for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
-tocar("Inicio"); tocar("Cambiar servidor"); ver("En uso"); ver("8 servidores", 20, False); ver("Activo", 20, False); time.sleep(3); foto("servidores")
+tocar("Inicio"); tocar("Cambiar servidor"); ver("En uso"); ver("9 servidores", 20, False); ver("Activo", 20, False); time.sleep(3); foto("servidores")
 tocar("10.0.2.2"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); ver("PR: Canal Prueba 7 HD", 10); foto("buscar-todos")
 tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); time.sleep(3); ver("PR: Canal Prueba 7 HD", 5); avanza("mismo canal en el otro servidor"); vivo()
 # pantalla de TV con control remoto
