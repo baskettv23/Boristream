@@ -21,6 +21,11 @@ data class Cuenta(
     val secreto: String,
     val sincronizada: Long = 0,
     val vence: Long = 0,
+    /** Título de la tarjeta: país o tema. */
+    @ColumnInfo(defaultValue = "") val region: String = "",
+    /** Vacío si la añadió la persona; si no, de dónde vino el servidor integrado. */
+    @ColumnInfo(defaultValue = "") val origen: String = "",
+    @ColumnInfo(defaultValue = "0") val orden: Int = 0,
 )
 
 @Entity(primaryKeys = ["cuenta", "tipo", "cat"])
@@ -69,8 +74,10 @@ private const val VISIBLE = """(:todo OR NOT EXISTS(SELECT 1 FROM Categoria c WH
 
 @Dao
 interface Datos {
-    @Query("SELECT * FROM Cuenta ORDER BY id") fun cuentas(): Flow<List<Cuenta>>
+    @Query("SELECT * FROM Cuenta ORDER BY orden, id") fun cuentas(): Flow<List<Cuenta>>
     @Query("SELECT * FROM Cuenta WHERE id=:id") suspend fun cuenta(id: Long): Cuenta?
+    @Query("SELECT * FROM Cuenta WHERE origen LIKE :tipo||':%'") suspend fun integradas(tipo: String): List<Cuenta>
+    @Query("UPDATE Cuenta SET nombre=:nombre, region=:region, orden=:orden WHERE id=:id") suspend fun retocar(id: Long, nombre: String, region: String, orden: Int)
     @Insert suspend fun guardar(c: Cuenta): Long
     @Query("UPDATE Cuenta SET sincronizada=:fecha, vence=:vence WHERE id=:id") suspend fun marcar(id: Long, fecha: Long, vence: Long)
 
@@ -147,12 +154,18 @@ interface Datos {
 
 @Database(
     entities = [Cuenta::class, Categoria::class, Bloqueo::class, Item::class, Episodio::class, Favorito::class, Progreso::class],
-    version = 1, exportSchema = false,
+    version = 2, exportSchema = false,
 )
 abstract class Base : RoomDatabase() {
     abstract fun datos(): Datos
 
     companion object {
-        fun crear(c: Context) = Room.databaseBuilder(c, Base::class.java, "boristream.db").build()
+        fun crear(c: Context) = Room.databaseBuilder(c, Base::class.java, "boristream.db").addMigrations(object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Cuenta ADD COLUMN region TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Cuenta ADD COLUMN origen TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Cuenta ADD COLUMN orden INTEGER NOT NULL DEFAULT 0")
+            }
+        }).build()
     }
 }

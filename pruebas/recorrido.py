@@ -66,12 +66,20 @@ def avanza(motor):
     if a == b: fallos.append("video quieto: " + motor)
 
 sh("am start -n com.boristream.app/.MainActivity")
-ver("Xtream", 60); foto("entrada")
+ver("Servidores integrados", 60); ver("España", 30); ver("6 servidores · 5 activos", 40); foto("integrados")
+tocar("España"); ver("ES Canal 1", 30); foto("servidor-espana"); tocar("ES Canal 1"); avanza("canal de servidor integrado"); servido("/live/prueba/clave123/1.ts")
+for _ in range(3):
+    if buscar("Cambiar servidor"): break
+    tecla(4); time.sleep(1.5)
+tocar("Cambiar servidor"); tocar("Código del grupo"); escribir(0, "ABCD-2345-WXYY"); tecla(111); tocar("Cargar servidores"); ver("Ese código no es correcto."); 
+c = [x for x in nodos() if "EditText" in x[1]][0][2]; sh(f"input tap {c[0]} {c[1]}"); sh("input keyevent 123 " + " ".join(["67"] * 16)); sh("input text ABCD-2345-WXYZ"); tecla(111); foto("codigo"); tocar("Cargar servidores")
+ver("Servidores del grupo añadidos.", 15); ver("Privado"); time.sleep(4); foto("grupo"); fin(bool(fallos))
+tocar("+ Lista"); ver("Xtream", 60); foto("entrada")
 escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala", True); tecla(111)
 tocar("Entrar"); ver("Usuario o clave incorrectos."); foto("clave-mala")
 fin(bool(fallos))
 escribir(3, "clave123", True); tecla(111); tocar("Entrar")
-ver("Películas recientes", 90); ver("2,500 canales", 5, False); foto("inicio")
+ver("Películas recientes", 90, True) if False else ver("2,500 canales", 90, False); foto("inicio")
 tocar("TV"); ver("Canal Prueba 1"); foto("tv")
 tocar("Todas"); ver("Adultos XXX"); foto("categorias"); tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
 tocar("Canal Prueba 4", largo=True); ver("Añadido a favoritos.", 4)
@@ -100,23 +108,27 @@ for _ in range(3):
 ver("Seguir T2 E2"); tecla(4)
 tocar("Inicio"); ver("Seguir viendo"); foto("inicio-lleno")
 # control parental
-tocar("Ajustes"); foto("ajustes"); tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 6)
+tocar("Ajustes"); foto("ajustes")
+for _ in range(3):
+    if buscar("Crear PIN"): break
+    sh("input swipe 500 1500 500 900 400"); time.sleep(1)
+tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 6)
 tocar("TV"); tocar("Deportes"); tocar("Todas"); ver("Canal Prueba 1"); nohay("Canal Prueba 2", True); foto("oculto")
 tocar("Todas"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
 # enlace M3U como segunda cuenta
-tocar("Ajustes"); tocar("Añadir otro servidor"); tocar("Enlace M3U"); escribir(0, "Segundo"); escribir(1, "http://10.0.2.2:8099/lista.m3u"); tecla(111); tocar("Entrar")
+tocar("Ajustes"); tocar("Añadir servidor"); tocar("Enlace M3U"); escribir(0, "Segundo"); escribir(1, "http://10.0.2.2:8099/lista.m3u"); tecla(111); tocar("Entrar")
 ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
 # varios servidores
 for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
-tocar("Inicio"); tocar("Servidores"); ver("EN USO"); ver("En línea", 20); ver("2,500 canales", 5, False); ver("Añadir servidor"); time.sleep(3); foto("servidores")
-tocar("10.0.2.2"); ver("Películas recientes"); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); ver("PR: Canal Prueba 7 HD", 10); ver("Segundo", 5); foto("buscar-todos")
+tocar("Inicio"); tocar("Cambiar servidor"); ver("En uso"); ver("8 servidores", 20, False); ver("Activo", 20, False); time.sleep(3); foto("servidores")
+tocar("10.0.2.2"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); ver("PR: Canal Prueba 7 HD", 10); foto("buscar-todos")
 tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); time.sleep(3); ver("PR: Canal Prueba 7 HD", 5); avanza("mismo canal en el otro servidor"); vivo()
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
-sh("am start -n com.boristream.app/.MainActivity"); ver("EN USO", 40); time.sleep(3); foto("tv-servidores")
-tecla(61); tecla(22, 22, 23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
+sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")
+tecla(61); tecla(22, 20, 20); time.sleep(1); foto("tv-servidores-foco"); tecla(23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()

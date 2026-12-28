@@ -61,6 +61,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     private fun <T> lista(f: (Vista) -> Flow<List<T>>) = vista.flatMapLatest(f).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val seguir = lista { d.seguirViendo(it.cuenta, it.todo) }
     val ultimos = lista { d.ultimosCanales(it.cuenta, it.todo) }
+    val canales = lista { d.recientes(it.cuenta, Tipo.VIVO, it.todo) }
     val pelisNuevas = lista { d.recientes(it.cuenta, Tipo.PELI, it.todo) }
     val seriesNuevas = lista { d.recientes(it.cuenta, Tipo.SERIE, it.todo) }
     val totales = d.totales().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -100,8 +101,9 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         }
         viewModelScope.launch {
             val l = cuentas.filterNotNull().first().sortedByDescending { it.id == ajustes.activa.value }
-            if (l.size > 1) seccion = Seccion.SERVIDORES
-            for (c in l) if (System.currentTimeMillis() - c.sincronizada > 24 * 3_600_000L) { actualizarLista(c.id, true); tarea?.join() }
+            if (l.none { it.id == ajustes.activa.value }) seccion = Seccion.SERVIDORES
+            buscarIntegrados()
+            mantener()
         }
         viewModelScope.launch { try { version = app.actualizador.buscar() } catch (e: Exception) { if (e is CancellationException) throw e } }
     }
@@ -120,32 +122,82 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         }
     }
 
-    fun agregar(nombre: String, a: Acceso, xtream: Boolean, alFallar: (String) -> Unit) {
+    fun agregar(nombre: String, region: String, a: Acceso, xtream: Boolean, alFallar: (String) -> Unit) {
         if (sincronizando != null) return
         tarea = viewModelScope.launch {
             sincronizando = "Conectando…"
             agregando = true // la cuenta existe mientras se prueba: que no cambie de pantalla
             try {
-                val id = repo.agregar(nombre, a, xtream) { sincronizando = it }
+                val id = repo.agregar(nombre, region, a, xtream) { sincronizando = it }
                 ajustes.activar(id); agregando = false; seccion = Seccion.INICIO
             } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) } finally { sincronizando = null }
         }
     }
 
-    fun revisar() = viewModelScope.launch {
-        publicos = servidores()
+    /** Servidor que se está poniendo al día en segundo plano. */
+    var trabajando by mutableStateOf<Long?>(null); private set
+    var buscando by mutableStateOf(false); private set
+
+    private suspend fun buscarIntegrados() {
+        buscando = true
+        try { publicos = withContext(Dispatchers.IO) { repo.integrar(ajustes.codigo) } }
+        catch (e: CancellationException) { throw e } catch (e: Exception) { if (cuentas.value.isNullOrEmpty()) aviso = Repositorio.mensaje(e) } finally { buscando = false }
+    }
+
+    private var ronda: Job? = null
+    /** Actualiza una vez al día: todos los servidores, o solo el elegido si se apagó la sincronización automática. */
+    private fun mantener() {
+        if (ronda?.isActive == true) return
+        ronda = viewModelScope.launch {
+            val hechos = HashSet<Long>()
+            while (true) {
+                val act = cuenta.value?.id
+                val c = d.cuentas().first().filter { it.id !in hechos && System.currentTimeMillis() - it.sincronizada > 24 * 3_600_000L && (ajustes.sincAuto.value || it.id == act) }
+                    .sortedByDescending { it.id == act }.firstOrNull() ?: break
+                hechos += c.id
+                preparar(c.id)
+            }
+        }
+    }
+
+    private suspend fun preparar(id: Long) {
+        trabajando = id
+        try { repo.sincronizar(id) {} } catch (e: CancellationException) { throw e } catch (e: Exception) { estados[id] = Estado(false, Repositorio.mensaje(e)) } finally { trabajando = null }
+    }
+
+    fun ponerSincAuto(si: Boolean) { ajustes.ponerSincAuto(si); if (si) mantener() }
+
+    fun usarCodigo(c: String, alFallar: (String) -> Unit, listo: () -> Unit) = viewModelScope.launch {
+        try {
+            repo.probarCodigo(c); ajustes.codigo = c
+            publicos = repo.integrar(c); mantener(); aviso = "Servidores del grupo añadidos."; listo()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) }
+    }
+
+    /** Código y texto cifrado para publicar en GitHub. */
+    fun compartir(listo: (String, String) -> Unit) = viewModelScope.launch {
+        try {
+            val c = ajustes.codigo.ifEmpty { com.boristream.app.datos.Grupo.codigo() }
+            val t = repo.exportar(c); ajustes.codigo = c; listo(c, t)
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) }
+    }
+
+    fun revisar(todo: Boolean = false) = viewModelScope.launch {
+        if (todo) { buscarIntegrados(); mantener() }
         cuentas.value.orEmpty().forEach { c -> launch { estados[c.id] = null; estados[c.id] = repo.estado(c) } }
     }
 
     /** Entra a un servidor: pasa a ser el activo y se abre su inicio. */
-    fun entrar(c: Cuenta) { ajustes.activar(c.id); ultimoFoco = null; seccion = Seccion.INICIO }
+    fun entrar(c: Cuenta) {
+        ajustes.activar(c.id); ultimoFoco = null; seccion = Seccion.INICIO
+        if (c.sincronizada == 0L) viewModelScope.launch { if (trabajando != c.id) { sincronizando = "Preparando ${c.nombre}…"; try { preparar(c.id) } finally { sincronizando = null } } }
+    }
     fun anadir(s: Servidor?) { elegido = s; agregando = true }
-    fun nombreDe(id: Long) = cuentas.value.orEmpty().let { l -> if (l.size > 1) l.firstOrNull { it.id == id }?.nombre.orEmpty() else "" }
+    fun nombreDe(id: Long) = cuentas.value.orEmpty().let { l -> if (l.size > 1) l.firstOrNull { it.id == id }?.let { c -> c.nombre + if (c.region.isEmpty()) "" else " · ${c.region}" }.orEmpty() else "" }
 
     fun cancelar() { tarea?.cancel() }
     fun borrar(c: Cuenta) = viewModelScope.launch { d.borrarCuenta(c.id) }
     fun borrarHistorial() = viewModelScope.launch { d.borrarHistorial(vista.value.cuenta); aviso = "Historial borrado." }
-    suspend fun servidores(): List<Servidor> = try { repo.servidores() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
 
     // ---- control parental ----
     /** Ejecuta [hacer] si no hay PIN o ya está desbloqueado; si no, lo pide. */

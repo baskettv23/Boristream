@@ -2,11 +2,11 @@ package com.boristream.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +26,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val cuenta by m.cuenta.collectAsStateWithLifecycle()
     val seguir by m.seguir.collectAsStateWithLifecycle()
     val ultimos by m.ultimos.collectAsStateWithLifecycle()
+    val canales by m.canales.collectAsStateWithLifecycle()
     val pelis by m.pelisNuevas.collectAsStateWithLifecycle()
     val series by m.seriesNuevas.collectAsStateWithLifecycle()
     val conteos by m.conteos.collectAsStateWithLifecycle()
@@ -69,9 +72,10 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(cuenta?.nombre.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!ancha) Boton("Servidores", icono = Icons.Default.Dns, principal = false) { m.seccion = Seccion.SERVIDORES }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(cuenta?.let { it.region.ifEmpty { it.nombre } }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
+                    Boton("+ Lista") { m.anadir(null) }
                 }
                 val n = conteos.associate { it.tipo to it.total }
                 Text("%,d canales · %,d películas · %,d series".format(n[Tipo.VIVO] ?: 0, n[Tipo.PELI] ?: 0, n[Tipo.SERIE] ?: 0), color = Suave, style = MaterialTheme.typography.bodyMedium)
@@ -97,6 +101,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
         if (favs[1].isNotEmpty()) item { FilaItems(m, "Películas favoritas", favs[1]) }
         if (favs[2].isNotEmpty()) item { FilaItems(m, "Series favoritas", favs[2]) }
         if (ultimos.isNotEmpty()) item { FilaItems(m, "Últimos canales", ultimos) }
+        if (canales.isNotEmpty()) item { FilaItems(m, "Canales", canales) }
         if (pelis.isNotEmpty()) item { FilaItems(m, "Películas recientes", pelis) }
         if (series.isNotEmpty()) item { FilaItems(m, "Series recientes", series) }
     }
@@ -108,53 +113,69 @@ fun PantallaServidores(m: Modelo) {
     val cuentas by m.cuentas.collectAsStateWithLifecycle()
     val activa by m.cuenta.collectAsStateWithLifecycle()
     val totales by m.totales.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { m.revisar() }
-    LazyVerticalGrid(
-        GridCells.Adaptive(250.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
+    val auto by m.ajustes.sincAuto.collectAsStateWithLifecycle()
+    val l = cuentas.orEmpty()
+    var codigo by remember { mutableStateOf(false) }
+    LaunchedEffect(l.map { it.id }) { if (l.isNotEmpty()) m.revisar() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Servidores", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Elige uno para ver su contenido", color = Suave)
+                    Text("Servidores integrados", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("${l.size} servidores · ${l.count { m.estados[it.id]?.bien == true }} activos", color = Suave)
                 }
-                BotonIcono(Icons.Default.Refresh, "Comprobar servidores") { m.revisar() }
+                BotonIcono(Icons.Default.Refresh, "Comprobar servidores") { m.revisar(true) }
             }
         }
-        gridItems(cuentas.orEmpty(), key = { it.id }) { c ->
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                item { Boton("+ Lista") { m.anadir(null) } }
+                item { Boton("Código del grupo", icono = Icons.Default.Key, principal = false) { codigo = true } }
+                item { Boton(if (auto) "Sinc. auto: sí" else "Sinc. auto: no", icono = Icons.Default.Sync, principal = false) { m.ponerSincAuto(!auto) } }
+            }
+        }
+        if (l.isEmpty()) item {
+            Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.Center, Alignment.CenterVertically) {
+                if (m.buscando) { CircularProgressIndicator(Modifier.size(22.dp), color = Turquesa); Spacer(Modifier.width(12.dp)); Text("Cargando servidores…", color = Suave) }
+                else Text("No se pudieron cargar. Revisa tu internet y toca el botón de comprobar.", color = Suave)
+            }
+        }
+        items(l, { it.id }) { c ->
             val n = totales.filter { it.cuenta == c.id }.associate { it.tipo to it.total }
             val e = m.estados[c.id]
+            val trae = listOf(Tipo.VIVO to "canales", Tipo.PELI to "películas", Tipo.SERIE to "series").mapNotNull { (t, x) -> n[t]?.let { "%,d %s".format(it, x) } }.joinToString(" · ")
             TarjetaServidor(
-                c.nombre, "%,d canales\n%,d películas · %,d series".format(n[Tipo.VIVO] ?: 0, n[Tipo.PELI] ?: 0, n[Tipo.SERIE] ?: 0),
-                e?.texto ?: "Comprobando…", if (e == null) Suave else if (e.bien) Turquesa else Coral, c.id == activa?.id, Icons.Default.Dns,
+                c.nombre, c.region, trae, if (e == null) "Comprobando…" else if (e.bien) "Activo" else e.texto,
+                if (e == null) Suave else if (e.bien) Color(0xFF3DDC84) else Coral,
+                if (m.trabajando == c.id) "Actualizando…" else if (c.sincronizada > 0) "Actualizado" else "", c.id == activa?.id && m.ajustes.activa.collectAsStateWithLifecycle().value == c.id,
                 Modifier.recordar(m, "servidor${c.id}"),
             ) { m.entrar(c) }
         }
-        val nuevos = m.publicos.filter { p -> cuentas.orEmpty().none { it.nombre == p.nombre } }
-        gridItems(nuevos, key = { "p" + it.url + it.nombre }) { s ->
-            TarjetaServidor(s.nombre, "Escribe tu usuario y clave\npara entrar", "Sin cuenta", Suave, false, Icons.Default.Lock) { m.anadir(s) }
+        items(m.publicos.filter { p -> l.none { it.nombre == p.nombre } }, { "p" + it.nombre + it.url }) { s ->
+            TarjetaServidor(s.nombre, s.region, "Escribe tu usuario y clave para entrar", "Sin cuenta", Suave, "", false) { m.anadir(s) }
         }
-        item { TarjetaServidor("Añadir servidor", "Xtream o enlace M3U\nPuedes tener varios", "", Suave, false, Icons.Default.Add) { m.anadir(null) } }
     }
+    if (codigo) CodigoGrupo(m) { codigo = false }
 }
 
 @Composable
-private fun TarjetaServidor(nombre: String, trae: String, estado: String, tinta: Color, activo: Boolean, icono: androidx.compose.ui.graphics.vector.ImageVector, mod: Modifier = Modifier, alPulsar: () -> Unit) {
-    Column(mod.fillMaxWidth().height(172.dp).pulsable(RoundedCornerShape(18.dp), 1.03f, alPulsar = alPulsar)
-        .background(Brush.linearGradient(if (activo) listOf(Color(0xFF14506A), Alta) else listOf(Alta, Superficie))).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icono, null, tint = if (activo) Turquesa else Suave, modifier = Modifier.size(30.dp)); Spacer(Modifier.weight(1f))
-            if (activo) Text("EN USO", color = Turquesa, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+private fun TarjetaServidor(nombre: String, region: String, trae: String, estado: String, tinta: Color, sinc: String, activo: Boolean, mod: Modifier = Modifier, alPulsar: () -> Unit) {
+    val forma = RoundedCornerShape(18.dp)
+    Box(mod.fillMaxWidth().height(132.dp).pulsable(forma, 1.02f, alPulsar = alPulsar).fondoRegion(region)
+        .then(if (activo) Modifier.border(2.dp, Coral, forma) else Modifier).padding(18.dp, 14.dp)) {
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.62f)) {
+            Text(nombre, color = Suave, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (region.isNotEmpty()) Text(region, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(8.dp))
-        Text(nombre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(trae, color = Suave, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-        Spacer(Modifier.weight(1f))
-        if (estado.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).background(tinta, androidx.compose.foundation.shape.CircleShape)); Spacer(Modifier.width(8.dp))
-            Text(estado, color = tinta, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.72f)) {
+            if (trae.isNotEmpty()) Text(trae, color = Suave, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).background(tinta, androidx.compose.foundation.shape.CircleShape)); Spacer(Modifier.width(7.dp))
+                Text(listOf(estado, sinc).filter { it.isNotEmpty() }.joinToString("  ·  "), color = tinta, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
+        if (activo) Icon(Icons.Default.CheckCircle, "En uso", tint = Coral, modifier = Modifier.align(Alignment.TopEnd).background(Noche, androidx.compose.foundation.shape.CircleShape).size(26.dp))
+        else Icon(Icons.Default.ChevronRight, null, tint = Claro, modifier = Modifier.align(Alignment.TopEnd))
     }
 }
 

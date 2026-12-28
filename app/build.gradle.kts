@@ -17,10 +17,12 @@ android {
         targetSdk = 34
         versionCode = numero
         versionName = "1.0.$numero"
+        val emulador = project.hasProperty("emulador")
+        buildConfigField("String", "REPO", if (emulador) "\"http://10.0.2.2:8099/repo/\"" else "\"https://raw.githubusercontent.com/baskettv23/Boristream/main/\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             // Solo para probar en el emulador de GitHub Actions.
-            if (project.hasProperty("emulador")) abiFilters += "x86_64"
+            if (emulador) abiFilters += "x86_64"
         }
     }
     signingConfigs {

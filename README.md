@@ -1,6 +1,6 @@
 # Boristream
 
-App de IPTV para Android, tablet y Google TV. Funciona con cuentas Xtream y enlaces M3U que pone cada persona. **No incluye canales ni listas**: usa solo contenido que tengas derecho a ver.
+App de IPTV para Android, tablet y Google TV. Funciona con cuentas Xtream y enlaces M3U que pone cada persona. Usa solo contenido que tengas derecho a ver.
 
 **Instalar:** baja `Boristream.apk` de [Releases](../../releases/latest).
 
@@ -12,18 +12,13 @@ App de IPTV para Android, tablet y Google TV. Funciona con cuentas Xtream y enla
 - ExoPlayer (Media3) con VLC de respaldo automático
 - Avisa cuando hay una versión nueva y comprueba la descarga antes de instalar
 
-## Cambiar la lista de servidores
-Edita `servidores.json`. La app lo lee al añadir una cuenta:
+## Servidores integrados
+La app los lee de este repo al abrir; para cambiarlos no hace falta otra APK.
 
-```json
-{
-  "servidores": [
-    { "nombre": "Mi servidor", "tipo": "xtream", "url": "http://servidor.com:8080" }
-  ]
-}
-```
+- **`servidores.json`**: listas abiertas, sin cuenta. Vienen de [Free-TV](https://github.com/Free-TV/IPTV), que reúne canales gratuitos. `region` pone el título y los colores de la tarjeta.
+- **`grupo.txt`**: tus listas privadas, **cifradas**. En la app: Ajustes → *Compartir mis listas con el grupo* → copia el texto → pégalo aquí. Cada persona escribe el código una sola vez.
 
-⚠️ Este repo es público. **Nunca pongas aquí usuarios, claves ni enlaces M3U que los lleven dentro.**
+⚠️ Este repo es público. Nunca pongas en `servidores.json` usuarios, claves ni enlaces que los lleven, y nunca publiques el código del grupo.
 
 ## Publicar una versión
 Cada cambio en `main` compila y publica la APK sola (GitHub Actions). La firma está en un borrador privado de Releases llamado **NO BORRAR: firma de la app**. No lo borres ni lo publiques: sin esa firma Android no deja actualizar.

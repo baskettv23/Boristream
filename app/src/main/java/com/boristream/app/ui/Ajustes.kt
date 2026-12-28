@@ -26,8 +26,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun PantallaCuenta(m: Modelo, sinCuentas: Boolean) {
-    val primera = remember { sinCuentas }
+fun PantallaCuenta(m: Modelo) {
     val inicial = remember { m.elegido.also { m.elegido = null } }
     var xtream by remember { mutableStateOf(inicial?.tipo != "m3u") }
     var nombre by remember { mutableStateOf(inicial?.nombre.orEmpty()) }
@@ -35,21 +34,20 @@ fun PantallaCuenta(m: Modelo, sinCuentas: Boolean) {
     var usuario by remember { mutableStateOf("") }
     var clave by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var servidores by remember { mutableStateOf(emptyList<Servidor>()) }
-    LaunchedEffect(Unit) { servidores = m.servidores() }
+    var region by remember { mutableStateOf(inicial?.region.orEmpty()) }
     val ocupado = m.sincronizando
-    BackHandler(!primera || ocupado != null) { if (ocupado != null) m.cancelar() else m.agregando = false }
+    BackHandler { if (ocupado != null) m.cancelar() else m.agregando = false }
     val entrar = {
         error = null
         if (url.isBlank() || (xtream && (usuario.isBlank() || clave.isBlank()))) error = "Completa todos los campos."
-        else m.agregar(nombre.trim(), if (xtream) Acceso(url.trim(), usuario.trim(), clave.trim()) else Acceso(url.trim()), xtream) { error = it }
+        else m.agregar(nombre.trim(), region, if (xtream) Acceso(url.trim(), usuario.trim(), clave.trim()) else Acceso(url.trim()), xtream) { error = it }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 520.dp), Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp)); Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(if (primera) "Boristream" else "Añadir servidor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Añadir servidor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Escribe los datos que te dio tu proveedor", color = Suave)
                 }
             }
@@ -65,20 +63,20 @@ fun PantallaCuenta(m: Modelo, sinCuentas: Boolean) {
                 Boton("Xtream", Modifier.weight(1f), principal = xtream) { xtream = true }
                 Boton("Enlace M3U", Modifier.weight(1f), principal = !xtream) { xtream = false }
             }
-            if (servidores.isNotEmpty()) {
-                Titulo("Servidores")
-                servidores.forEach { s -> Opcion(s.nombre, s.url == url, icono = Icons.Default.Dns) { xtream = s.tipo != "m3u"; url = s.url; if (nombre.isBlank()) nombre = s.nombre } }
-            }
             Campo(nombre, "Nombre (opcional)") { nombre = it }
             if (xtream) {
                 Campo(url, "Servidor (dirección y puerto)", enlace = true) { url = it }
                 Campo(usuario, "Usuario") { usuario = it }
                 Campo(clave, "Clave", clave = true, fin = entrar) { clave = it }
             } else Campo(url, "Enlace de la lista M3U", enlace = true, fin = entrar) { url = it }
+            Text("Imagen de la tarjeta (opcional)", color = Suave, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
+                items(REGIONES) { x -> Boton(x, principal = x == region) { region = if (x == region) "" else x } }
+            }
             error?.let { Text(it, color = Coral) }
             Boton("Entrar", Modifier.fillMaxWidth()) { entrar() }
-            if (!primera) Boton("Cancelar", Modifier.fillMaxWidth(), principal = false) { m.agregando = false }
-            Text("Tu cuenta se guarda cifrada y solo en este equipo. Boristream no incluye canales: usa listas que tengas derecho a ver.", color = Suave, style = MaterialTheme.typography.bodySmall)
+            Boton("Cancelar", Modifier.fillMaxWidth(), principal = false) { m.agregando = false }
+            Text("Tu cuenta se guarda cifrada y solo en este equipo. Usa solo listas que tengas derecho a ver.", color = Suave, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -94,12 +92,14 @@ fun PantallaAjustes(m: Modelo) {
     var borrar by remember { mutableStateOf<Cuenta?>(null) }
     var historial by remember { mutableStateOf(false) }
     var nuevo by remember { mutableStateOf(false) }
+    var codigo by remember { mutableStateOf(false) }
+    var paquete by remember { mutableStateOf<Pair<String, String>?>(null) }
     var bloqueos by remember { mutableStateOf(false) }
     if (bloqueos) { BackHandler { bloqueos = false }; Bloqueos(m) { bloqueos = false }; return }
 
     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item { Titulo("Servidores") }
-        items(cuentas.orEmpty(), { it.id }) { c ->
+        item { Titulo("Mis listas") }
+        items(cuentas.orEmpty().filter { it.origen.isEmpty() }, { it.id }) { c ->
             val f = DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale("es"))
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Opcion(c.nombre, c.id == activa?.id, icono = Icons.Default.AccountCircle,
@@ -110,7 +110,11 @@ fun PantallaAjustes(m: Modelo) {
                 }
             }
         }
-        item { Opcion("Añadir otro servidor", false, icono = Icons.Default.Add) { m.anadir(null) } }
+        item { Opcion("Añadir servidor", false, icono = Icons.Default.Add) { m.anadir(null) } }
+
+        item { Titulo("Servidores del grupo") }
+        item { Opcion("Escribir código del grupo", false, icono = Icons.Default.Key, detalle = "Carga los servidores privados que te compartieron") { codigo = true } }
+        item { Opcion("Compartir mis listas con el grupo", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app: las prepara cifradas para GitHub") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
 
         item { Titulo("Control parental") }
         if (!hayPin) item { Opcion("Crear PIN", false, icono = Icons.Default.Lock, detalle = "Esconde las categorías de adultos y las que tú elijas") { nuevo = true } }
@@ -134,6 +138,8 @@ fun PantallaAjustes(m: Modelo) {
         item { Opcion("Borrar historial", false, icono = Icons.Default.DeleteSweep, detalle = "Seguir viendo y últimos canales") { historial = true } }
     }
 
+    if (codigo) CodigoGrupo(m) { codigo = false }
+    paquete?.let { (c, t) -> Compartir(c, t) { paquete = null } }
     borrar?.let { c -> Confirmar("¿Borrar ${c.nombre}?", "Se borran también sus favoritos y su historial en este equipo.", "Borrar", { borrar = null }) { m.borrar(c) } }
     if (historial) Confirmar("¿Borrar historial?", "No se puede deshacer.", "Borrar", { historial = false }) { m.borrarHistorial() }
     if (nuevo) NuevoPin({ nuevo = false }) { m.ajustes.crearPin(it); m.abierto.value = false; nuevo = false; m.aviso = "PIN guardado." }
@@ -161,5 +167,37 @@ private fun Bloqueos(m: Modelo, cerrar: () -> Unit) {
                 Opcion(c.nombre, c.bloqueada, icono = if (c.bloqueada) Icons.Default.Lock else Icons.Default.LockOpen) { m.bloquear(c, !c.bloqueada) }
             }
         }
+    }
+}
+
+@Composable
+fun CodigoGrupo(m: Modelo, cerrar: () -> Unit) {
+    var c by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    val usar = { if (!ocupado) { ocupado = true; error = null; m.usarCodigo(c, { error = it; ocupado = false }) { cerrar() } } }
+    Ventana(cerrar) {
+        Text("Código del grupo", style = MaterialTheme.typography.titleLarge)
+        Text("Escribe el código que te dio quien administra la app.", color = Suave, textAlign = TextAlign.Center)
+        Campo(c, "Código", fin = { usar() }) { c = it.uppercase().take(16) }
+        error?.let { Text(it, color = Coral, textAlign = TextAlign.Center) }
+        Boton(if (ocupado) "Comprobando…" else "Cargar servidores", Modifier.fillMaxWidth()) { usar() }
+        Boton("Cancelar", Modifier.fillMaxWidth(), principal = false) { cerrar() }
+    }
+}
+
+@Composable
+private fun Compartir(codigo: String, texto: String, cerrar: () -> Unit) {
+    val copia = androidx.compose.ui.platform.LocalClipboardManager.current
+    val web = androidx.compose.ui.platform.LocalUriHandler.current
+    var copiado by remember { mutableStateOf(false) }
+    Ventana(cerrar, 420.dp) {
+        Text("Compartir con el grupo", style = MaterialTheme.typography.titleLarge)
+        Text("Código para tu grupo:", color = Suave)
+        Text(codigo, color = Turquesa, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("1. Copia el texto cifrado.\n2. Abre grupo.txt en GitHub, borra lo que tenga, pega y guarda.\n3. Dale el código a cada persona en privado. No lo pongas en GitHub.", color = Suave)
+        Boton(if (copiado) "Copiado" else "Copiar texto cifrado", Modifier.fillMaxWidth(), Icons.Default.ContentCopy) { copia.setText(androidx.compose.ui.text.AnnotatedString(texto)); copiado = true }
+        Boton("Abrir grupo.txt en GitHub", Modifier.fillMaxWidth(), Icons.Default.OpenInNew, principal = false) { runCatching { web.openUri("https://github.com/baskettv23/Boristream/edit/main/grupo.txt") } }
+        Boton("Listo", Modifier.fillMaxWidth(), principal = false) { cerrar() }
     }
 }

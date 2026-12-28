@@ -91,7 +91,7 @@ fun Boton(texto: String, m: Modifier = Modifier, icono: ImageVector? = null, pri
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         icono?.let { Icon(it, null, tint = tinta, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(texto, color = tinta, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(texto, color = tinta, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

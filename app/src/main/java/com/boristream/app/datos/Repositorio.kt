@@ -1,13 +1,14 @@
 package com.boristream.app.datos
 
+import com.boristream.app.BuildConfig
 import com.boristream.app.datos.Xtream.obj
 import com.boristream.app.datos.Xtream.txt
-import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,7 +21,7 @@ import java.io.IOException
 import java.security.MessageDigest
 
 data class Estado(val bien: Boolean, val texto: String)
-data class Servidor(val nombre: String, val tipo: String, val url: String)
+data class Servidor(val nombre: String, val tipo: String, val url: String, val region: String = "", val abierto: Boolean = false)
 data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "")
 
 class Repositorio(base: Base, private val http: OkHttpClient) {
@@ -51,12 +52,12 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
     }
 
     /** Crea la cuenta y la sincroniza. Si falla la conexión, no queda guardada. */
-    suspend fun agregar(nombre: String, a: Acceso, xtream: Boolean, aviso: (String) -> Unit): Long {
+    suspend fun agregar(nombre: String, region: String, a: Acceso, xtream: Boolean, aviso: (String) -> Unit): Long {
         val convertida = if (xtream) null else Xtream.desdeM3u(a.url)?.takeIf { entra(it) }
         val real = convertida ?: a
         val host = Xtream.base(real.url)?.host ?: throw ErrorLista("La dirección no es válida.")
         val id = withContext(Dispatchers.IO) {
-            datos.guardar(Cuenta(nombre = nombre.ifBlank { host }, xtream = xtream || convertida != null, secreto = sellar(real)))
+            datos.guardar(Cuenta(nombre = nombre.ifBlank { host }, xtream = xtream || convertida != null, secreto = sellar(real), region = region))
         }
         try {
             sincronizar(id, aviso)
@@ -272,15 +273,46 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             .groupBy { it.cuenta }.mapNotNull { (id, l) -> datos.cuenta(id)?.let { it to l.first() } }
     }
 
-    /** Lista de servidores del repo. Solo nombre y dirección, nunca credenciales. */
-    suspend fun servidores(): List<Servidor> = withContext(Dispatchers.IO) {
-        val u = "https://raw.githubusercontent.com/baskettv23/Boristream/main/servidores.json".toHttpUrlOrNull()!!
-        val o = pedir(u).use { Xtream.leer(it.body!!.charStream()) }
-        o?.getAsJsonArray("servidores")?.mapNotNull { e ->
-            Gson().fromJson(e, JsonObject::class.java).let { s ->
-                Servidor(s.txt("nombre"), s.txt("tipo").ifEmpty { "xtream" }, s.txt("url")).takeIf { it.url.isNotEmpty() }
-            }
-        }.orEmpty()
+    private fun archivo(n: String): String = pedir((BuildConfig.REPO + n).toHttpUrlOrNull()!!).use { it.body!!.string() }
+
+    /**
+     * Pone al día los servidores integrados: los abiertos de servidores.json y, con el código, los privados de grupo.txt.
+     * Devuelve los que necesitan que la persona escriba su cuenta.
+     */
+    suspend fun integrar(codigo: String): List<Servidor> = withContext(Dispatchers.IO) {
+        val l = Xtream.leer(archivo("servidores.json").reader())?.getAsJsonArray("servidores")?.mapNotNull { it.obj() }?.map { s ->
+            Servidor(s.txt("nombre"), s.txt("tipo").ifEmpty { "xtream" }, s.txt("url"), s.txt("region"), s.txt("abierto") == "true")
+        }?.filter { it.url.isNotEmpty() } ?: throw ErrorLista("No se pudo leer la lista de servidores.")
+        poner("abierto", 1000, l.filter { it.abierto }.map { Privado(it.nombre, it.region, false, Acceso(it.url)) })
+        if (codigo.isEmpty()) poner("grupo", 100, emptyList())
+        else archivo("grupo.txt").takeIf { it.isNotBlank() }?.let { Grupo.abrir(it, codigo) }?.let { poner("grupo", 100, it) }
+        l.filter { !it.abierto }
+    }
+
+    private suspend fun poner(tipo: String, desde: Int, l: List<Privado>) {
+        val hay = datos.integradas(tipo).associateBy { it.origen }.toMutableMap()
+        l.forEachIndexed { n, p ->
+            val o = "$tipo:" + huella("${p.xtream}|${p.acceso.url}|${p.acceso.usuario}|${p.acceso.clave}")
+            val c = hay.remove(o)
+            if (c == null) datos.guardar(Cuenta(nombre = p.nombre, xtream = p.xtream, secreto = sellar(p.acceso), region = p.region, origen = o, orden = desde + n))
+            else if (c.nombre != p.nombre || c.region != p.region || c.orden != desde + n) datos.retocar(c.id, p.nombre, p.region, desde + n)
+        }
+        hay.values.forEach { datos.borrarCuenta(it.id) }
+    }
+
+    /** Comprueba el código contra el archivo publicado. */
+    suspend fun probarCodigo(codigo: String) = withContext(Dispatchers.IO) {
+        val t = archivo("grupo.txt")
+        if (t.isBlank()) throw ErrorLista("Todavía no se han publicado servidores del grupo.")
+        Grupo.abrir(t, codigo) ?: throw ErrorLista("Ese código no es correcto.")
+        Unit
+    }
+
+    /** Texto cifrado con los servidores que añadió la persona, listo para pegar en grupo.txt. */
+    suspend fun exportar(codigo: String): String = withContext(Dispatchers.Default) {
+        val l = datos.cuentas().first().filter { it.origen.isEmpty() }
+        if (l.isEmpty()) throw ErrorLista("Primero añade aquí los servidores que quieres compartir.")
+        Grupo.cerrar(l.map { Privado(it.nombre, it.region, it.xtream, acceso(it)) }, codigo)
     }
 
     companion object {

@@ -31,12 +31,26 @@ def api(q):
         "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 5)] for t in (1, 2)}},
     }.get(a, [])
 
+def lista(g, n, d=0): return "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="{g}",{g} Canal {i}\n{H}/live/prueba/clave123/{i + d}.ts\n' for i in range(1, n + 1))
+def repo(n):
+    if n == "servidores.json":
+        return json.dumps(dict(servidores=[dict(nombre=f"Servidor {k + 1}", region=r, tipo="m3u", abierto=True, url=f"{H}/{u}") for k, (r, u) in enumerate([("Mundo", "mundo.m3u"), ("España", "es.m3u"), ("México", "mx.m3u"), ("Estados Unidos", "us.m3u"), ("Brasil", "no.m3u"), ("Puerto Rico", "pr.m3u")])]
+            + [dict(nombre="Con cuenta", region="Deportes", tipo="xtream", url=H)]))
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    import base64, hashlib
+    sal, iv = os.urandom(16), os.urandom(12)
+    k = hashlib.pbkdf2_hmac("sha1", b"ABCD2345WXYZ", sal, 100000, 32)
+    t = json.dumps([dict(nombre="Privado", region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")]).encode()
+    return base64.b64encode(sal + iv + AESGCM(k).encrypt(iv, t, None)).decode()
+
 class S(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, f, *a): print(time.strftime("%X"), f % a, flush=True)
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/player_api.php": return self.dar(json.dumps(api(parse_qs(u.query))).encode(), "application/json")
+        if u.path.startswith("/repo/"): return self.dar(repo(u.path[6:]).encode(), "text/plain")
+        if u.path in ("/mundo.m3u", "/es.m3u", "/mx.m3u", "/us.m3u", "/pr.m3u"): return self.dar(lista(u.path[1:-4].upper(), 1500 if "mundo" in u.path else 25).encode(), "text/plain")
         if u.path == "/lista.m3u":
             t = "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="Grupo {i%4}",{"PR: Canal Prueba" if i < 11 else "M3U Canal"} {i} HD\n{H}/live/prueba/clave123/{i}.ts\n' for i in range(1, 41))
             t += "".join(f'#EXTINF:-1 tvg-logo="{img(1)}" group-title="Novelas",La Casa S01E0{i}\n{H}/series/prueba/clave123/{i}.mp4\n' for i in range(1, 4))

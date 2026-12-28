@@ -16,6 +16,14 @@ class Ajustes(c: Context) {
     val formatoVivo = MutableStateFlow(p.getString("vivo", "ts")!!)
     val primeroVlc = MutableStateFlow(p.getBoolean("vlc", false))
 
+    val sincAuto = MutableStateFlow(p.getBoolean("sincauto", true))
+    fun ponerSincAuto(si: Boolean) { sincAuto.value = si; p.edit().putBoolean("sincauto", si).apply() }
+
+    /** Código del grupo, cifrado. */
+    var codigo: String
+        get() = try { p.getString("codigo", null)?.let { com.boristream.app.datos.Cifrado.abrir(it) }.orEmpty() } catch (e: Exception) { "" }
+        set(v) { p.edit().apply { if (v.isEmpty()) remove("codigo") else putString("codigo", com.boristream.app.datos.Cifrado.cifrar(v)) }.apply() }
+
     fun activar(id: Long) { activa.value = id; p.edit().putLong("activa", id).apply() }
     fun ponerFormato(f: String) { formatoVivo.value = f; p.edit().putString("vivo", f).apply() }
     fun ponerVlc(si: Boolean) { primeroVlc.value = si; p.edit().putBoolean("vlc", si).apply() }

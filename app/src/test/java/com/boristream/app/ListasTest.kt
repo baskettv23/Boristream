@@ -56,6 +56,14 @@ class ListasTest {
         assertEquals(4, Xtream.episodios(b, 1, "s")[0].temporada)
     }
 
+    @Test fun grupoCifrado() {
+        val c = Grupo.codigo()
+        val l = listOf(Privado("Mío ñ", "Puerto Rico", true, Acceso("http://s:80", "u", "p")))
+        val t = Grupo.cerrar(l, c)
+        assertEquals(l, Grupo.abrir(t, c.lowercase().replace("-", " ")))
+        assertNull(Grupo.abrir(t, Grupo.codigo())); assertNull(Grupo.abrir("basura", c)); assertFalse("http" in t)
+    }
+
     @Test fun mismoCanal() {
         assertEquals("canaluno", M3u.canal("PR: Canal Uno FHD")); assertEquals("canaluno", M3u.canal("Canal Uno (HD)"))
         assertEquals("telemision", M3u.canal("Telemisión 1080p")); assertNotEquals(M3u.canal("Canal 1"), M3u.canal("Canal 11"))
