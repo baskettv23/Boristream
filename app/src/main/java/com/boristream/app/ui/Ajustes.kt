@@ -99,7 +99,7 @@ fun PantallaAjustes(m: Modelo) {
     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { Titulo("Cuentas") }
         items(cuentas.orEmpty(), { it.id }) { c ->
-            val f = DateFormat.getDateInstance(DateFormat.MEDIUM)
+            val f = DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale("es"))
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Opcion(c.nombre, c.id == activa?.id, icono = Icons.Default.AccountCircle,
                     detalle = listOfNotNull(if (c.xtream) "Xtream" else "M3U", if (c.vence > 0) "Vence ${f.format(Date(c.vence))}" else null).joinToString(" · ")) { m.ajustes.activar(c.id) }

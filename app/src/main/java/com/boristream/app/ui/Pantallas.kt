@@ -89,12 +89,12 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 }
             }
         }
-        item { FilaItems(m, "Canales favoritos", favs[0]) }
-        item { FilaItems(m, "Películas favoritas", favs[1]) }
-        item { FilaItems(m, "Series favoritas", favs[2]) }
-        item { FilaItems(m, "Últimos canales", ultimos) }
-        item { FilaItems(m, "Películas recientes", pelis) }
-        item { FilaItems(m, "Series recientes", series) }
+        if (favs[0].isNotEmpty()) item { FilaItems(m, "Canales favoritos", favs[0]) }
+        if (favs[1].isNotEmpty()) item { FilaItems(m, "Películas favoritas", favs[1]) }
+        if (favs[2].isNotEmpty()) item { FilaItems(m, "Series favoritas", favs[2]) }
+        if (ultimos.isNotEmpty()) item { FilaItems(m, "Últimos canales", ultimos) }
+        if (pelis.isNotEmpty()) item { FilaItems(m, "Películas recientes", pelis) }
+        if (series.isNotEmpty()) item { FilaItems(m, "Series recientes", series) }
     }
 }
 
@@ -159,9 +159,9 @@ fun PantallaBuscar(m: Modelo) {
         if (campo.trim().length < 2) Vacio(Icons.Default.Search, "Escribe al menos 2 letras.")
         else if (r.isNotEmpty() && r.values.all { it.isEmpty() }) Vacio(Icons.Default.SearchOff, "No encontré nada con ese nombre.")
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { FilaItems(m, "Canales", r[Tipo.VIVO].orEmpty()) }
-            item { FilaItems(m, "Películas", r[Tipo.PELI].orEmpty()) }
-            item { FilaItems(m, "Series", r[Tipo.SERIE].orEmpty()) }
+            if (r[Tipo.VIVO].orEmpty().isNotEmpty()) item { FilaItems(m, "Canales", r[Tipo.VIVO].orEmpty()) }
+            if (r[Tipo.PELI].orEmpty().isNotEmpty()) item { FilaItems(m, "Películas", r[Tipo.PELI].orEmpty()) }
+            if (r[Tipo.SERIE].orEmpty().isNotEmpty()) item { FilaItems(m, "Series", r[Tipo.SERIE].orEmpty()) }
         }
     }
 }

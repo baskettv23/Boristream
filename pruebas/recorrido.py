@@ -76,7 +76,7 @@ tocar("TV"); ver("Canal Prueba 1"); foto("tv")
 tocar("Todas"); ver("Adultos XXX"); foto("categorias"); tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
 tocar("Canal Prueba 4", largo=True); ver("Añadido a favoritos.", 4)
 tocar("Canal Prueba 4"); avanza("canal con ExoPlayer"); foto("canal"); servido("/live/prueba/clave123/4.ts"); vivo()
-tecla(4); time.sleep(6); tecla(19); time.sleep(4); servido("/live/prueba/clave123/7.ts"); foto("zapping")
+tecla(19); time.sleep(5); servido("/live/prueba/clave123/7.ts"); foto("zapping")
 for _ in range(3):
     if buscar("Películas"): break
     tecla(4); time.sleep(1.5)
@@ -109,7 +109,14 @@ ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ve
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3)
-tecla(61); foto("tv-inicio"); tecla(20, 20, 23); time.sleep(2); foto("tv-foco"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla"); tecla(23); time.sleep(6); foto("tv-reproductor"); vivo()
+tecla(61); foto("tv-inicio"); tecla(20, 23); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
+f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
+tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
+ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()
+for _ in range(4):
+    if buscar("TV en vivo"): break
+    tecla(4); time.sleep(1.5)
+ver("TV en vivo"); foto("tv-regreso"); tecla(4, 4); time.sleep(1); ver("¿Salir de Boristream?", 8); foto("tv-salir")
 sh("wm size reset"); sh("wm density reset")
 f = adb("logcat", "-d", "-b", "crash")
 if "com.boristream.app" in f: fallos.append("hubo un cierre inesperado"); print(f[-3000:])
