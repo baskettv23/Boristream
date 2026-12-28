@@ -38,7 +38,7 @@ class S(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/player_api.php": return self.dar(json.dumps(api(parse_qs(u.query))).encode(), "application/json")
         if u.path == "/lista.m3u":
-            t = "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="Grupo {i%4}",M3U Canal {i}\n{H}/live/prueba/clave123/{i}.ts\n' for i in range(1, 41))
+            t = "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="Grupo {i%4}",{"PR: Canal Prueba" if i < 11 else "M3U Canal"} {i} HD\n{H}/live/prueba/clave123/{i}.ts\n' for i in range(1, 41))
             t += "".join(f'#EXTINF:-1 tvg-logo="{img(1)}" group-title="Novelas",La Casa S01E0{i}\n{H}/series/prueba/clave123/{i}.mp4\n' for i in range(1, 4))
             return self.dar(t.encode(), "audio/x-mpegurl")
         if u.path.startswith("/img/"): return self.archivo(u.path[5:], "image/png")

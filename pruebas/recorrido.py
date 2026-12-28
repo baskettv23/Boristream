@@ -104,19 +104,26 @@ tocar("Ajustes"); foto("ajustes"); tocar("Crear PIN"); foto("pin"); pin("1357");
 tocar("TV"); tocar("Deportes"); tocar("Todas"); ver("Canal Prueba 1"); nohay("Canal Prueba 2", True); foto("oculto")
 tocar("Todas"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
 # enlace M3U como segunda cuenta
-tocar("Ajustes"); tocar("Añadir otra cuenta"); tocar("Enlace M3U"); escribir(1, "http://10.0.2.2:8099/lista.m3u"); tecla(111); tocar("Entrar")
+tocar("Ajustes"); tocar("Añadir otro servidor"); tocar("Enlace M3U"); escribir(0, "Segundo"); escribir(1, "http://10.0.2.2:8099/lista.m3u"); tecla(111); tocar("Entrar")
 ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
+# varios servidores
+for _ in range(4):
+    if buscar("Inicio"): break
+    tecla(4); time.sleep(1.5)
+tocar("Inicio"); tocar("Servidores"); ver("EN USO"); ver("En línea", 20); ver("2,500 canales", 5, False); ver("Añadir servidor"); time.sleep(3); foto("servidores")
+tocar("10.0.2.2"); ver("Películas recientes"); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); ver("PR: Canal Prueba 7 HD", 10); ver("Segundo", 5); foto("buscar-todos")
+tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); time.sleep(3); ver("PR: Canal Prueba 7 HD", 5); avanza("mismo canal en el otro servidor"); vivo()
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
-sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3)
-tecla(61); foto("tv-inicio"); tecla(20, 23); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
+sh("am start -n com.boristream.app/.MainActivity"); ver("EN USO", 40); time.sleep(3); foto("tv-servidores")
+tecla(61); tecla(22, 22, 23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()
 for _ in range(4):
     if buscar("TV en vivo"): break
     tecla(4); time.sleep(1.5)
-ver("TV en vivo"); foto("tv-regreso"); tecla(4, 4); time.sleep(1); ver("¿Salir de Boristream?", 8); foto("tv-salir")
+ver("TV en vivo"); foto("tv-regreso"); tecla(4); time.sleep(1); tecla(4); time.sleep(1); ver("¿Salir de Boristream?", 8); foto("tv-salir")
 sh("wm size reset"); sh("wm density reset")
 f = adb("logcat", "-d", "-b", "crash")
 if "com.boristream.app" in f: fallos.append("hubo un cierre inesperado"); print(f[-3000:])

@@ -14,6 +14,9 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 class App : Application(), ImageLoaderFactory {
+    /** Si se puede enseñar lo bloqueado (no hay PIN o ya se escribió). */
+    @Volatile var todoVisible = false
+
     /** Pantalla principal abierta; desde ella se lanza el reproductor. */
     var primera: android.app.Activity? = null
 

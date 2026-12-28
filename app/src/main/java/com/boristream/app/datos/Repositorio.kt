@@ -19,6 +19,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.security.MessageDigest
 
+data class Estado(val bien: Boolean, val texto: String)
 data class Servidor(val nombre: String, val tipo: String, val url: String)
 data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "")
 
@@ -250,6 +251,25 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             anio = (o.txt("releasedate") + o.txt("releaseDate") + o.txt("release_date")).take(4),
             nota = o.txt("rating").ifEmpty { i.nota }, reparto = o.txt("cast").ifEmpty { o.txt("actors") }, fondo = fondo,
         )
+    }
+
+    /** Comprueba si el servidor contesta ahora mismo. */
+    suspend fun estado(c: Cuenta): Estado = withContext(Dispatchers.IO) {
+        try {
+            val a = acceso(c)
+            if (c.xtream) autorizar(a) else pedir(a.url.trim().toHttpUrlOrNull()!!).close()
+            Estado(true, "En línea")
+        } catch (e: CancellationException) { throw e } catch (e: ErrorLista) { Estado(false, e.message!!) }
+        catch (e: Exception) { Estado(false, "No responde") }
+    }
+
+    /** El mismo canal en los otros servidores de la persona. */
+    suspend fun enOtros(cuenta: Long, nombre: String, todo: Boolean): List<Pair<Cuenta, Item>> = withContext(Dispatchers.IO) {
+        val clave = M3u.canal(nombre)
+        val palabra = nombre.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 && M3u.canal(it).isNotEmpty() && M3u.canal(it) in clave }.maxByOrNull { it.length }
+        if (clave.length < 2 || palabra == null) return@withContext emptyList()
+        datos.canalesParecidos(cuenta, palabra, todo).filter { M3u.canal(it.nombre) == clave }
+            .groupBy { it.cuenta }.mapNotNull { (id, l) -> datos.cuenta(id)?.let { it to l.first() } }
     }
 
     /** Lista de servidores del repo. Solo nombre y dirección, nunca credenciales. */

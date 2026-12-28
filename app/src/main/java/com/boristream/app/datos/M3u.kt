@@ -43,6 +43,13 @@ object M3u {
         )
     }
 
+    private val calidad = Regex("""(?i)\b(uhd|fhd|hd|sd|4k|8k|hevc|h\.?26[45]|1080[pi]?|720p?|raw|vip|backup|alt)\b|[\[(].*?[\])]""")
+    private val prefijo = Regex("""^\s*[\p{L}]{2,4}\s*[:|]\s*""")
+
+    /** "PR: Canal Uno FHD" y "Canal Uno (HD)" son el mismo canal: "canaluno". */
+    fun canal(nombre: String): String = java.text.Normalizer.normalize(nombre, java.text.Normalizer.Form.NFD)
+        .replace(prefijo, "").replace(calidad, " ").lowercase().filter { it.isLetterOrDigit() || it == '+' }
+
     fun formato(url: String): String =
         url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase()
 

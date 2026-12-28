@@ -28,9 +28,10 @@ import java.util.Date
 @Composable
 fun PantallaCuenta(m: Modelo, sinCuentas: Boolean) {
     val primera = remember { sinCuentas }
-    var xtream by remember { mutableStateOf(true) }
-    var nombre by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
+    val inicial = remember { m.elegido.also { m.elegido = null } }
+    var xtream by remember { mutableStateOf(inicial?.tipo != "m3u") }
+    var nombre by remember { mutableStateOf(inicial?.nombre.orEmpty()) }
+    var url by remember { mutableStateOf(inicial?.url.orEmpty()) }
     var usuario by remember { mutableStateOf("") }
     var clave by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -48,7 +49,7 @@ fun PantallaCuenta(m: Modelo, sinCuentas: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp)); Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(if (primera) "Boristream" else "Añadir cuenta", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(if (primera) "Boristream" else "Añadir servidor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("Escribe los datos que te dio tu proveedor", color = Suave)
                 }
             }
@@ -97,7 +98,7 @@ fun PantallaAjustes(m: Modelo) {
     if (bloqueos) { BackHandler { bloqueos = false }; Bloqueos(m) { bloqueos = false }; return }
 
     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item { Titulo("Cuentas") }
+        item { Titulo("Servidores") }
         items(cuentas.orEmpty(), { it.id }) { c ->
             val f = DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale("es"))
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -109,7 +110,7 @@ fun PantallaAjustes(m: Modelo) {
                 }
             }
         }
-        item { Opcion("Añadir otra cuenta", false, icono = Icons.Default.Add) { m.agregando = true } }
+        item { Opcion("Añadir otro servidor", false, icono = Icons.Default.Add) { m.anadir(null) } }
 
         item { Titulo("Control parental") }
         if (!hayPin) item { Opcion("Crear PIN", false, icono = Icons.Default.Lock, detalle = "Esconde las categorías de adultos y las que tú elijas") { nuevo = true } }

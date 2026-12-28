@@ -6,6 +6,7 @@ App de IPTV para Android, tablet y Google TV. Funciona con cuentas Xtream y enla
 
 ## Qué hace
 - TV en vivo, películas y series, con búsqueda por nombre
+- Varios servidores a la vez: pantalla para elegir, búsqueda en todos y cambio de servidor sin salir del canal
 - Favoritos (mantén presionada una tarjeta), seguir viendo y siguiente episodio automático
 - Control parental con PIN: esconde las categorías de adultos y las que elijas
 - ExoPlayer (Media3) con VLC de respaldo automático

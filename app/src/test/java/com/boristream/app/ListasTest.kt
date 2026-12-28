@@ -56,6 +56,11 @@ class ListasTest {
         assertEquals(4, Xtream.episodios(b, 1, "s")[0].temporada)
     }
 
+    @Test fun mismoCanal() {
+        assertEquals("canaluno", M3u.canal("PR: Canal Uno FHD")); assertEquals("canaluno", M3u.canal("Canal Uno (HD)"))
+        assertEquals("telemision", M3u.canal("Telemisión 1080p")); assertNotEquals(M3u.canal("Canal 1"), M3u.canal("Canal 11"))
+    }
+
     @Test fun adultos() {
         assertTrue(Adultos.es("XXX | VOD")); assertTrue(Adultos.es("Adultos +18")); assertTrue(Adultos.es("18+"))
         assertFalse(Adultos.es("Adulting comedia")); assertFalse(Adultos.es("Canales 180"))

@@ -25,7 +25,7 @@ import com.boristream.app.R
 import kotlinx.coroutines.delay
 
 private fun icono(s: Seccion): ImageVector = when (s) {
-    Seccion.INICIO -> Icons.Default.Home; Seccion.TV -> Icons.Default.LiveTv; Seccion.PELIS -> Icons.Default.Movie
+    Seccion.INICIO -> Icons.Default.Home; Seccion.SERVIDORES -> Icons.Default.Dns; Seccion.TV -> Icons.Default.LiveTv; Seccion.PELIS -> Icons.Default.Movie
     Seccion.SERIES -> Icons.Default.VideoLibrary; Seccion.BUSCAR -> Icons.Default.Search; Seccion.AJUSTES -> Icons.Default.Settings
 }
 
@@ -52,6 +52,7 @@ fun Raiz(m: Modelo = viewModel()) {
                         guardado.SaveableStateProvider(m.seccion.name) {
                             when (m.seccion) {
                                 Seccion.INICIO -> PantallaInicio(m, ancha)
+                                Seccion.SERVIDORES -> PantallaServidores(m)
                                 Seccion.TV -> PantallaLista(m, com.boristream.app.datos.Tipo.VIVO, ancha)
                                 Seccion.PELIS -> PantallaLista(m, com.boristream.app.datos.Tipo.PELI, ancha)
                                 Seccion.SERIES -> PantallaLista(m, com.boristream.app.datos.Tipo.SERIE, ancha)
@@ -65,7 +66,8 @@ fun Raiz(m: Modelo = viewModel()) {
                 else Column(Modifier.fillMaxSize()) {
                     cuerpo(Modifier.weight(1f).fillMaxWidth())
                     Row(Modifier.fillMaxWidth().background(Superficie).padding(4.dp), Arrangement.SpaceEvenly) {
-                        Seccion.entries.forEach { s ->
+                        // En el celular no caben siete: Servidores se abre desde Inicio.
+                        Seccion.entries.filter { it != Seccion.SERVIDORES }.forEach { s ->
                             val si = s == m.seccion
                             Column(Modifier.weight(1f).pulsable(RoundedCornerShape(12.dp), 1f) { m.seccion = s }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(icono(s), null, tint = if (si) Turquesa else Suave)

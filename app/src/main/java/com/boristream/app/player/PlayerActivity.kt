@@ -65,6 +65,7 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     private var duracion by mutableLongStateOf(0L)
     private var velocidad by mutableFloatStateOf(1f)
     private var aspecto by mutableIntStateOf(0)
+    private var otros by mutableStateOf<List<Pair<Cuenta, Item>>>(emptyList())
     private var hoja by mutableStateOf(false)
     private val vivo get() = pase?.tipo == Tipo.VIVO
 
@@ -107,8 +108,12 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     private fun ir(i: Int) {
         val p = Cola.pases.getOrNull(i) ?: return
         if (pase != null) guardar()
-        Cola.indice = i; pase = p; intentos = 0; restante = 0; posicion = 0; duracion = 0; velocidad = 1f
+        Cola.indice = i; pase = p; intentos = 0; restante = 0; posicion = 0; duracion = 0; velocidad = 1f; otros = emptyList()
         mostrar()
+        if (p.tipo == Tipo.VIVO) lifecycleScope.launch {
+            delay(600)
+            if (pase == p) { val l = app.repo.enOtros(p.cuenta, p.nombre, app.todoVisible); if (pase == p) otros = l }
+        }
         tarea?.cancel()
         tarea = lifecycleScope.launch {
             // Al pasar canales rápido no se abre cada uno.
@@ -182,6 +187,17 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 pos > dur * 0.95 -> app.repo.datos.quitarProgreso(p.cuenta, p.tipo, p.ext)
                 else -> app.repo.datos.ponerProgreso(g)
             }
+        }
+    }
+
+    /** Sigue viendo el mismo canal desde otro servidor. */
+    private fun cambiar(i: Item) {
+        hoja = false
+        lifecycleScope.launch {
+            val l = app.repo.datos.canales(i.cuenta, i.cat).ifEmpty { listOf(i) }
+            guardar(); pase = null
+            Cola.pases = l.map { Pase(it.cuenta, it.tipo, it.ext, it.nombre, it.logo, it.cat, it.url, it.formato) }
+            ir(l.indexOfFirst { it.ext == i.ext }.coerceAtLeast(0))
         }
     }
 
@@ -263,6 +279,7 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 Boton("Reintentar", Modifier.focusRequester(foco)) {
                     intentos = 0; tarea?.cancel(); tarea = lifecycleScope.launch { abrir(app.ajustes.primeroVlc.value) }
                 }
+                otros.take(3).forEach { (c, i) -> Spacer(Modifier.height(10.dp)); Boton("Ver en ${c.nombre}", icono = Icons.Default.Dns, principal = false) { cambiar(i) } }
             }
             return
         }
@@ -313,6 +330,10 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
             Opcion("Usar ${if (m is MotorVlc) "ExoPlayer" else "VLC"}", false, Modifier.focusRequester(foco)) {
                 hoja = false; if (!vivo) restante = m.posicion
                 tarea?.cancel(); tarea = lifecycleScope.launch { abrir(m !is MotorVlc) }
+            }
+            if (otros.isNotEmpty()) {
+                Titulo("Este canal en otro servidor")
+                otros.forEach { (c, i) -> Opcion(c.nombre, false, icono = Icons.Default.Dns, detalle = i.nombre) { cambiar(i) } }
             }
             if (audios.isNotEmpty()) { Titulo("Audio"); audios.forEach { a -> Opcion(a.nombre, a.activa) { m.ponerAudio(a.id); vuelta++ } } }
             if (subs.isNotEmpty()) {

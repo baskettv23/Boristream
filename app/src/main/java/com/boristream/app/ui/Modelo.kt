@@ -3,6 +3,7 @@ package com.boristream.app.ui
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -24,7 +25,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Seccion(val titulo: String) { INICIO("Inicio"), TV("TV en vivo"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes") }
+enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes") }
 
 /** Cuenta activa y si se puede enseñar todo (no hay PIN, o ya se escribió). */
 data class Vista(val cuenta: Long, val todo: Boolean)
@@ -62,6 +63,10 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     val ultimos = lista { d.ultimosCanales(it.cuenta, it.todo) }
     val pelisNuevas = lista { d.recientes(it.cuenta, Tipo.PELI, it.todo) }
     val seriesNuevas = lista { d.recientes(it.cuenta, Tipo.SERIE, it.todo) }
+    val totales = d.totales().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val estados = mutableStateMapOf<Long, Estado?>()
+    var publicos by mutableStateOf(emptyList<Servidor>()); private set
+    var elegido: Servidor? = null
     val conteos = lista { d.conteos(it.cuenta) }
     private val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { t -> lista { d.favoritos(it.cuenta, t, it.todo) } }
     fun favoritos(tipo: String) = favs.getValue(tipo)
@@ -88,13 +93,15 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     init {
+        viewModelScope.launch { vista.collect { app.todoVisible = it.todo } }
         viewModelScope.launch {
             // Al cambiar de cuenta se vuelve a "Todas".
             vista.map { it.cuenta }.distinctUntilChanged().drop(1).collect { elegida.values.forEach { it.value = null } }
         }
         viewModelScope.launch {
-            val c = cuentas.filterNotNull().first().let { l -> l.firstOrNull { it.id == ajustes.activa.value } ?: l.firstOrNull() } ?: return@launch
-            if (System.currentTimeMillis() - c.sincronizada > 24 * 3_600_000L) actualizarLista(c.id, true)
+            val l = cuentas.filterNotNull().first().sortedByDescending { it.id == ajustes.activa.value }
+            if (l.size > 1) seccion = Seccion.SERVIDORES
+            for (c in l) if (System.currentTimeMillis() - c.sincronizada > 24 * 3_600_000L) { actualizarLista(c.id, true); tarea?.join() }
         }
         viewModelScope.launch { try { version = app.actualizador.buscar() } catch (e: Exception) { if (e is CancellationException) throw e } }
     }
@@ -124,6 +131,16 @@ class Modelo(a: Application) : AndroidViewModel(a) {
             } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) } finally { sincronizando = null }
         }
     }
+
+    fun revisar() = viewModelScope.launch {
+        publicos = servidores()
+        cuentas.value.orEmpty().forEach { c -> launch { estados[c.id] = null; estados[c.id] = repo.estado(c) } }
+    }
+
+    /** Entra a un servidor: pasa a ser el activo y se abre su inicio. */
+    fun entrar(c: Cuenta) { ajustes.activar(c.id); ultimoFoco = null; seccion = Seccion.INICIO }
+    fun anadir(s: Servidor?) { elegido = s; agregando = true }
+    fun nombreDe(id: Long) = cuentas.value.orEmpty().let { l -> if (l.size > 1) l.firstOrNull { it.id == id }?.nombre.orEmpty() else "" }
 
     fun cancelar() { tarea?.cancel() }
     fun borrar(c: Cuenta) = viewModelScope.launch { d.borrarCuenta(c.id) }
