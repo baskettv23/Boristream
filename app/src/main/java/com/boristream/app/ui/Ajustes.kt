@@ -113,8 +113,14 @@ fun PantallaAjustes(m: Modelo) {
         item { Opcion("Añadir servidor", false, icono = Icons.Default.Add) { m.anadir(null) } }
 
         item { Titulo("Servidores del grupo") }
-        item { Opcion("Escribir código del grupo", false, icono = Icons.Default.Key, detalle = "Carga los servidores privados que te compartieron") { codigo = true } }
-        item { Opcion("Compartir mis listas con el grupo", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app: las prepara cifradas para el panel") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
+        item {
+            val persona by m.ajustes.persona.collectAsStateWithLifecycle()
+            val vence by m.ajustes.vence.collectAsStateWithLifecycle()
+            val fecha = remember(vence) { runCatching { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(vence) }.getOrNull()?.let { DateFormat.getDateInstance(DateFormat.LONG, java.util.Locale("es")).format(it) } }
+            Opcion("Escribir mi código", false, icono = Icons.Default.Key,
+                detalle = listOfNotNull(persona.ifEmpty { null }, fecha?.let { "vence el $it" }).joinToString(" · ").ifEmpty { "Carga los servidores que te compartieron" }) { codigo = true }
+        }
+        item { Opcion("Pasar mis listas al panel", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
 
         item { Titulo("Control parental") }
         if (!hayPin) item { Opcion("Crear PIN", false, icono = Icons.Default.Lock, detalle = "Esconde las categorías de adultos y las que tú elijas") { nuevo = true } }
@@ -177,7 +183,7 @@ fun CodigoGrupo(m: Modelo, cerrar: () -> Unit) {
     var ocupado by remember { mutableStateOf(false) }
     val usar = { if (!ocupado) { ocupado = true; error = null; m.usarCodigo(c, { error = it; ocupado = false }) { cerrar() } } }
     Ventana(cerrar) {
-        Text("Código del grupo", style = MaterialTheme.typography.titleLarge)
+        Text("Mi código", style = MaterialTheme.typography.titleLarge)
         Text("Escribe el código que te dio quien administra la app.", color = Suave, textAlign = TextAlign.Center)
         Campo(c, "Código", fin = { usar() }) { c = it.uppercase().take(16) }
         error?.let { Text(it, color = Coral, textAlign = TextAlign.Center) }
@@ -192,10 +198,10 @@ private fun Compartir(codigo: String, texto: String, cerrar: () -> Unit) {
     val web = androidx.compose.ui.platform.LocalUriHandler.current
     var copiado by remember { mutableStateOf(false) }
     Ventana(cerrar, 420.dp) {
-        Text("Compartir con el grupo", style = MaterialTheme.typography.titleLarge)
-        Text("Código para tu grupo:", color = Suave)
+        Text("Pasar al panel", style = MaterialTheme.typography.titleLarge)
+        Text("Código de este texto:", color = Suave)
         Text(codigo, color = Turquesa, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("1. Copia el texto cifrado.\n2. Abre el panel y entra con este código.\n3. Toca Importar, pega el texto y guarda.\n4. Dale el código a cada persona en privado.", color = Suave)
+        Text("1. Apunta el código y copia el texto cifrado.\n2. Abre el panel y toca Importar.\n3. Pega el texto, escribe este código y guarda.", color = Suave)
         Boton(if (copiado) "Copiado" else "Copiar texto cifrado", Modifier.fillMaxWidth(), Icons.Default.ContentCopy) { copia.setText(androidx.compose.ui.text.AnnotatedString(texto)); copiado = true }
         Boton("Abrir el panel", Modifier.fillMaxWidth(), Icons.Default.OpenInNew, principal = false) { runCatching { web.openUri("https://baskettv23.github.io/Boristream/") } }
         Boton("Listo", Modifier.fillMaxWidth(), principal = false) { cerrar() }

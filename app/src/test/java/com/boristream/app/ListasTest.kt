@@ -61,21 +61,44 @@ class ListasTest {
         assertEquals(4, Xtream.episodios(b, 1, "s")[0].temporada)
     }
 
+    private fun abrir(t: String, c: String) = (Grupo.leer(t, c) as? Lectura.Bien)?.paquete
+    private fun recurso(n: String) = javaClass.getResource("/$n")!!.readText()
+
     @Test fun grupoCifrado() {
         val c = Grupo.codigo()
         val l = listOf(Privado("Mío ñ", "Puerto Rico", true, Acceso("http://s:80", "u", "p")))
         val t = Grupo.cerrar(l, c)
-        assertEquals(l, Grupo.abrir(t, c.lowercase().replace("-", " "))!!.servidores)
-        assertNull(Grupo.abrir(t, Grupo.codigo())); assertNull(Grupo.abrir("basura", c)); assertFalse("http" in t)
+        assertEquals(l, abrir(t, c.lowercase().replace("-", " "))!!.servidores)
+        assertEquals(Lectura.CodigoMalo, Grupo.leer(t, Grupo.codigo())); assertFalse("http" in t)
+        for (x in listOf("", "basura", "{", "{\"v\":4}", "{\"v\":3}")) assertEquals(Lectura.Ilegible, Grupo.leer(x, c))
     }
 
-    /** panel.txt lo generó el panel web en Chrome: las dos partes deben cifrar igual. */
+    /** Los archivos los generó el panel web en Chrome: las dos partes deben cifrar igual. */
     @Test fun leeLoQueGuardaElPanel() {
-        val p = Grupo.abrir(javaClass.getResource("/panel.txt")!!.readText(), "ABCD-2345-WXYZ")!!
-        assertEquals("Servidor 2 en mantenimiento ñ", p.aviso)
-        assertEquals(listOf("Privado", "<b>x</b>"), p.servidores.map { it.nombre }) // el apagado no sale
-        assertEquals(Acceso("http://10.0.2.2:8099", "prueba", "clave123"), p.servidores[0].acceso)
-        assertTrue(p.servidores[0].xtream && !p.servidores[1].xtream && p.servidores.all { it.id.length == 12 })
+        val viejo = abrir(recurso("panel-viejo.txt"), "ABCD-2345-WXYZ")!!
+        assertEquals("Servidor 2 en mantenimiento ñ", viejo.aviso)
+        assertEquals(listOf("Privado", "<b>x</b>"), viejo.servidores.map { it.nombre })
+
+        val t = recurso("panel.txt")
+        val ana = abrir(t, "AAAA-2222-BBBB")!!
+        assertEquals("Ana ñ", ana.nombre); assertEquals("2099-01-31", ana.vence); assertEquals("Aviso", ana.aviso)
+        assertEquals(listOf("Privado"), ana.servidores.map { it.nombre }) // solo el suyo
+        assertEquals(Acceso("http://10.0.2.2:8099", "prueba", "clave123"), ana.servidores[0].acceso)
+        assertEquals(5, ana.tema.size)
+        val todos = abrir(t, "ABCD-2345-WXYZ")!!
+        assertEquals(listOf("Privado", "Dos"), todos.servidores.map { it.nombre }) // ni el apagado ni el vencido
+        val pausa = abrir(t, "CCCC-3333-DDDD")!!
+        assertTrue(pausa.pausa && pausa.servidores.isEmpty() && "pausa" in Grupo.mensajes(pausa))
+        assertEquals(Lectura.CodigoDelPanel, Grupo.leer(t, "PPPP-9999-QQQQ"))
+        assertEquals(Lectura.CodigoMalo, Grupo.leer(t, "EEEE-4444-FFFF"))
+    }
+
+    @Test fun vencimientos() {
+        fun m(v: String) = Grupo.mensajes(Paquete(emptyList(), "Hola", vence = v), "2026-12-30")
+        assertEquals("Hola", m("")); assertEquals("Hola", m("2027-03-01"))
+        assertEquals("Tu acceso vence hoy.\nHola", m("2026-12-30")); assertEquals("Tu acceso vence en 3 días.\nHola", m("2027-01-02"))
+        assertTrue("venció" in m("2026-12-29"))
+        assertFalse(Grupo.vencio("2026-12-30", "2026-12-30")); assertTrue(Grupo.vencio("2026-12-29", "2026-12-30"))
     }
 
     @Test fun mismoCanal() {

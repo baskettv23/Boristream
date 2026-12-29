@@ -153,7 +153,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         catch (e: CancellationException) { throw e } catch (e: Exception) { if (cuentas.value.isNullOrEmpty()) aviso = Repositorio.mensaje(e) } finally { buscando = false }
     }
 
-    private fun recibir(r: Pair<List<Servidor>, String?>) { publicos = r.first; r.second?.let { ajustes.ponerAviso(it) } }
+    private fun recibir(r: Integrado) {
+        publicos = r.publicos
+        r.aviso?.let { ajustes.ponerAviso(it) }
+        r.paquete?.let { ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema) }
+    }
 
     private var ronda: Job? = null
     /** Actualiza una vez al día: todos los servidores, o solo el elegido si se apagó la sincronización automática. */
@@ -181,15 +185,15 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     fun usarCodigo(c: String, alFallar: (String) -> Unit, listo: () -> Unit) = viewModelScope.launch {
         try {
             repo.probarCodigo(c); ajustes.codigo = c
-            recibir(repo.integrar(c)); mantener(); aviso = "Servidores del grupo añadidos."; listo()
+            recibir(repo.integrar(c)); mantener(); aviso = "Listo. Ya tienes tus servidores."; listo()
         } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) }
     }
 
-    /** Código y texto cifrado para publicar en GitHub. */
+    /** Texto cifrado para importar en el panel y el código de un solo uso que lo abre. */
     fun compartir(listo: (String, String) -> Unit) = viewModelScope.launch {
         try {
-            val c = ajustes.codigo.ifEmpty { com.boristream.app.datos.Grupo.codigo() }
-            val t = repo.exportar(c); ajustes.codigo = c; listo(c, t)
+            val c = com.boristream.app.datos.Grupo.codigo()
+            listo(c, repo.exportar(c))
         } catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) }
     }
 

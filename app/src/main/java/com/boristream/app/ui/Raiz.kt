@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -32,6 +33,10 @@ private fun icono(s: Seccion): ImageVector = when (s) {
 @Composable
 fun Raiz(m: Modelo = viewModel()) {
     val cuentas by m.cuentas.collectAsStateWithLifecycle()
+    val ventana = (LocalContext.current as android.app.Activity).window
+    val fondo = Noche
+    @Suppress("DEPRECATION")
+    LaunchedEffect(fondo) { fondo.toArgb().let { ventana.statusBarColor = it; ventana.navigationBarColor = it; ventana.decorView.setBackgroundColor(it) } }
     val guardado = rememberSaveableStateHolder()
     androidx.lifecycle.compose.LifecycleStartEffect(Unit) { m.alVolver(); onStopOrDispose { } }
     BoxWithConstraints(Modifier.fillMaxSize().background(Noche).systemBarsPadding().imePadding()) {

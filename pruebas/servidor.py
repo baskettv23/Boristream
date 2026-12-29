@@ -39,11 +39,15 @@ def repo(n):
             + [dict(nombre="Con cuenta", region="Deportes", tipo="xtream", url=H)]))
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     import base64, hashlib
-    sal, iv = os.urandom(16), os.urandom(12)
-    k = hashlib.pbkdf2_hmac("sha1", b"ABCD2345WXYZ", sal, 100000, 32)
+    sal = os.urandom(16); llave = lambda c: hashlib.pbkdf2_hmac("sha1", c.replace("-", "").encode(), sal, 100000, 32)
+    h = lambda k: hashlib.sha256(k + b"id").hexdigest()[:16]
+    def d(k, x): iv = os.urandom(12); return base64.b64encode(iv + AESGCM(k).encrypt(iv, json.dumps(x).encode(), None)).decode()
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
-    t = json.dumps(dict(version=2, aviso="Aviso de prueba", servidores=[dict(c, id="a1", nombre="Privado", activo=not QUITADO), dict(c, id="a2", nombre="Dormido", activo=False)])).encode()
-    return base64.b64encode(sal + iv + AESGCM(k).encrypt(iv, t, None)).decode()
+    vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
+    persona = dict(nombre="Ana", vence=vence, pausa=bool(QUITADO), aviso="Aviso de prueba", tema=["#07170F", "#10271B", "#1C3E2C", "#4ADE80", "#FACC15"],
+        servidores=[] if QUITADO else [dict(c, id="a1", nombre="Privado", vence=""), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
+    a, k = llave("PPPP-9999-QQQQ"), llave("ABCD-2345-WXYZ")
+    return json.dumps(dict(v=3, sal=base64.b64encode(sal).decode(), admin=dict(id=h(a), d=d(a, {})), personas={h(k): d(k, persona)}))
 
 class S(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"

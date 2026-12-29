@@ -18,10 +18,11 @@
 <main id="entrada" hidden>
   <h1>Entra a tu panel</h1>
   <form id="f-entrar" autocomplete="off">
-    <label for="codigo">Código del grupo</label>
+    <label for="codigo">Código de administrador</label>
     <input id="codigo" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
-    <button type="button" id="crear-codigo" class="enlace">No tengo código, crear uno</button>
-    <p id="codigo-nuevo" class="nota" hidden>Apúntalo antes de entrar. Sin él no se pueden abrir tus listas.</p>
+    <p class="nota">Si todavía usas el código del grupo, entra con ese: el panel te dará uno nuevo solo para ti.</p>
+    <button type="button" id="crear-codigo" class="enlace">Es mi primera vez, crear código</button>
+    <p id="codigo-nuevo" class="nota" hidden>Apúntalo antes de entrar. Es solo tuyo y no se puede recuperar.</p>
     <div id="zona-llave">
       <label for="llave">Llave de GitHub</label>
       <input id="llave" type="password" spellcheck="false" placeholder="github_pat_…">
@@ -42,16 +43,26 @@
 
 <main id="panel" hidden>
   <div class="titulo"><div><h1>Servidores</h1><p id="resumen"></p></div><button id="anadir" class="principal">Añadir servidor</button></div>
+  <div id="pronto" hidden><b>Vencimientos</b><ul></ul></div>
   <ul id="lista"></ul>
   <div id="vacio" hidden><p>Todavía no hay servidores. Añade el primero o importa los que ya tienes en la app.</p></div>
   <button id="importar" class="suave ancho">Importar texto cifrado de la app</button>
+
+  <section><div class="titulo"><div><h2>Personas</h2><p class="nota">Cada una entra a la app con su propio código.</p></div><button id="nueva" class="principal">Añadir persona</button></div>
+    <ul id="personas"></ul><p id="sin-personas" class="nota" hidden>Añade a la primera persona para darle un código.</p></section>
 
   <section><h2>Aviso para todos</h2>
     <label for="aviso">Sale arriba en la app. Déjalo vacío para quitarlo.</label>
     <textarea id="aviso" maxlength="200" rows="2" placeholder="Servidor 2 en mantenimiento hasta las 8"></textarea></section>
 
-  <section><h2>Código del grupo</h2>
-    <p class="nota">Es lo que escribe cada persona en la app: Servidores → Código del grupo. Dáselo en privado.</p>
+  <section><h2>Colores de la app</h2>
+    <div id="temas" role="radiogroup" aria-label="Colores de la app"></div>
+    <div class="propios"><div><label for="c-principal">Botones</label><input type="color" id="c-principal"></div><div><label for="c-acento">Detalles</label><input type="color" id="c-acento"></div></div>
+    <p id="error-color" class="error" role="alert"></p>
+    <div id="muestra" aria-hidden="true"><div class="m-barra"><b>Inicio</b><span>TV</span><span>Series</span></div><div class="m-caja"><b>Puerto Rico</b><small>1,200 canales</small><i></i></div><div class="m-boton">Ver</div></div></section>
+
+  <section><h2>Código de administrador</h2>
+    <p class="nota">Abre este panel. No se lo des a nadie: con él se ven las claves de todos tus servidores.</p>
     <p class="codigo" id="ver-codigo">••••-••••-••••</p>
     <div class="botones"><button id="mostrar" class="suave">Mostrar</button><button id="copiar" class="suave">Copiar</button><button id="cambiar" class="suave">Cambiar código</button></div></section>
 </main>
@@ -69,14 +80,35 @@
   <div id="cuenta"><label for="usuario">Usuario</label><input id="usuario" autocapitalize="off" spellcheck="false">
     <label for="clave">Clave</label><div class="junto"><input id="clave" type="password" autocapitalize="off" spellcheck="false" autocomplete="new-password"><button type="button" id="ojo" class="suave">Ver</button></div></div>
   <label for="region">Imagen de la tarjeta</label><select id="region"></select>
+  <label for="s-vence">Vence (opcional). Ese día todavía funciona; después se quita de la app.</label><input type="date" id="s-vence">
   <p id="error-servidor" class="error" role="alert"></p>
-  <div class="botones fin"><button type="button" class="enlace" id="borrar">Borrar servidor</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
+  <div class="botones fin"><button type="button" class="enlace borrar" id="borrar">Borrar servidor</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
 </form></dialog>
+
+<dialog id="d-persona"><form id="f-persona" method="dialog" autocomplete="off">
+  <h2 id="t-persona">Añadir persona</h2>
+  <label for="p-nombre">Nombre</label><input id="p-nombre" maxlength="40">
+  <label for="p-vence">Vence (opcional)</label><input type="date" id="p-vence">
+  <div class="botones chicos"><button type="button" class="suave" data-meses="1">+1 mes</button><button type="button" class="suave" data-meses="3">+3 meses</button><button type="button" class="suave" data-meses="12">+1 año</button><button type="button" class="suave" data-meses="0">Sin fecha</button></div>
+  <fieldset><legend>Servidores que puede ver</legend>
+    <label class="fila"><input type="radio" name="cuales" value="todos"> Todos, y los que añada después</label>
+    <label class="fila"><input type="radio" name="cuales" value="algunos"> Solo los que marque</label>
+    <div id="p-servidores"></div></fieldset>
+  <div id="p-codigo-zona"><button type="button" class="enlace" id="p-cambiar">Darle un código nuevo</button><p id="p-cambiado" class="nota" hidden>El código cambiará cuando guardes. El anterior deja de servir.</p></div>
+  <p id="error-persona" class="error" role="alert"></p>
+  <div class="botones fin"><button type="button" class="enlace borrar" id="p-borrar">Borrar persona</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
+</form></dialog>
+
+<dialog id="d-nuevo"><h2>Tu código de administrador</h2>
+  <p id="n-texto"></p><p class="codigo" id="n-codigo"></p>
+  <p class="nota">No se puede recuperar. Guárdalo donde no se te pierda.</p>
+  <div class="botones fin"><button class="suave" id="n-copiar">Copiar</button><button class="principal" id="n-listo">Ya lo apunté</button></div></dialog>
 
 <dialog id="d-importar"><form id="f-importar" method="dialog">
   <h2>Importar de la app</h2>
-  <p class="nota">En la app: Ajustes → Compartir mis listas con el grupo → Copiar texto cifrado. Tiene que ser con este mismo código.</p>
-  <textarea id="texto" rows="5" spellcheck="false" aria-label="Texto cifrado"></textarea>
+  <p class="nota">En la app: Ajustes → Pasar mis listas al panel.</p>
+  <textarea id="texto" rows="5" spellcheck="false" placeholder="Texto cifrado" aria-label="Texto cifrado"></textarea>
+  <label for="i-codigo">Código de ese texto</label><input id="i-codigo" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
   <p id="error-importar" class="error" role="alert"></p>
   <div class="botones fin"><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Importar</button></div>
 </form></dialog>

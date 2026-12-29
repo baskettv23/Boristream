@@ -143,7 +143,7 @@ fun PantallaServidores(m: Modelo) {
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                 item { Boton("+ Lista") { m.anadir(null) } }
-                item { Boton("Código del grupo", icono = Icons.Default.Key, principal = false) { codigo = true } }
+                item { Boton("Mi código", icono = Icons.Default.Key, principal = false) { codigo = true } }
                 item { Boton(if (auto) "Sinc. auto: sí" else "Sinc. auto: no", icono = Icons.Default.Sync, principal = false) { m.ponerSincAuto(!auto) } }
             }
         }
@@ -151,7 +151,7 @@ fun PantallaServidores(m: Modelo) {
         if (l.isEmpty()) item {
             Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (m.buscando) { CircularProgressIndicator(Modifier.size(22.dp), color = Turquesa); Spacer(Modifier.width(12.dp)); Text("Cargando servidores…", color = Suave) }
-                else Text("Todavía no hay servidores. Toca + Lista para añadir el tuyo, o Código del grupo si te dieron uno.", color = Suave)
+                else Text("Todavía no hay servidores. Toca + Lista para añadir el tuyo, o Mi código si te dieron uno.", color = Suave)
             }
         }
         items(l, { it.id }) { c ->
