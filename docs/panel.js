@@ -292,7 +292,7 @@ function verCats(hay) { $("cats-vacio").hidden = hay; $("cats-lleno").hidden = $
 function pintarCats() {
   const c = sCat.cats[tCat], l = visibles(), total = sCat.lista[tCat].length, x = new Set(c.x), filtrado = !!$("cats-buscar").value.trim();
   const fuera = sCat.lista[tCat].filter(k => x.has(k[0])).length;
-  $("cats-cuenta").textContent = !total ? "Este servidor no tiene categorías de este tipo." : filtrado ? `${l.length} de ${total} coinciden` : `${total} categorías, ${fuera} escondidas`;
+  $("cats-cuenta").textContent = !total ? "Este servidor no tiene categorías de este tipo." : filtrado ? `${l.length} de ${total} coinciden` : `${total} ${total === 1 ? "categoría" : "categorías"}, ${fuera} ${fuera === 1 ? "escondida" : "escondidas"}`;
   $("cats-fuera").textContent = filtrado ? `Esconder estas ${l.length}` : "Esconder todas"; $("cats-dentro").textContent = filtrado ? `Mostrar estas ${l.length}` : "Mostrar todas";
   $("cats-fuera").disabled = $("cats-dentro").disabled = !l.length;
   $("cats-lista").replaceChildren(...l.map(([k, n]) => {
