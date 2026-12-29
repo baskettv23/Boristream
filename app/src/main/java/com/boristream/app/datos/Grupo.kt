@@ -18,11 +18,11 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-data class Privado(val nombre: String, val region: String, val xtream: Boolean, val acceso: Acceso, val id: String = "")
+data class Privado(val nombre: String, val region: String, val xtream: Boolean, val acceso: Acceso, val id: String = "", val cats: String = "")
 /** Lo que recibe una persona con su código. Las fechas son "2027-01-31" y ese día todavía cuenta. */
 data class Paquete(
     val servidores: List<Privado>, val aviso: String = "", val nombre: String = "", val vence: String = "",
-    val pausa: Boolean = false, val tema: List<String> = emptyList(),
+    val pausa: Boolean = false, val tema: List<String> = emptyList(), val minima: Int = 0,
 )
 
 sealed interface Lectura {
@@ -102,11 +102,12 @@ object Grupo {
         val cerrado = pausa || vencio(vence, hoy)
         return Paquete(
             if (cerrado) emptyList() else l.mapNotNull { it.obj() }.filter { it.txt("activo") != "false" && it.txt("url").isNotEmpty() && !vencio(it.txt("vence"), hoy) }.map {
-                Privado(it.txt("nombre"), it.txt("region"), it.txt("xtream") == "true", Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")), it.txt("id"))
+                Privado(it.txt("nombre"), it.txt("region"), it.txt("xtream") == "true", Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")), it.txt("id"), it.get("cats").obj()?.toString().orEmpty())
             },
             o.txt("aviso").take(200), o.txt("nombre").take(40), vence, pausa,
             o?.get("tema")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }
                 ?.takeIf { l2 -> l2.size == 5 && l2.all { it.matches(Regex("#[0-9A-Fa-f]{6}")) } }.orEmpty(),
+            o.txt("minima").toIntOrNull() ?: 0,
         )
     }
 

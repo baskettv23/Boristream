@@ -1,0 +1,43 @@
+package com.boristream.app.datos
+
+import com.boristream.app.datos.Xtream.obj
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+
+/**
+ * Categorías arregladas en el panel. Por tipo ("vivo", "peli", "serie"):
+ * a = las que van arriba, en orden; x = las escondidas; n = nombres nuevos por id.
+ */
+class Arreglo(json: String) {
+    private class Tipo(val arriba: Map<String, Int>, val fuera: Set<String>, val nombres: Map<String, String>)
+
+    private val tipos: Map<String, Tipo> = try {
+        if (json.isEmpty()) emptyMap() else JsonParser.parseString(json).asJsonObject.entrySet().associate { (t, v) ->
+            fun lista(k: String) = v.obj()?.get(k)?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }.orEmpty()
+            t to Tipo(
+                lista("a").withIndex().associate { it.value to it.index }, lista("x").toSet(),
+                v.obj()?.get("n").obj()?.entrySet()?.mapNotNull { (k, x) -> if (x.isJsonPrimitive) k to x.asString.trim().take(60) else null }?.toMap().orEmpty(),
+            )
+        }
+    } catch (e: Exception) { emptyMap() }
+
+    fun aplicar(c: Categoria): Categoria = tipos[c.tipo].let { t ->
+        c.copy(oculta = t != null && c.cat in t.fuera, alias = t?.nombres?.get(c.cat).orEmpty(), lugar = t?.arriba?.get(c.cat) ?: 1_000_000)
+    }
+
+    companion object {
+        /** Texto que se pega en el panel: solo ids y nombres de categorías, nada de direcciones ni cuentas. */
+        fun exportar(l: List<Pair<Cuenta, List<Categoria>>>): String = JsonObject().apply {
+            addProperty("boristream", "categorias")
+            add("servidores", JsonArray().also { s ->
+                l.forEach { (c, cats) ->
+                    s.add(JsonObject().apply {
+                        addProperty("id", c.origen.substringAfter(':')); addProperty("nombre", c.nombre)
+                        cats.groupBy { it.tipo }.forEach { (t, g) -> add(t, JsonArray().also { a -> g.sortedBy { it.orden }.forEach { x -> a.add(JsonArray().apply { add(x.cat); add(x.nombre) }) } }) }
+                    })
+                }
+            })
+        }.toString()
+    }
+}

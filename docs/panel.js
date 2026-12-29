@@ -2,6 +2,8 @@
 const REPO = "https://api.github.com/repos/baskettv23/Boristream/contents/grupo.txt";
 const GUARDADA = "boristream.panel.llave";
 
+const TIPOS = ["vivo", "peli", "serie"];
+
 // ---- cifrado: tiene que coincidir con datos/Grupo.kt de la app ----
 const LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const limpio = c => [...c.toUpperCase()].filter(x => LETRAS.includes(x)).join("");
@@ -36,6 +38,13 @@ const faltan = v => Math.round((Date.parse(v) - Date.parse(hoy())) / 864e5);
 const larga = v => new Intl.DateTimeFormat("es", { dateStyle: "long", timeZone: "UTC" }).format(Date.parse(v));
 function cuando(v) { const d = faltan(v); return d < 0 ? "Venció el " + larga(v) : d === 0 ? "Vence hoy" : d === 1 ? "Vence mañana" : d <= 7 ? `Vence en ${d} días` : "Vence el " + larga(v); }
 
+/** Solo lo que se cambió; sin cambios no se manda nada. */
+function compacto(cats) {
+  const o = {};
+  for (const t of TIPOS) { const c = cats[t]; if (c.a.length || c.x.length || Object.keys(c.n).length) o[t] = c; }
+  return Object.keys(o).length ? { cats: o } : {};
+}
+
 /** Archivo completo: el estado del panel para el administrador y, aparte, lo que le toca a cada persona. */
 async function empaquetar(d, codigo) {
   const sal = crypto.getRandomValues(new Uint8Array(16)), ka = await llaveDe(codigo, sal);
@@ -44,8 +53,8 @@ async function empaquetar(d, codigo) {
     const k = await llaveDe(p.codigo, sal), cerrado = !p.activo || vencio(p.vence);
     // Lo vencido, apagado o no asignado no se manda: ni con el código se puede sacar.
     const l = cerrado ? [] : d.servidores.filter(s => s.activo && !vencio(s.vence) && (!p.servidores || p.servidores.includes(s.id)));
-    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema,
-      servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence }) => ({ id, nombre, region, xtream, url, usuario, clave, vence })) }, k));
+    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima,
+      servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence, cats }) => ({ id, nombre, region, xtream, url, usuario, clave, vence, ...compacto(cats) })) }, k));
   }
   return JSON.stringify(o);
 }
@@ -80,17 +89,20 @@ const claridad = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2),
 const contraste = (a, b) => { const [x, y] = [claridad(a), claridad(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
 const id = () => aB64(crypto.getRandomValues(new Uint8Array(9))).replace(/[+/]/g, "x");
 const texto = v => typeof v === "string" ? v : "";
+const palabras = l => Array.isArray(l) ? l.filter(x => typeof x === "string") : [];
+const listaCats = d => Object.fromEntries(TIPOS.map(t => [t, (Array.isArray(d && d[t]) ? d[t] : []).filter(c => Array.isArray(c) && typeof c[0] === "string").map(c => [c[0], texto(c[1]) || c[0]])]));
+const arreglo = d => Object.fromEntries(TIPOS.map(t => { const c = d && d[t] || {}; return [t, { a: palabras(c.a), x: palabras(c.x), n: Object.fromEntries(Object.entries(c.n || {}).filter(e => texto(e[1]))) }]; }));
 function normal(d) { // acepta la lista simple que exporta la app y el formato del panel
   const l = Array.isArray(d) ? d : Array.isArray(d && d.servidores) ? d.servidores : [];
   const servidores = l.filter(s => s && texto(s.url)).map(s => ({
     id: texto(s.id) || id(), nombre: texto(s.nombre) || "Servidor", region: s.region in REGIONES ? s.region : "", xtream: s.xtream === true || s.xtream === "true",
-    url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)) }));
+    url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)), lista: listaCats(s.lista), cats: arreglo(s.cats) }));
   const personas = (Array.isArray(d && d.personas) ? d.personas : []).filter(p => p && limpio(texto(p.codigo)).length === 12).map(p => ({
     id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null }));
   // Los colores de fábrica de antes pasan a los nuevos, igual que hace la app.
   const viejo = Array.isArray(d && d.tema) && d.tema.join().toUpperCase() === "#0B1026,#151C3D,#222B57,#1FD8C5,#FF6F61";
   const tema = !viejo && Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Puerto Rico"];
-  return { version: 3, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas };
+  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas };
 }
 function desdeM3u(t) {
   try {
@@ -141,13 +153,13 @@ function pintar() {
     const sw = boton("", "suave interruptor", () => { s.activo = !s.activo; pintar(); foco(i, ".interruptor"); });
     sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", s.activo); sw.setAttribute("aria-label", s.nombre + " encendido"); sw.append(crear("i"), s.activo ? "Encendido" : "Apagado");
     const mover = (d, x, n) => { const b = boton(x, "suave mover", () => { l.splice(i + d, 0, l.splice(i, 1)[0]); pintar(); foco(i + d, ".mandos button:nth-child(" + (d < 0 ? 2 : 3) + ")"); }, n + " " + s.nombre); b.disabled = !l[i + d]; return b; };
-    m.append(sw, mover(-1, "↑", "Subir"), mover(1, "↓", "Bajar"), boton("Editar", "suave", () => editar(s), "Editar " + s.nombre));
+    m.append(sw, mover(-1, "↑", "Subir"), mover(1, "↓", "Bajar"), boton("Categorías", "suave", () => categorias(s), "Categorías de " + s.nombre), boton("Editar", "suave", () => editar(s), "Editar " + s.nombre));
     li.append(cara, m); ul.append(li);
   });
   const n = l.filter(s => s.activo).length;
   $("resumen").textContent = l.length === 1 ? `1 servidor, ${n ? "encendido" : "apagado"}` : `${l.length} servidores, ${n} encendidos`;
   $("vacio").hidden = l.length > 0; $("resumen").hidden = !l.length;
-  pintarPersonas(); pintarPronto(); pintarTema(); barra();
+  pintarPersonas(); pintarPronto(); pintarTema(); pintarVersion(); barra();
 }
 function pintarPersonas() {
   const ul = $("personas"); ul.textContent = ""; $("sin-personas").hidden = datos.personas.length > 0;
@@ -213,7 +225,7 @@ $("f-entrar").onsubmit = async e => {
       if (!datos.personas.length) datos.personas.push({ id: id(), nombre: "Todos", codigo: c, vence: "", activo: true, servidores: null });
       estrenar("Desde ahora cada persona tiene su código y el panel tiene el tuyo. El código que ya repartiste sigue sirviendo en la app, con el nombre \"Todos\". Para que el cambio quede hecho, toca Guardar cambios.");
     }
-    $("entrada").hidden = true; $("panel").hidden = $("barra").hidden = $("salir").hidden = false; pintar();
+    $("entrada").hidden = true; $("panel").hidden = $("barra").hidden = $("salir").hidden = false; pintar(); buscarVersion();
   } catch (x) { err(x.message); } finally { $("entrar").disabled = false; $("entrar").textContent = "Entrar"; }
 };
 $("salir").onclick = () => { const f = () => { guardado = JSON.stringify(datos); codigoCambio = false; location.reload(); }; cambios() ? preguntar("¿Salir sin guardar?", "Perderás los cambios que hiciste.", "Salir", f) : f(); };
@@ -256,7 +268,7 @@ $("url").oninput = () => { const d = desdeM3u($("url").value); if (!d) return; p
 $("f-servidor").onsubmit = e => {
   e.preventDefault();
   const err = t => $("error-servidor").textContent = t, x = tipo();
-  const s = { id: editando ? editando.id : id(), nombre: $("nombre").value.trim(), region: $("region").value, xtream: x, url: direccion($("url").value, x),
+  const s = { lista: editando ? editando.lista : listaCats(), cats: editando ? editando.cats : arreglo(), id: editando ? editando.id : id(), nombre: $("nombre").value.trim(), region: $("region").value, xtream: x, url: direccion($("url").value, x),
     usuario: x ? $("usuario").value.trim() : "", clave: x ? $("clave").value.trim() : "", activo: editando ? editando.activo : true, vence: fecha($("s-vence").value) };
   if (!s.nombre) return err("Ponle un nombre.");
   if (!s.url) return err("La dirección no es válida.");
@@ -265,6 +277,72 @@ $("f-servidor").onsubmit = e => {
   if (editando) Object.assign(editando, s); else datos.servidores.push(s);
   $("d-servidor").close(); pintar();
 };
+
+// categorías
+let sCat = null, tCat = "vivo";
+const visibles = () => { // primero las de arriba, luego las demás como las manda el servidor
+  const l = sCat.lista[tCat], a = sCat.cats[tCat].a, m = new Map(l), q = $("cats-buscar").value.trim().toLowerCase(), n = sCat.cats[tCat].n;
+  return [...a.filter(c => m.has(c)).map(c => [c, m.get(c)]), ...l.filter(c => !a.includes(c[0]))].filter(c => !q || c[1].toLowerCase().includes(q) || (n[c[0]] || "").toLowerCase().includes(q));
+};
+function categorias(s) {
+  sCat = s; $("t-cats").textContent = "Categorías de " + s.nombre; $("cats-buscar").value = ""; tCat = TIPOS.find(t => s.lista[t].length) || "vivo";
+  document.querySelector(`[name=tcat][value=${tCat}]`).checked = true; verCats(TIPOS.some(t => s.lista[t].length)); $("d-cats").showModal();
+}
+function verCats(hay) { $("cats-vacio").hidden = hay; $("cats-lleno").hidden = $("cats-renovar").hidden = !hay; $("cats-texto").value = $("error-cats").textContent = ""; if (hay) pintarCats(); }
+function pintarCats() {
+  const c = sCat.cats[tCat], l = visibles(), total = sCat.lista[tCat].length, x = new Set(c.x), filtrado = !!$("cats-buscar").value.trim();
+  const fuera = sCat.lista[tCat].filter(k => x.has(k[0])).length;
+  $("cats-cuenta").textContent = !total ? "Este servidor no tiene categorías de este tipo." : filtrado ? `${l.length} de ${total} coinciden` : `${total} categorías, ${fuera} escondidas`;
+  $("cats-fuera").textContent = filtrado ? `Esconder estas ${l.length}` : "Esconder todas"; $("cats-dentro").textContent = filtrado ? `Mostrar estas ${l.length}` : "Mostrar todas";
+  $("cats-fuera").disabled = $("cats-dentro").disabled = !l.length;
+  $("cats-lista").replaceChildren(...l.map(([k, n]) => {
+    const li = crear("li", (x.has(k) ? "fuera " : "") + (c.a.includes(k) ? "arriba" : "")), t = crear("div"), mas = crear("div", "mas"), i = c.a.indexOf(k);
+    t.append(crear("strong", "", c.n[k] || n)); if (c.n[k]) t.append(crear("small", "", "Antes: " + n));
+    const de = f => () => { f(); pintarCats(); barra(); const e = [...$("cats-lista").children].find(e => e.dataset.id === k); if (e) e.querySelector(".interruptor").focus({ preventScroll: true }); };
+    const sw = boton("", "suave interruptor", de(() => { x.has(k) ? c.x.splice(c.x.indexOf(k), 1) : c.x.push(k); }));
+    sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", !x.has(k)); sw.setAttribute("aria-label", "Mostrar " + n); sw.append(crear("i"));
+    if (i < 0) mas.append(boton("Poner arriba", "suave", de(() => c.a.push(k)), "Poner arriba " + n));
+    else {
+      const m = d => { const b = boton(d < 0 ? "↑" : "↓", "suave", de(() => c.a.splice(i + d, 0, c.a.splice(i, 1)[0])), (d < 0 ? "Subir " : "Bajar ") + n); b.disabled = !c.a[i + d]; return b; };
+      mas.append(m(-1), m(1), boton("Quitar de arriba", "suave", de(() => c.a.splice(i, 1)), "Quitar de arriba " + n));
+    }
+    mas.append(boton("Renombrar", "suave", () => {
+      const e = crear("input"); e.value = c.n[k] || n; e.maxLength = 60; e.setAttribute("aria-label", "Nombre nuevo de " + n);
+      const ok = de(() => { const v = e.value.trim(); if (v && v !== n) c.n[k] = v; else delete c.n[k]; });
+      e.onkeydown = v => { if (v.key === "Enter") { v.preventDefault(); ok(); } }; mas.replaceChildren(e, boton("Guardar nombre", "principal", ok)); e.focus(); e.select();
+    }, "Renombrar " + n));
+    li.dataset.id = k; li.append(t, sw, mas); return li;
+  }));
+}
+document.querySelectorAll("[name=tcat]").forEach(r => r.onchange = () => { tCat = r.value; pintarCats(); });
+$("cats-buscar").oninput = pintarCats;
+$("cats-fuera").onclick = () => { const c = sCat.cats[tCat]; c.x = [...new Set([...c.x, ...visibles().map(v => v[0])])]; pintarCats(); barra(); };
+$("cats-dentro").onclick = () => { const c = sCat.cats[tCat], v = new Set(visibles().map(v => v[0])); c.x = c.x.filter(k => !v.has(k)); pintarCats(); barra(); };
+$("cats-renovar").onclick = () => verCats(false);
+$("cats-pegar").onclick = async () => {
+  const err = t => $("error-cats").textContent = t; let t = $("cats-texto").value.trim(), d;
+  if (!t) try { t = (await navigator.clipboard.readText()).trim(); } catch { return err("El navegador no dejó leer lo copiado. Pégalo a mano en el cuadro."); }
+  try { d = JSON.parse(t); if (d.boristream !== "categorias" || !Array.isArray(d.servidores)) throw 0; } catch { return err("Eso no son las categorías de la app. Cópialas otra vez desde Ajustes."); }
+  // Trae las de todos los servidores a la vez; lo que ya arreglaste se conserva.
+  for (const s of datos.servidores) { const n = d.servidores.find(x => x && x.id === s.id); if (n) s.lista = listaCats(n); }
+  if (!d.servidores.some(x => x && x.id === sCat.id)) return err("La app no mandó las de este servidor. Entra a él en la app, espera a que cargue y cópialas otra vez.");
+  tCat = TIPOS.find(x => sCat.lista[x].length) || "vivo"; document.querySelector(`[name=tcat][value=${tCat}]`).checked = true; verCats(true); barra();
+};
+
+// versión mínima
+let nueva = null;
+async function buscarVersion() {
+  try { const r = await fetch("https://api.github.com/repos/baskettv23/Boristream/releases/latest", { headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + llave } }); if (r.ok) nueva = +(await r.json()).tag_name.split(".").pop() || null; } catch {}
+  pintarVersion(!nueva);
+}
+function pintarVersion(fallo) {
+  const m = datos.minima, b = $("obligar"), v = n => "1.0." + n;
+  $("version").textContent = (nueva ? `La más nueva es la ${v(nueva)}. ` : fallo ? "No se pudo ver cuál es la más nueva. " : "Buscando la versión más nueva… ") + (m ? `Ahora se pide la ${v(m)} o una más nueva para poder usar la app.` : "Ahora no obligas a nadie a actualizar.");
+  b.hidden = !m && !nueva; const sube = nueva && nueva > m; b.textContent = sube ? "Obligar a usar la " + v(nueva) : "Dejar de obligar";
+  $("no-obligar").hidden = !(m && sube);
+}
+$("obligar").onclick = () => { datos.minima = nueva && nueva > datos.minima ? nueva : 0; pintarVersion(); barra(); };
+$("no-obligar").onclick = () => { datos.minima = 0; pintarVersion(); barra(); };
 
 // importar
 $("importar").onclick = () => { $("texto").value = $("i-codigo").value = ""; $("error-importar").textContent = ""; $("d-importar").showModal(); };

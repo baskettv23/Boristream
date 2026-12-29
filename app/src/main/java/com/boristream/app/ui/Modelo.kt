@@ -13,6 +13,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.boristream.app.App
+import com.boristream.app.BuildConfig
 import com.boristream.app.datos.*
 import com.boristream.app.player.Pase
 import com.boristream.app.player.PlayerActivity
@@ -105,7 +106,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
             buscarIntegrados()
             mantener()
         }
-        viewModelScope.launch { try { version = app.actualizador.buscar() } catch (e: Exception) { if (e is CancellationException) throw e } }
+        versionCallada()
     }
 
     // ---- cuentas ----
@@ -140,7 +141,10 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     private fun recibir(r: Integrado) {
         r.aviso?.let { ajustes.ponerAviso(it) }
-        r.paquete?.let { ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema) }
+        r.paquete?.let {
+            ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema); ajustes.ponerMinima(it.minima)
+            if (it.minima > BuildConfig.VERSION_CODE && version == null) versionCallada()
+        }
     }
 
     private var ronda: Job? = null
@@ -252,6 +256,13 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     fun progresoSerie(i: Item) = d.progresoSerie(i.cuenta, i.ext)
 
     // ---- actualización ----
+    private fun versionCallada() = viewModelScope.launch { try { version = app.actualizador.buscar() } catch (e: Exception) { if (e is CancellationException) throw e } }
+
+    fun copiarCategorias(copiar: (String) -> Unit) = viewModelScope.launch {
+        try { copiar(repo.exportarCategorias()); aviso = "Copiadas. Pégalas en el panel, en Categorías." }
+        catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) }
+    }
+
     fun buscarVersion() = viewModelScope.launch {
         try { version = app.actualizador.buscar(); if (version == null) aviso = "Ya tienes la versión más nueva." }
         catch (e: CancellationException) { throw e } catch (e: Exception) { aviso = Repositorio.mensaje(e) }

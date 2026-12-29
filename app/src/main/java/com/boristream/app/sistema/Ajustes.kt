@@ -26,6 +26,10 @@ class Ajustes(c: Context) {
     val persona = MutableStateFlow(p.getString("persona", "")!!)
     val vence = MutableStateFlow(p.getString("vence", "")!!)
     val tema = MutableStateFlow(p.getString("tema", "")!!.split(",").filter { it.isNotEmpty() })
+    /** Versión mínima que pide el panel; 0 si no pide ninguna. */
+    val minima = MutableStateFlow(p.getInt("minima", 0))
+    fun ponerMinima(n: Int) { minima.value = n; p.edit().putInt("minima", n).apply() }
+
     fun ponerPersona(nombre: String, fecha: String, colores: List<String>) {
         persona.value = nombre; vence.value = fecha; tema.value = colores
         p.edit().putString("persona", nombre).putString("vence", fecha).putString("tema", colores.joinToString(",")).apply()

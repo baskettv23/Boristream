@@ -141,6 +141,9 @@ for _ in range(4):
     tecla(4); time.sleep(1.5)
 tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); ver("Segundo"); foto("quitado")
 tocar("Segundo", largo=True); ver("Este servidor se quita desde el panel.", 4)
+# categorías arregladas en el panel, sin volver a cargar la lista
+tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.sleep(2); tocar("Todas"); ver("Para reír"); nohay("Acción", True); nohay("Comedia", True); foto("categorias-panel"); tocar("Para reír"); ver("Película 1"); nohay("Película 3", True)
+tocar("Ajustes"); tocar("Copiar categorías para el panel"); ver("Copiadas. Pégalas en el panel, en Categorías.", 4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")
@@ -154,6 +157,7 @@ for _ in range(4):
 ver("TV en vivo"); foto("tv-regreso"); tecla(4); time.sleep(1); tecla(4); time.sleep(1); ver("¿Salir de Boristream?", 8); foto("tv-salir")
 # poner a la persona en pausa le quita todo
 urllib.request.urlopen("http://127.0.0.1:8099/quitar").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("Tu acceso está en pausa", 30, False); foto("tv-pausa"); vivo()
+urllib.request.urlopen("http://127.0.0.1:8099/quitar").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("Actualiza Boristream", 45); nohay("Servidores", True); foto("tv-obligada"); vivo()
 sh("wm size reset"); sh("wm density reset")
 f = adb("logcat", "-d", "-b", "crash")
 if "com.boristream.app" in f: fallos.append("hubo un cierre inesperado"); print(f[-3000:])

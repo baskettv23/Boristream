@@ -45,8 +45,8 @@ def repo(n):
     def d(k, x): iv = os.urandom(12); return base64.b64encode(iv + AESGCM(k).encrypt(iv, json.dumps(x).encode(), None)).decode()
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
     vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
-    persona = dict(nombre="Ana", vence=vence, pausa=len(QUITADO) > 1, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
-        servidores=[] if len(QUITADO) > 1 else ([] if QUITADO else [dict(c, id="a1", nombre="Privado", vence="")]) + [dict(c, id="b1", nombre="Principal", region=""), dict(id="b2", nombre="Segundo", region="", xtream=False, url=H + "/lista.m3u"), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
+    persona = dict(nombre="Ana", vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
+        servidores=[] if len(QUITADO) > 1 else ([] if QUITADO else [dict(c, id="a1", nombre="Privado", vence="")]) + [dict(c, id="b1", nombre="Principal", region="", cats=dict(peli=dict(a=["2"], x=["1"], n={"2": "Para reír"})) if len(QUITADO) == 1 else {}), dict(id="b2", nombre="Segundo", region="", xtream=False, url=H + "/lista.m3u"), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
     a, k = llave("PPPP-9999-QQQQ"), llave("ABCD-2345-WXYZ")
     return json.dumps(dict(v=3, sal=base64.b64encode(sal).decode(), admin=dict(id=h(a), d=d(a, {})), personas={h(k): d(k, persona)}))
 

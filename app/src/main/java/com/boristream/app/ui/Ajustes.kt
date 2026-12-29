@@ -60,6 +60,10 @@ fun PantallaAjustes(m: Modelo) {
             Opcion("Escribir mi código", false, icono = Icons.Default.Key,
                 detalle = listOfNotNull(persona.ifEmpty { null }, fecha?.let { "vence el $it" }).joinToString(" · ").ifEmpty { "Carga los servidores que te compartieron" }) { codigo = true }
         }
+        if (cuentas.orEmpty().any { it.origen.startsWith("grupo:") }) item {
+            val copia = androidx.compose.ui.platform.LocalClipboardManager.current
+            Opcion("Copiar categorías para el panel", false, icono = Icons.Default.ContentCopy, detalle = "Para quien administra la app. No lleva claves") { m.copiarCategorias { copia.setText(androidx.compose.ui.text.AnnotatedString(it)) } }
+        }
         if (propias.isNotEmpty()) item { Opcion("Pasar mis listas al panel", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
 
         item { Titulo("Control parental") }
@@ -110,7 +114,7 @@ private fun Bloqueos(m: Modelo, cerrar: () -> Unit) {
         grupos.forEachIndexed { n, (titulo, tipo) ->
             if (listas[n].isNotEmpty()) item { Titulo(titulo) }
             items(listas[n], { tipo + it.cat }) { c ->
-                Opcion(c.nombre, c.bloqueada, icono = if (c.bloqueada) Icons.Default.Lock else Icons.Default.LockOpen) { m.bloquear(c, !c.bloqueada) }
+                Opcion(c.titulo, c.bloqueada, icono = if (c.bloqueada) Icons.Default.Lock else Icons.Default.LockOpen) { m.bloquear(c, !c.bloqueada) }
             }
         }
     }

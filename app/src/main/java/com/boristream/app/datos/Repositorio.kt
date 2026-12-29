@@ -70,7 +70,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             datos.vaciar(-id)
             try {
                 val manual = datos.bloqueos(id).associate { (it.tipo to it.cat) to it.bloqueada }
-                val vence = if (c.xtream) porXtream(id, a, manual, aviso) else { porM3u(id, a, manual, aviso); 0L }
+                val vence = if (c.xtream) porXtream(id, a, manual, Arreglo(c.cats), aviso) else { porM3u(id, a, manual, Arreglo(c.cats), aviso); 0L }
                 datos.marcar(id, System.currentTimeMillis(), vence)
             } finally {
                 withContext(kotlinx.coroutines.NonCancellable) { datos.vaciar(-id) }
@@ -78,7 +78,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         }
     }
 
-    private suspend fun porXtream(id: Long, a: Acceso, manual: Map<Pair<String, String>, Boolean>, aviso: (String) -> Unit): Long {
+    private suspend fun porXtream(id: Long, a: Acceso, manual: Map<Pair<String, String>, Boolean>, arreglo: Arreglo, aviso: (String) -> Unit): Long {
         aviso("Entrando a la cuenta…")
         val u = autorizar(a)
         var buenas = 0
@@ -96,7 +96,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                     Xtream.recorrer(r.body!!.charStream()) { m ->
                         val cat = m["category_id"] ?: return@recorrer
                         val n = m["category_name"].orEmpty().ifBlank { "Sin nombre" }
-                        cl += Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n))
+                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n)))
                     }
                 }
                 datos.ponerCategorias(cl)
@@ -133,7 +133,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         if (cl.isEmpty()) datos.ponerCategorias(listOf(Categoria(-id, tipo, "", "Sin categoría", 0, false)))
     }
 
-    private suspend fun porM3u(id: Long, a: Acceso, manual: Map<Pair<String, String>, Boolean>, aviso: (String) -> Unit) {
+    private suspend fun porM3u(id: Long, a: Acceso, manual: Map<Pair<String, String>, Boolean>, arreglo: Arreglo, aviso: (String) -> Unit) {
         aviso("Descargando la lista…")
         val url = a.url.trim().toHttpUrlOrNull() ?: throw ErrorLista("El enlace M3U no es válido.")
         val (u, p) = credenciales(url)
@@ -149,7 +149,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                 val grupo = e.grupo.ifBlank { "Sin categoría" }
                 if (cats[tipo to grupo] == null) {
                     cats[tipo to grupo] = cats.size
-                    datos.ponerCategorias(listOf(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo))))
+                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo)))))
                 }
                 val guardada = ocultar(e.url, u, p)
                 fun unico(clave: String): String {
@@ -309,10 +309,16 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         l.forEachIndexed { n, p ->
             val o = "$tipo:" + p.id.ifEmpty { huella("${p.xtream}|${p.acceso.url}|${p.acceso.usuario}|${p.acceso.clave}") }
             val c = hay.remove(o)
-            if (c == null) datos.guardar(Cuenta(nombre = p.nombre, xtream = p.xtream, secreto = sellar(p.acceso), region = p.region, origen = o, orden = desde + n))
+            if (c == null) datos.guardar(Cuenta(nombre = p.nombre, xtream = p.xtream, secreto = sellar(p.acceso), region = p.region, origen = o, orden = desde + n, cats = p.cats))
             else if (c.nombre != p.nombre || c.region != p.region || c.orden != desde + n) datos.retocar(c.id, p.nombre, p.region, desde + n)
             // Misma tarjeta con otra clave o dirección: se conservan favoritos e historial.
             if (c != null && (c.xtream != p.xtream || runCatching { acceso(c) }.getOrNull() != p.acceso)) datos.cambiarAcceso(c.id, sellar(p.acceso), p.xtream)
+            if (c != null && c.cats != p.cats) {
+                datos.ponerCats(c.id, p.cats)
+                // Bajo el mismo turno que la sincronización, para que ninguna pise a la otra.
+                val arreglo = Arreglo(p.cats)
+                turno.withLock { datos.cambiarCategorias(datos.todasLasCategorias(c.id).map(arreglo::aplicar)) }
+            }
         }
         hay.values.forEach { datos.borrarCuenta(it.id) }
     }
@@ -327,6 +333,13 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             Lectura.Ilegible -> throw ErrorLista(if (t.isBlank()) "Todavía no se han publicado servidores del grupo." else "No se pudo leer. Actualiza Boristream y prueba otra vez.")
         }
         Unit
+    }
+
+    /** Categorías de los servidores del panel, para arreglarlas allí. */
+    suspend fun exportarCategorias(): String = withContext(Dispatchers.IO) {
+        val l = datos.integradas("grupo").sortedBy { it.orden }.map { it to datos.todasLasCategorias(it.id) }.filter { it.second.isNotEmpty() }
+        if (l.isEmpty()) throw ErrorLista("Todavía no hay categorías. Entra primero a tus servidores para que carguen.")
+        Arreglo.exportar(l)
     }
 
     /** Texto cifrado con los servidores que añadió la persona, listo para importar en el panel. */

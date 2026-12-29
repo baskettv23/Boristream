@@ -295,9 +295,11 @@ fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
     val items = m.items(tipo).collectAsLazyPagingItems()
     val rejilla = rememberLazyGridState()
     var menu by remember { mutableStateOf(false) }
-    val nombre = when (elegida) { null -> "Todas"; FAVORITOS -> "Favoritos"; else -> cats.firstOrNull { it.cat == elegida }?.nombre ?: "Todas" }
+    val nombre = when (elegida) { null -> "Todas"; FAVORITOS -> "Favoritos"; else -> cats.firstOrNull { it.cat == elegida }?.titulo ?: "Todas" }
     // Si se vuelve a bloquear, no se queda abierta una categoría escondida.
     LaunchedEffect(vista.todo, cats) { if (!vista.todo && cats.any { it.cat == elegida && it.bloqueada }) m.elegida(tipo).value = null }
+    // O si se escondió desde el panel mientras estaba abierta.
+    LaunchedEffect(cats, elegida) { if (cats.isNotEmpty() && elegida != null && elegida != FAVORITOS && cats.none { it.cat == elegida }) m.elegida(tipo).value = null }
     var previa by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(elegida) }
     LaunchedEffect(elegida) { if (previa != elegida) { previa = elegida; rejilla.scrollToItem(0) } }
 
@@ -309,7 +311,7 @@ fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
         LazyColumn(mod, contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item { Opcion("Todas", elegida == null, icono = Icons.Default.Apps) { elegir(null, false) } }
             item { Opcion("Favoritos", elegida == FAVORITOS, icono = Icons.Default.Favorite) { elegir(FAVORITOS, false) } }
-            items(cats, { it.cat }) { c -> Opcion(c.nombre, elegida == c.cat, icono = if (c.bloqueada && !vista.todo) Icons.Default.Lock else null) { elegir(c.cat, c.bloqueada) } }
+            items(cats, { it.cat }) { c -> Opcion(c.titulo, elegida == c.cat, icono = if (c.bloqueada && !vista.todo) Icons.Default.Lock else null) { elegir(c.cat, c.bloqueada) } }
         }
     }
     val canal = tipo == Tipo.VIVO

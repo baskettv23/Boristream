@@ -55,6 +55,10 @@
     <label for="aviso">Sale arriba en la app. Déjalo vacío para quitarlo.</label>
     <textarea id="aviso" maxlength="200" rows="2" placeholder="Servidor 2 en mantenimiento hasta las 8"></textarea></section>
 
+  <section><h2>Versión de la app</h2>
+    <p id="version" class="nota">Buscando la versión más nueva…</p>
+    <div class="botones"><button id="obligar" class="suave" hidden></button><button id="no-obligar" class="suave" hidden>Dejar de obligar</button></div></section>
+
   <section><h2>Colores de la app</h2>
     <p class="nota">El menú lleva siempre los colores de Puerto Rico.</p>
     <div id="temas" role="radiogroup" aria-label="Colores de la app"></div>
@@ -85,6 +89,18 @@
   <p id="error-servidor" class="error" role="alert"></p>
   <div class="botones fin"><button type="button" class="enlace borrar" id="borrar">Borrar servidor</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
 </form></dialog>
+
+<dialog id="d-cats" class="grande"><h2 id="t-cats"></h2>
+  <div id="cats-vacio"><ol><li>Abre Boristream en este celular y entra a este servidor para que cargue.</li><li>Ve a <b>Ajustes → Copiar categorías para el panel</b>.</li><li>Vuelve aquí y toca <b>Pegar</b>.</li></ol>
+    <label for="cats-texto">O pega el texto a mano</label><textarea id="cats-texto" rows="2" spellcheck="false"></textarea><p id="error-cats" class="error" role="alert"></p>
+    <button type="button" class="principal ancho" id="cats-pegar">Pegar</button></div>
+  <div id="cats-lleno"><div class="tipos tres" role="radiogroup" aria-label="Tipo">
+      <label><input type="radio" name="tcat" value="vivo" checked><span>TV</span></label><label><input type="radio" name="tcat" value="peli"><span>Películas</span></label><label><input type="radio" name="tcat" value="serie"><span>Series</span></label></div>
+    <label for="cats-buscar">Buscar</label><input id="cats-buscar" type="search" autocapitalize="off" spellcheck="false" placeholder="Por ejemplo: FR, Kids, Sports">
+    <p id="cats-cuenta" class="nota" role="status"></p>
+    <div class="botones chicos"><button type="button" class="suave" id="cats-fuera"></button><button type="button" class="suave" id="cats-dentro"></button></div>
+    <ul id="cats-lista"></ul></div>
+  <div class="botones fin pegado"><button type="button" class="enlace" id="cats-renovar">Volver a pegar</button><button type="button" class="principal" data-cerrar>Listo</button></div></dialog>
 
 <dialog id="d-persona"><form id="f-persona" method="dialog" autocomplete="off">
   <h2 id="t-persona">Añadir persona</h2>

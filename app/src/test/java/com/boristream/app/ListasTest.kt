@@ -91,6 +91,20 @@ class ListasTest {
         assertEquals(Lectura.CodigoMalo, Grupo.leer(t, "EEEE-4444-FFFF"))
     }
 
+    @Test fun categoriasDelPanel() {
+        val ana = abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!
+        assertEquals(31, ana.minima)
+        val a = Arreglo(ana.servidores[0].cats)
+        fun c(id: String, t: String = Tipo.VIVO) = a.aplicar(Categoria(1, t, id, "Original $id", id.toInt(), false))
+        assertEquals(listOf(0, 1, 1_000_000), listOf(c("3").lugar, c("1").lugar, c("2").lugar)) // 3 y 1 arriba
+        assertTrue(c("2").oculta); assertFalse(c("1").oculta); assertFalse(c("2", Tipo.PELI).oculta)
+        assertEquals("Mis noticias ñ", c("1").titulo); assertEquals("Original 3", c("3").titulo)
+        assertEquals("", abrir(recurso("panel.txt"), "ABCD-2345-WXYZ")!!.servidores[1].cats)
+        assertEquals("Original 9", Arreglo("roto").aplicar(Categoria(1, Tipo.VIVO, "9", "Original 9", 0, false)).titulo)
+        val t = Arreglo.exportar(listOf(Cuenta(1, "S", true, "secreto", origen = "grupo:s1") to listOf(Categoria(1, Tipo.VIVO, "2", "B", 1, false, true, "X"), Categoria(1, Tipo.VIVO, "1", "A", 0, false))))
+        assertEquals("""{"boristream":"categorias","servidores":[{"id":"s1","nombre":"S","vivo":[["1","A"],["2","B"]]}]}""", t)
+    }
+
     @Test fun vencimientos() {
         fun m(v: String) = Grupo.mensajes(Paquete(emptyList(), "Hola", vence = v), "2026-12-30")
         assertEquals("Hola", m("")); assertEquals("Hola", m("2027-03-01"))

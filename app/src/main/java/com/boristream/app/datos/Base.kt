@@ -26,13 +26,21 @@ data class Cuenta(
     /** Vacío si la añadió la persona; si no, de dónde vino el servidor integrado. */
     @ColumnInfo(defaultValue = "") val origen: String = "",
     @ColumnInfo(defaultValue = "0") val orden: Int = 0,
+    /** Cambios de categorías que mandó el panel, en JSON. */
+    @ColumnInfo(defaultValue = "") val cats: String = "",
 )
 
 @Entity(primaryKeys = ["cuenta", "tipo", "cat"])
 data class Categoria(
     val cuenta: Long, val tipo: String, val cat: String,
     val nombre: String, val orden: Int, val bloqueada: Boolean,
-)
+    /** Lo que se cambió en el panel; el nombre y el orden originales se conservan para poder deshacerlo. */
+    @ColumnInfo(defaultValue = "0") val oculta: Boolean = false,
+    @ColumnInfo(defaultValue = "") val alias: String = "",
+    @ColumnInfo(defaultValue = "1000000") val lugar: Int = 1_000_000,
+) {
+    val titulo: String get() = alias.ifEmpty { nombre }
+}
 
 /** Lo que el usuario bloqueó o desbloqueó a mano; sobrevive a las sincronizaciones. */
 @Entity(primaryKeys = ["cuenta", "tipo", "cat"])
@@ -69,8 +77,9 @@ data class Progreso(
 data class Conteo(val tipo: String, val total: Int)
 data class Total(val cuenta: Long, val tipo: String, val total: Int)
 
-private const val VISIBLE = """(:todo OR NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta
-    AND c.tipo=i.tipo AND c.cat=i.cat AND c.bloqueada))"""
+/** Ni escondido desde el panel, ni bloqueado por el control parental (salvo que se haya escrito el PIN). */
+private const val VISIBLE = """NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta
+    AND c.tipo=i.tipo AND c.cat=i.cat AND (c.oculta OR (c.bloqueada AND NOT :todo)))"""
 
 @Dao
 interface Datos {
@@ -82,7 +91,10 @@ interface Datos {
     @Insert suspend fun guardar(c: Cuenta): Long
     @Query("UPDATE Cuenta SET sincronizada=:fecha, vence=:vence WHERE id=:id") suspend fun marcar(id: Long, fecha: Long, vence: Long)
 
-    @Query("SELECT * FROM Categoria WHERE cuenta=:cuenta AND tipo=:tipo ORDER BY orden") fun categorias(cuenta: Long, tipo: String): Flow<List<Categoria>>
+    @Query("SELECT * FROM Categoria WHERE cuenta=:cuenta AND tipo=:tipo AND NOT oculta ORDER BY lugar, orden") fun categorias(cuenta: Long, tipo: String): Flow<List<Categoria>>
+    @Query("SELECT * FROM Categoria WHERE cuenta=:cuenta ORDER BY tipo, orden") suspend fun todasLasCategorias(cuenta: Long): List<Categoria>
+    @Update suspend fun cambiarCategorias(l: List<Categoria>)
+    @Query("UPDATE Cuenta SET cats=:cats WHERE id=:id") suspend fun ponerCats(id: Long, cats: String)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ponerCategorias(l: List<Categoria>)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun ponerItems(l: List<Item>)
     @Insert suspend fun ponerEpisodios(l: List<Episodio>)
@@ -106,10 +118,10 @@ interface Datos {
     suspend fun canales(cuenta: Long, cat: String): List<Item>
     @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun item(cuenta: Long, tipo: String, ext: String): Item?
     @Query("SELECT * FROM Episodio WHERE cuenta=:cuenta AND serie=:serie ORDER BY temporada, numero") suspend fun episodios(cuenta: Long, serie: String): List<Episodio>
-    @Query("SELECT cuenta, tipo, COUNT(*) total FROM Item WHERE cuenta>0 GROUP BY cuenta, tipo") fun totales(): Flow<List<Total>>
+    @Query("SELECT cuenta, tipo, COUNT(*) total FROM Item i WHERE cuenta>0 AND NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta AND c.tipo=i.tipo AND c.cat=i.cat AND c.oculta) GROUP BY cuenta, tipo") fun totales(): Flow<List<Total>>
     @Query("SELECT i.* FROM Item i WHERE cuenta>0 AND cuenta!=:cuenta AND tipo='vivo' AND nombre LIKE '%'||:palabra||'%' AND nombre LIKE '%'||:otra||'%' AND $VISIBLE LIMIT 5000")
     suspend fun canalesParecidos(cuenta: Long, palabra: String, otra: String, todo: Boolean): List<Item>
-    @Query("SELECT tipo, COUNT(*) total FROM Item WHERE cuenta=:cuenta GROUP BY tipo") fun conteos(cuenta: Long): Flow<List<Conteo>>
+    @Query("SELECT tipo, COUNT(*) total FROM Item i WHERE cuenta=:cuenta AND NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta AND c.tipo=i.tipo AND c.cat=i.cat AND c.oculta) GROUP BY tipo") fun conteos(cuenta: Long): Flow<List<Conteo>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM Favorito WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext)") fun esFavorito(cuenta: Long, tipo: String, ext: String): Flow<Boolean>
     @Query("SELECT EXISTS(SELECT 1 FROM Favorito WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext)") suspend fun hayFavorito(cuenta: Long, tipo: String, ext: String): Boolean
@@ -121,8 +133,8 @@ interface Datos {
     @Query("SELECT * FROM Progreso WHERE cuenta=:cuenta AND serie=:serie") fun progresoSerie(cuenta: Long, serie: String): Flow<List<Progreso>>
     @Query("DELETE FROM Progreso WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun quitarProgreso(cuenta: Long, tipo: String, ext: String)
     @Query("DELETE FROM Progreso WHERE cuenta=:cuenta") suspend fun borrarHistorial(cuenta: Long)
-    @Query("""SELECT * FROM Progreso p WHERE cuenta=:cuenta AND tipo!='vivo' AND (:todo OR NOT EXISTS(SELECT 1 FROM Categoria c
-        WHERE c.cuenta=p.cuenta AND c.cat=p.cat AND c.bloqueada AND c.tipo=CASE p.tipo WHEN 'episodio' THEN 'serie' ELSE p.tipo END))
+    @Query("""SELECT * FROM Progreso p WHERE cuenta=:cuenta AND tipo!='vivo' AND (NOT EXISTS(SELECT 1 FROM Categoria c
+        WHERE c.cuenta=p.cuenta AND c.cat=p.cat AND (c.oculta OR (c.bloqueada AND NOT :todo)) AND c.tipo=CASE p.tipo WHEN 'episodio' THEN 'serie' ELSE p.tipo END))
         ORDER BY fecha DESC LIMIT 40""")
     fun seguirViendo(cuenta: Long, todo: Boolean): Flow<List<Progreso>>
     @Query("SELECT i.* FROM Item i JOIN Progreso p ON p.cuenta=i.cuenta AND p.tipo=i.tipo AND p.ext=i.ext WHERE i.cuenta=:cuenta AND i.tipo='vivo' AND $VISIBLE ORDER BY p.fecha DESC LIMIT 20")
@@ -155,7 +167,7 @@ interface Datos {
 
 @Database(
     entities = [Cuenta::class, Categoria::class, Bloqueo::class, Item::class, Episodio::class, Favorito::class, Progreso::class],
-    version = 2, exportSchema = false,
+    version = 3, exportSchema = false,
 )
 abstract class Base : RoomDatabase() {
     abstract fun datos(): Datos
@@ -166,6 +178,13 @@ abstract class Base : RoomDatabase() {
                 db.execSQL("ALTER TABLE Cuenta ADD COLUMN region TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE Cuenta ADD COLUMN origen TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE Cuenta ADD COLUMN orden INTEGER NOT NULL DEFAULT 0")
+            }
+        }, object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Cuenta ADD COLUMN cats TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Categoria ADD COLUMN oculta INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE Categoria ADD COLUMN alias TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Categoria ADD COLUMN lugar INTEGER NOT NULL DEFAULT 1000000")
             }
         }).build()
     }

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +25,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.boristream.app.BuildConfig
+import com.boristream.app.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +47,7 @@ private fun icono(s: Seccion): ImageVector = when (s) {
 @Composable
 fun Raiz(m: Modelo = viewModel()) {
     val cuentas by m.cuentas.collectAsStateWithLifecycle()
+    val minima by m.ajustes.minima.collectAsStateWithLifecycle()
     val ventana = (LocalContext.current as android.app.Activity).window
     val fondo = Noche
     @Suppress("DEPRECATION")
@@ -52,6 +58,8 @@ fun Raiz(m: Modelo = viewModel()) {
         val ancha = maxWidth >= 700.dp
         when {
             cuentas == null -> {}
+            // Solo se cierra el paso si esa versión de verdad se puede descargar.
+            minima > BuildConfig.VERSION_CODE && (m.version?.numero ?: 0) >= minima -> PantallaActualizar(m)
             m.fichas.isNotEmpty() -> {
                 BackHandler { m.fichas.removeAt(m.fichas.lastIndex) }
                 val i = m.fichas.last()
@@ -89,6 +97,23 @@ fun Raiz(m: Modelo = viewModel()) {
         Avisos(m)
     }
     m.pidiendoPin?.let { (motivo, _) -> TecladoPin(motivo, m.errorPin, { m.pidiendoPin = null }, m::escribirPin) }
+}
+
+/** El panel pidió una versión más nueva que esta. */
+@Composable
+private fun PantallaActualizar(m: Modelo) {
+    val v = m.version ?: return
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(100); runCatching { foco.requestFocus() } }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Image(painterResource(R.drawable.logo), null, Modifier.size(96.dp)); Spacer(Modifier.height(20.dp))
+        Text("Actualiza Boristream", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text("Para seguir viendo hace falta la versión ${v.nombre}. Tus favoritos y lo que estabas viendo se conservan.", Modifier.widthIn(max = 420.dp), color = Suave, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        m.avance?.let { a -> LinearProgressIndicator({ a }, Modifier.widthIn(max = 320.dp).fillMaxWidth(), BanderaRojo, Alta); Spacer(Modifier.height(16.dp)) }
+        Boton(m.avance?.let { "Descargando ${(it * 100).toInt()} %" } ?: "Actualizar ahora", Modifier.focusRequester(foco)) { m.instalar(v) }
+    }
 }
 
 /** Menú del celular: barra flotante azul; lo elegido va en rojo. */
