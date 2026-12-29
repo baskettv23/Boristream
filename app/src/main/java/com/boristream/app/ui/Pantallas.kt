@@ -389,7 +389,7 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
         if (ficha.fondo.isNotEmpty() || i.logo.isNotBlank()) {
             if (ficha.fondo.isEmpty()) Difuso(i.logo, Modifier.fillMaxWidth().height(440.dp))
             else AsyncImage(ficha.fondo, null, Modifier.fillMaxWidth().height(440.dp), contentScale = ContentScale.Crop, alpha = 0.5f)
-            Box(Modifier.fillMaxWidth().height(440.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Noche))))
+            Box(Modifier.fillMaxWidth().height(440.dp).background(Brush.verticalGradient(listOf(Color(0x80000000), Noche))))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -398,7 +398,7 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
                     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                         Text(i.nombre, style = if (ancha) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         val datos = listOfNotNull(ficha.anio.ifBlank { null }, ficha.nota.takeIf { it.isNotBlank() && it.toFloatOrNull() != 0f }?.let { "★ $it" }, ficha.genero.ifBlank { null })
-                        if (datos.isNotEmpty()) Text(datos.joinToString("  ·  "), color = Coral, style = MaterialTheme.typography.bodyMedium)
+                        if (datos.isNotEmpty()) Text(datos.joinToString("  ·  "), color = Claro, style = MaterialTheme.typography.bodyMedium)
                         if (ancha) Resumen(ficha)
                         if (ancha) Acciones(m, i, serie, listo, previo, ultimo, fav, foco, ver, eps)
                     }
