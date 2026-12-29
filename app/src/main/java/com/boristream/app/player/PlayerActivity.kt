@@ -52,6 +52,8 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     private var motor: Motor? = null
     private var tarea: Job? = null
     private var intentos = 0
+    private var codigo: Int? = null
+    private var otroFormato = false
     private var restante = 0L
     private var visible = false
 
@@ -108,7 +110,7 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     private fun ir(i: Int) {
         val p = Cola.pases.getOrNull(i) ?: return
         if (pase != null) guardar()
-        Cola.indice = i; pase = p; intentos = 0; restante = 0; posicion = 0; duracion = 0; velocidad = 1f; otros = emptyList()
+        Cola.indice = i; pase = p; intentos = 0; codigo = null; otroFormato = false; restante = 0; posicion = 0; duracion = 0; velocidad = 1f; otros = emptyList()
         mostrar()
         if (p.tipo == Tipo.VIVO) lifecycleScope.launch {
             delay(600)
@@ -125,11 +127,17 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         }
     }
 
+    /** El de Ajustes, o el que ya funcionó con este servidor; [otroFormato] prueba el contrario. */
+    private fun formatoVivo(p: Pase): String {
+        val f = formatoBueno[p.cuenta] ?: app.ajustes.formatoVivo.value
+        return if (!otroFormato) f else if (f == "ts") "m3u8" else "ts"
+    }
+
     private suspend fun abrir(vlc: Boolean) {
         val p = pase ?: return
         error = null; cargando = true
         try {
-            val url = app.repo.enlace(p.cuenta, p.tipo, p.ext, p.url, p.formato, app.ajustes.formatoVivo.value)
+            val url = app.repo.enlace(p.cuenta, p.tipo, p.ext, p.url, p.formato, formatoVivo(p))
             if (!visible) return
             quitarMotor()
             val m = if (vlc) MotorVlc(this, this) else MotorExo(this, this)
@@ -143,32 +151,45 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         }
     }
 
-    override fun alEstado(cargando: Boolean, sonando: Boolean) { this.cargando = cargando; this.sonando = sonando }
+    override fun alEstado(cargando: Boolean, sonando: Boolean) {
+        this.cargando = cargando; this.sonando = sonando
+        val p = pase
+        if (!cargando && sonando && vivo && otroFormato && p != null) { formatoBueno[p.cuenta] = formatoVivo(p); otroFormato = false }
+    }
 
-    override fun alFallar() {
+    override fun alFallar(codigo: Int?) {
         val m = motor ?: return
+        val p = pase ?: return
         if (!vivo && m.posicion > 0) restante = m.posicion
         val eraVlc = m is MotorVlc
         intentos++
+        if (codigo != null) this.codigo = codigo
         tarea?.cancel()
+        // Se suelta ya: con cuentas de una sola pantalla, la conexión vieja bloquearía a la nueva.
+        quitarMotor(); cargando = true
         tarea = lifecycleScope.launch {
-            // Primero el otro reproductor; en vivo, además, se reintenta unas veces.
-            if (intentos <= if (vivo) 5 else 1) {
-                cargando = true
+            if (codigo != null && intentos <= if (vivo) 3 else 1) {
+                // El servidor contestó que no: cambiar de reproductor no ayuda, cambiar de formato y esperar sí.
+                delay(intentos * 2_000L)
+                if (vivo) otroFormato = !otroFormato
+                abrir(eraVlc)
+            } else if (codigo == null && intentos <= if (vivo) 5 else 1) {
+                if (vivo) otroFormato = intentos == 2 || intentos == 3
                 if (intentos > 1) delay(2_000)
                 abrir(!eraVlc)
             } else {
-                quitarMotor(); cargando = false; mostrar()
-                error = if (vivo) "Este canal no responde ahora mismo." else "No se pudo reproducir este video."
+                val porque = withTimeoutOrNull(12_000) { app.repo.diagnostico(p.cuenta, vivo, this@PlayerActivity.codigo) }
+                cargando = false; mostrar()
+                error = porque ?: "El servidor no responde. Puede estar caído o tu internet está lento."
             }
         }
     }
 
     override fun alTerminar() {
-        if (vivo) return alFallar()
+        if (vivo) return alFallar(null)
         val p = pase ?: return
         // Un corte de red puede parecer el final.
-        if (duracion > 0 && posicion < duracion * 0.9 && intentos == 0) return alFallar()
+        if (duracion > 0 && posicion < duracion * 0.9 && intentos == 0) return alFallar(null)
         app.alcance.launch { app.repo.datos.quitarProgreso(p.cuenta, p.tipo, p.ext) }
         pase = null
         if (p.tipo == Tipo.EPISODIO && Cola.indice + 1 < Cola.pases.size) lifecycleScope.launch { ir(Cola.indice + 1) } else finish()
@@ -275,9 +296,9 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         error?.let { e ->
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.CloudOff, null, tint = Coral, modifier = Modifier.size(48.dp))
-                Spacer(Modifier.height(8.dp)); Text(e); Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp)); Text(e, Modifier.widthIn(max = 460.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center); Spacer(Modifier.height(16.dp))
                 Boton("Reintentar", Modifier.focusRequester(foco)) {
-                    intentos = 0; tarea?.cancel(); tarea = lifecycleScope.launch { abrir(app.ajustes.primeroVlc.value) }
+                    intentos = 0; codigo = null; otroFormato = false; tarea?.cancel(); tarea = lifecycleScope.launch { abrir(app.ajustes.primeroVlc.value) }
                 }
                 otros.take(3).forEach { (c, i) -> Spacer(Modifier.height(10.dp)); Boton("Ver en ${c.nombre}", icono = Icons.Default.Dns, principal = false) { cambiar(i) } }
             }
@@ -349,6 +370,8 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     }
 
     companion object {
+        /** Formato que sí abrió en cada servidor, mientras la app siga viva. */
+        private val formatoBueno = HashMap<Long, String>()
         fun abrir(c: Context, pases: List<Pase>, indice: Int) {
             Cola.pases = pases; Cola.indice = indice.coerceAtLeast(0)
             c.startActivity(Intent(c, PlayerActivity::class.java))

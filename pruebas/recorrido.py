@@ -85,6 +85,12 @@ tecla(19); time.sleep(5); servido("/live/prueba/clave123/7.ts"); foto("zapping")
 for _ in range(3):
     if buscar("Películas"): break
     tecla(4); time.sleep(1.5)
+# un canal que solo abre en el otro formato y uno que no abre
+tocar("Canal Prueba 10"); time.sleep(9); avanza("canal que solo abre en HLS"); servido("/live/prueba/clave123/10.m3u8"); vivo(); tecla(19)
+ver("Esta cuenta permite 1 pantalla a la vez", 45, False); foto("diagnostico")
+for _ in range(3):
+    if buscar("Películas"): break
+    tecla(4); time.sleep(1.5)
 tocar("Películas"); tocar("Película 1"); ver("Una historia inventada para probar la ficha."); foto("ficha")
 tocar("Ver"); avanza("película con ExoPlayer"); time.sleep(9); foto("pelicula"); vivo()
 for _ in range(3):

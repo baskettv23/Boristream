@@ -8,6 +8,7 @@ import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -44,7 +45,8 @@ interface Motor {
     interface Oyente {
         fun alEstado(cargando: Boolean, sonando: Boolean)
         fun alTerminar()
-        fun alFallar()
+        /** [codigo]: respuesta http del servidor, si se supo. */
+        fun alFallar(codigo: Int?)
     }
 }
 
@@ -111,14 +113,15 @@ class MotorExo(c: Context, private val o: Motor.Oyente) : Motor, Player.Listener
             o.alEstado(exo.playbackState == Player.STATE_BUFFERING, exo.playWhenReady)
     }
     override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED) o.alTerminar() }
-    override fun onPlayerError(e: PlaybackException) = fallar()
+    override fun onPlayerError(e: PlaybackException) =
+        fallar(generateSequence(e.cause) { it.cause }.take(8).filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode)
 
     /** Hay canales con audio o video que el equipo no decodifica: Exo seguiría mudo o en negro, así que pasa a VLC. */
     override fun onTracksChanged(t: Tracks) {
         for (tipo in listOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO))
             if (t.containsType(tipo) && !t.isTypeSupported(tipo, true)) return fallar()
     }
-    private fun fallar() { if (!caido) { caido = true; exo.stop(); o.alFallar() } }
+    private fun fallar(codigo: Int? = null) { if (!caido) { caido = true; exo.stop(); o.alFallar(codigo) } }
 }
 
 class MotorVlc(c: Context, private val o: Motor.Oyente) : Motor {
@@ -136,7 +139,7 @@ class MotorVlc(c: Context, private val o: Motor.Oyente) : Motor {
                 MediaPlayer.Event.Playing -> o.alEstado(false, true)
                 MediaPlayer.Event.Paused -> o.alEstado(false, false)
                 MediaPlayer.Event.EndReached -> o.alTerminar()
-                MediaPlayer.Event.EncounteredError -> o.alFallar()
+                MediaPlayer.Event.EncounteredError -> o.alFallar(null)
             }
         }
     }
