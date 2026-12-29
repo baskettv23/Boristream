@@ -66,7 +66,7 @@ def avanza(motor):
     if a == b: fallos.append("video quieto: " + motor)
 
 sh("am start -n com.boristream.app/.MainActivity")
-ver("Servidores integrados", 60); ver("España", 30); ver("6 servidores · 5 activos", 40); foto("integrados")
+ver("6 servidores", 60, False); ver("España", 30); ver("6 servidores · 5 activos", 40); foto("integrados")
 tocar("España"); ver("ES Canal 1", 30); foto("servidor-espana"); tocar("ES Canal 1"); avanza("canal de servidor integrado"); servido("/live/prueba/clave123/1.ts")
 for _ in range(3):
     if buscar("Cambiar servidor"): break

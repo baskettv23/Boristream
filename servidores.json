@@ -1,21 +1,3 @@
 {
-  "servidores": [
-    {"nombre": "Servidor 1", "region": "Mundo", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"},
-    {"nombre": "Servidor 2", "region": "España", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_spain.m3u8"},
-    {"nombre": "Servidor 3", "region": "Estados Unidos", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_usa.m3u8"},
-    {"nombre": "Servidor 4", "region": "México", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_mexico.m3u8"},
-    {"nombre": "Servidor 5", "region": "Argentina", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_argentina.m3u8"},
-    {"nombre": "Servidor 6", "region": "Chile", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_chile.m3u8"},
-    {"nombre": "Servidor 7", "region": "Venezuela", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_venezuela.m3u8"},
-    {"nombre": "Servidor 8", "region": "Perú", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_peru.m3u8"},
-    {"nombre": "Servidor 9", "region": "Costa Rica", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_costa_rica.m3u8"},
-    {"nombre": "Servidor 10", "region": "Noticias", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_zz_news_es.m3u8"},
-    {"nombre": "Servidor 11", "region": "Italia", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_italy.m3u8"},
-    {"nombre": "Servidor 12", "region": "Francia", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_france.m3u8"},
-    {"nombre": "Servidor 13", "region": "Alemania", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_germany.m3u8"},
-    {"nombre": "Servidor 14", "region": "Reino Unido", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_uk.m3u8"},
-    {"nombre": "Servidor 15", "region": "Portugal", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_portugal.m3u8"},
-    {"nombre": "Servidor 16", "region": "Brasil", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_brazil.m3u8"},
-    {"nombre": "Servidor 17", "region": "Canadá", "tipo": "m3u", "abierto": true, "url": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_canada.m3u8"}
-  ]
+  "servidores": []
 }

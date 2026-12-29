@@ -121,7 +121,7 @@ fun PantallaServidores(m: Modelo) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Servidores integrados", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Servidores", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("${l.size} servidores · ${l.count { m.estados[it.id]?.bien == true }} activos", color = Suave)
                 }
                 BotonIcono(Icons.Default.Refresh, "Comprobar servidores") { m.revisar(true) }
@@ -137,7 +137,7 @@ fun PantallaServidores(m: Modelo) {
         if (l.isEmpty()) item {
             Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (m.buscando) { CircularProgressIndicator(Modifier.size(22.dp), color = Turquesa); Spacer(Modifier.width(12.dp)); Text("Cargando servidores…", color = Suave) }
-                else Text("No se pudieron cargar. Revisa tu internet y toca el botón de comprobar.", color = Suave)
+                else Text("Todavía no hay servidores. Toca + Lista para añadir el tuyo, o Código del grupo si te dieron uno.", color = Suave)
             }
         }
         items(l, { it.id }) { c ->
