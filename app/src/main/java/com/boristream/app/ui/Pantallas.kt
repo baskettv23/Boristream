@@ -89,7 +89,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
         item {
             Row(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (!ancha) Image(painterResource(R.drawable.logo), null, Modifier.size(42.dp))
-                Text(cuenta?.let { it.region.ifEmpty { it.nombre } } ?: "Boristream", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(cuenta?.region.orEmpty().ifEmpty { "Boristream" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
             }
         }

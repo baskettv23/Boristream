@@ -171,7 +171,7 @@ fun Tarjeta(
                 color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             if (avance > 0) LinearProgressIndicator({ avance }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp), Coral, Color(0x88000000), gapSize = 0.dp, drawStopIndicator = {})
         }
-        Text(nombre, Modifier.padding(6.dp, 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(nombre, Modifier.padding(6.dp, 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, minLines = if (canal) 1 else 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

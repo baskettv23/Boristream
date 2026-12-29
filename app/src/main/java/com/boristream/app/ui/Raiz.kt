@@ -118,9 +118,9 @@ private fun Barra(m: Modelo) {
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (tv && m.ultimoFoco == null) { delay(100); runCatching { foco.requestFocus() } } }
     Column(Modifier.padding(12.dp).fillMaxHeight().width(196.dp).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(BanderaAzul, BanderaAzulHondo))).estrellaDeFondo(0.75f)) {
-        Box(Modifier.fillMaxWidth().height(76.dp).banderaPr())
-        Text("Boristream", Modifier.padding(20.dp, 12.dp, 12.dp, 6.dp), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth().height(66.dp).banderaPr())
+        Text("Boristream", Modifier.padding(20.dp, 8.dp, 12.dp, 2.dp), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(2.dp)) {
             Seccion.entries.forEach { s ->
                 val si = s == m.seccion
                 val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
