@@ -11,12 +11,17 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
       - name: Compilar para el emulador
-        run: gradle --no-daemon -Pemulador assembleRelease
+        run: |
+          gradle --no-daemon -Pemulador assembleRelease
+          git worktree add ../anterior v1.0.6
+          cd ../anterior && gradle --no-daemon -Pemulador assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/anterior.apk"
       - name: Preparar el servidor de prueba
         run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null

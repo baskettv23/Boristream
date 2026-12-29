@@ -130,7 +130,7 @@ for _ in range(5):
 ver("Canales · Segundo", 10); ver("PR: Canal Prueba 7 HD", 5); foto("buscar-todos")
 for _ in range(4): sh("input swipe 500 800 500 1500 300")
 time.sleep(1)
-tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); time.sleep(3); ver("PR: Canal Prueba 7 HD", 5); avanza("mismo canal en el otro servidor"); vivo()
+tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); avanza("mismo canal en el otro servidor"); tecla(23); ver("PR: Canal Prueba 7 HD", 5); vivo()
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")

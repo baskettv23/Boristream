@@ -25,13 +25,18 @@ object M3u {
                 l.startsWith("#") -> {}
                 else -> {
                     val i = info
-                    if (i != null && l.contains("://")) alEncontrar(i.copy(url = l, grupo = i.grupo.ifEmpty { grupo }))
+                    if (i != null && l.contains("://") && !esPagina(l)) alEncontrar(i.copy(url = l, grupo = i.grupo.ifEmpty { grupo }))
                     info = null
                 }
             }
         }
         return valida
     }
+
+    private val pagina = Regex("""^https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|twitch\.tv|dailymotion\.com|facebook\.com)/""", RegexOption.IGNORE_CASE)
+
+    /** Páginas web metidas en la lista: no son video y ningún reproductor las abre. */
+    fun esPagina(url: String) = pagina.containsMatchIn(url)
 
     fun linea(l: String): Entrada {
         val a = atributo.findAll(l).associate { it.groupValues[1].lowercase() to it.groupValues[2].trim() }

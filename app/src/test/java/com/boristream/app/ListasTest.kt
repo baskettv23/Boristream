@@ -15,6 +15,11 @@ class ListasTest {
         assertEquals("Deportes", l[1].grupo)
     }
 
+    @Test fun saltaPaginasWeb() {
+        val l = leer("#EXTM3U\n#EXTINF:-1,A\nhttps://www.youtube.com/@x/live\n#EXTINF:-1,B\nhttps://cdn.com/youtube.com/b.m3u8\n")
+        assertEquals(listOf("B"), l.map { it.nombre })
+    }
+
     @Test fun rechazaHtml() = assertFalse(M3u.leer("<html>no</html>".reader().buffered()) {})
 
     @Test fun clasifica() {
