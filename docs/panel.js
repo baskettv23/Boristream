@@ -144,7 +144,7 @@ $("guardar").onclick = async () => {
     const r = await github(llave, { message: "Actualizar servidores del grupo", content: btoa(t), sha, branch: "main" });
     sha = r.content.sha; guardado = foto; codigoCambio = false;
     if (nuevo && leerGuardada()) escribirGuardada(await cerrar(llave, codigo));
-    ocupado = false; barra(cambios() ? "" : "Guardado. Les llega en unos 5 minutos, al abrir la app");
+    ocupado = false; barra(cambios() ? "" : "Guardado. Les llega al abrir la app");
   } catch (x) { ocupado = false; barra(x.message, true); }
 };
 
@@ -160,7 +160,7 @@ function editar(s) {
   for (const k of ["url", "usuario", "clave"]) $(k).value = s ? s[k] : "";
   $("region").value = s ? s.region : ""; $("clave").type = "password"; $("ojo").textContent = "Ver"; $("d-servidor").showModal();
 }
-$("borrar").onclick = () => { const s = editando; $("d-servidor").close(); preguntar("¿Borrar " + s.nombre + "?", "Se quitará de la app de todo el grupo cuando guardes.", "Borrar", () => { datos.servidores.splice(datos.servidores.indexOf(s), 1); pintar(); }); };
+$("borrar").onclick = () => { const s = editando; $("d-servidor").close(); preguntar("¿Borrar " + s.nombre + "?", "Se quita de la app de todo el grupo. También se guardan los demás cambios que tengas pendientes.", "Borrar y guardar", () => { datos.servidores.splice(datos.servidores.indexOf(s), 1); pintar(); $("guardar").click(); }); };
 $("anadir").onclick = () => editar(null);
 $("ojo").onclick = () => { const v = $("clave").type === "password"; $("clave").type = v ? "text" : "password"; $("ojo").textContent = v ? "Ocultar" : "Ver"; };
 $("url").oninput = () => { const d = desdeM3u($("url").value); if (!d) return; ponerTipo(true); for (const k in d) $(k).value = d[k]; $("detectado").hidden = false; };

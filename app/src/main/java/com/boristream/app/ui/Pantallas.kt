@@ -128,6 +128,7 @@ fun PantallaServidores(m: Modelo) {
     val auto by m.ajustes.sincAuto.collectAsStateWithLifecycle()
     val l = cuentas.orEmpty()
     var codigo by remember { mutableStateOf(false) }
+    var borrar by remember { mutableStateOf<Cuenta?>(null) }
     LaunchedEffect(l.map { it.id }) { if (l.isNotEmpty()) m.revisar() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -157,11 +158,13 @@ fun PantallaServidores(m: Modelo) {
             val n = totales.filter { it.cuenta == c.id }.associate { it.tipo to it.total }
             val e = m.estados[c.id]
             val trae = listOf(Tipo.VIVO to "canales", Tipo.PELI to "películas", Tipo.SERIE to "series").mapNotNull { (t, x) -> n[t]?.let { "%,d %s".format(it, x) } }.joinToString(" · ")
+            val mio = c.origen.isEmpty()
             TarjetaServidor(
-                c.nombre, c.region, trae, if (e == null) "Comprobando…" else if (e.bien) "Activo" else e.texto,
+                c.nombre + if (mio) "  ·  Añadido aquí" else "", c.region, trae, if (e == null) "Comprobando…" else if (e.bien) "Activo" else e.texto,
                 if (e == null) Suave else if (e.bien) Color(0xFF3DDC84) else Coral,
                 if (m.trabajando == c.id) "Actualizando…" else if (c.sincronizada > 0) "Actualizado" else "", c.id == activa?.id && m.ajustes.activa.collectAsStateWithLifecycle().value == c.id,
                 Modifier.recordar(m, "servidor${c.id}"),
+                largo = { if (mio) m.conPin("Escribe el PIN para borrar") { borrar = c } else m.aviso = "Este servidor se quita desde el panel." },
             ) { m.entrar(c) }
         }
         items(m.publicos.filter { p -> l.none { it.nombre == p.nombre } }, { "p" + it.nombre + it.url }) { s ->
@@ -169,12 +172,13 @@ fun PantallaServidores(m: Modelo) {
         }
     }
     if (codigo) CodigoGrupo(m) { codigo = false }
+    borrar?.let { c -> Confirmar("¿Borrar ${c.nombre}?", "Se quita solo de este equipo, con sus favoritos y su historial.", "Borrar", { borrar = null }) { m.borrar(c) } }
 }
 
 @Composable
-private fun TarjetaServidor(nombre: String, region: String, trae: String, estado: String, tinta: Color, sinc: String, activo: Boolean, mod: Modifier = Modifier, alPulsar: () -> Unit) {
+private fun TarjetaServidor(nombre: String, region: String, trae: String, estado: String, tinta: Color, sinc: String, activo: Boolean, mod: Modifier = Modifier, largo: (() -> Unit)? = null, alPulsar: () -> Unit) {
     val forma = RoundedCornerShape(18.dp)
-    Box(mod.fillMaxWidth().height(132.dp).pulsable(forma, 1.02f, alPulsar = alPulsar).fondoRegion(region)
+    Box(mod.fillMaxWidth().height(132.dp).pulsable(forma, 1.02f, largo, alPulsar).fondoRegion(region)
         .then(if (activo) Modifier.border(2.dp, Coral, forma) else Modifier).padding(18.dp, 14.dp)) {
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.62f)) {
             Text(nombre, color = Suave, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

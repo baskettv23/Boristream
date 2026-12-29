@@ -33,6 +33,7 @@ private fun icono(s: Seccion): ImageVector = when (s) {
 fun Raiz(m: Modelo = viewModel()) {
     val cuentas by m.cuentas.collectAsStateWithLifecycle()
     val guardado = rememberSaveableStateHolder()
+    androidx.lifecycle.compose.LifecycleStartEffect(Unit) { m.alVolver(); onStopOrDispose { } }
     BoxWithConstraints(Modifier.fillMaxSize().background(Noche).systemBarsPadding().imePadding()) {
         val ancha = maxWidth >= 700.dp
         when {

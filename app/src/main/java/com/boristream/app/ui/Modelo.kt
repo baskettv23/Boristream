@@ -141,8 +141,14 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     var trabajando by mutableStateOf<Long?>(null); private set
     var buscando by mutableStateOf(false); private set
 
+    private var ultimaBusqueda = Long.MAX_VALUE
+    /** Al volver a la app se miran los cambios del panel, como mucho una vez por minuto. */
+    fun alVolver() {
+        if (System.currentTimeMillis() - ultimaBusqueda > 60_000) viewModelScope.launch { buscarIntegrados(); mantener() }
+    }
+
     private suspend fun buscarIntegrados() {
-        buscando = true
+        buscando = true; ultimaBusqueda = System.currentTimeMillis()
         try { recibir(repo.integrar(ajustes.codigo)) }
         catch (e: CancellationException) { throw e } catch (e: Exception) { if (cuentas.value.isNullOrEmpty()) aviso = Repositorio.mensaje(e) } finally { buscando = false }
     }
