@@ -123,7 +123,7 @@ for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
 tocar("Inicio"); tocar("Cambiar servidor"); ver("En uso"); ver("9 servidores", 20, False); ver("Activo", 20, False); time.sleep(3); foto("servidores")
-tocar("10.0.2.2"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); time.sleep(3)
+tocar("10.0.2.2  ·  Añadido aquí"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); time.sleep(3)
 for _ in range(5):
     if buscar("PR: Canal Prueba 7 HD"): break
     sh("input swipe 500 1500 500 800 400"); time.sleep(1)
@@ -131,6 +131,14 @@ ver("Canales · Segundo", 10); ver("PR: Canal Prueba 7 HD", 5); foto("buscar-tod
 for _ in range(4): sh("input swipe 500 800 500 1500 300")
 time.sleep(1)
 tocar("Canal Prueba 7"); time.sleep(8); tecla(23); time.sleep(1); tocar("Opciones"); ver("Este canal en otro servidor"); foto("otro-servidor"); tocar("Segundo"); avanza("mismo canal en el otro servidor"); tecla(23); ver("PR: Canal Prueba 7 HD", 5); vivo()
+# quitar un servidor en el panel debe quitarlo al volver a la app, sin cerrarla
+import urllib.request; urllib.request.urlopen("http://127.0.0.1:8099/quitar").read()
+sh("input keyevent 3"); time.sleep(65); sh("am start -n com.boristream.app/.MainActivity"); time.sleep(3)
+for _ in range(4):
+    if buscar("Inicio"): break
+    tecla(4); time.sleep(1.5)
+tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); foto("quitado")
+tocar("Segundo  ·  Añadido aquí", largo=True); ver("Escribe el PIN para borrar" if buscar("Escribe el PIN para borrar") else "¿Borrar Segundo?"); foto("borrar"); tecla(4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")

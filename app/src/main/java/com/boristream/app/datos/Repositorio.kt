@@ -39,8 +39,8 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         addProperty("url", a.url); addProperty("usuario", a.usuario); addProperty("clave", a.clave)
     }.toString())
 
-    private fun pedir(url: HttpUrl): Response {
-        val r = http.newCall(Request.Builder().url(url).build()).execute()
+    private fun pedir(url: HttpUrl, acepta: String? = null): Response {
+        val r = http.newCall(Request.Builder().url(url).apply { acepta?.let { header("Accept", it) } }.build()).execute()
         if (!r.isSuccessful) {
             r.close()
             throw ErrorLista(when (r.code) {
@@ -275,6 +275,15 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             .groupBy { it.cuenta }.mapNotNull { (id, l) -> datos.cuenta(id)?.let { it to l.first() } }
     }
 
+    /** La API de GitHub da el archivo al momento; la copia "raw" puede tardar 5 minutos y queda de respaldo. */
+    private fun grupoAlDia(): String {
+        if ("githubusercontent" in BuildConfig.REPO) try {
+            val u = "https://api.github.com/repos/baskettv23/Boristream/contents/grupo.txt?ref=main".toHttpUrlOrNull()!!
+            return pedir(u, "application/vnd.github.raw+json").use { it.body!!.string() }
+        } catch (e: Exception) { /* límite de consultas o corte: se usa la copia */ }
+        return archivo("grupo.txt")
+    }
+
     private fun archivo(n: String): String = pedir((BuildConfig.REPO + n).toHttpUrlOrNull()!!).use { it.body!!.string() }
 
     /**
@@ -288,7 +297,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         poner("abierto", 1000, l.filter { it.abierto }.map { Privado(it.nombre, it.region, false, Acceso(it.url)) })
         var aviso: String? = null
         if (codigo.isEmpty()) { poner("grupo", 100, emptyList()); aviso = "" }
-        else archivo("grupo.txt").trim().takeIf { it.isNotEmpty() }?.let { t ->
+        else grupoAlDia().trim().takeIf { it.isNotEmpty() }?.let { t ->
             val p = Grupo.abrir(t, codigo)
             if (p != null) { poner("grupo", 100, p.servidores); aviso = p.aviso }
             else if (t.length > 60 && t.decodeBase64() != null) {
@@ -314,7 +323,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
 
     /** Comprueba el código contra el archivo publicado. */
     suspend fun probarCodigo(codigo: String) = withContext(Dispatchers.IO) {
-        val t = archivo("grupo.txt")
+        val t = grupoAlDia()
         if (t.isBlank()) throw ErrorLista("Todavía no se han publicado servidores del grupo.")
         Grupo.abrir(t, codigo) ?: throw ErrorLista("Ese código no es correcto.")
         Unit
