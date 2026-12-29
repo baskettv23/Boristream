@@ -239,10 +239,32 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
     suspend fun estado(c: Cuenta): Estado = withContext(Dispatchers.IO) {
         try {
             val a = acceso(c)
-            if (c.xtream) autorizar(a) else pedir(a.url.trim().toHttpUrlOrNull()!!).close()
-            Estado(true, "En línea")
+            if (c.xtream) {
+                val (usa, hay) = pantallas(autorizar(a))
+                Estado(true, if (hay > 0) "Activo · $usa de $hay ${if (hay == 1) "pantalla" else "pantallas"} en uso" else "Activo")
+            } else { pedir(a.url.trim().toHttpUrlOrNull()!!).close(); Estado(true, "Activo") }
         } catch (e: CancellationException) { throw e } catch (e: ErrorLista) { Estado(false, e.message!!) }
         catch (e: Exception) { Estado(false, "No responde") }
+    }
+
+    private fun pantallas(u: JsonObject) = (u.txt("active_cons").toIntOrNull() ?: 0) to (u.txt("max_connections").toIntOrNull() ?: 0)
+
+    /** Por qué no abrió, en palabras que sirvan para hacer algo. Nunca incluye la dirección ni la cuenta. */
+    suspend fun diagnostico(cuenta: Long, vivo: Boolean, codigo: Int?): String = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(cuenta) ?: return@withContext "Este servidor ya no está en tu lista."
+        val que = if (vivo) "canal" else "video"
+        if (c.xtream) try {
+            val (usa, hay) = pantallas(autorizar(acceso(c)))
+            if (hay in 1..usa) return@withContext "Esta cuenta permite $hay ${if (hay == 1) "pantalla" else "pantallas"} a la vez y el servidor marca $usa en uso. Cierra la app en otro equipo, espera un minuto y reintenta."
+        } catch (e: CancellationException) { throw e } catch (e: ErrorLista) { return@withContext e.message!! }
+        catch (e: Exception) { return@withContext "El servidor no responde. Puede estar caído." }
+        when (codigo) {
+            null -> "El servidor funciona, pero este $que no está dando señal. Prueba otro."
+            401, 403 -> "El servidor no deja abrir este $que (código $codigo). Puede que tu cuenta no lo incluya."
+            404 -> "Este $que ya no está en el servidor (código 404)."
+            in 500..599 -> "El servidor falló al abrir este $que (código $codigo). Prueba más tarde."
+            else -> "El servidor no quiso abrir este $que (código $codigo)."
+        }
     }
 
     /** El mismo canal en los otros servidores de la persona. */

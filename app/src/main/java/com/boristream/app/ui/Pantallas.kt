@@ -253,7 +253,7 @@ fun PantallaServidores(m: Modelo) {
             val trae = listOf(Tipo.VIVO to "canales", Tipo.PELI to "películas", Tipo.SERIE to "series").mapNotNull { (t, x) -> n[t]?.let { "%,d %s".format(it, x) } }.joinToString(" · ")
             val mio = c.origen.isEmpty()
             TarjetaServidor(
-                c.nombre + if (mio) "  ·  Añadido aquí" else "", c.region, trae, if (e == null) "Comprobando…" else if (e.bien) "Activo" else e.texto,
+                c.nombre + if (mio) "  ·  Añadido aquí" else "", c.region, trae, if (e == null) "Comprobando…" else e.texto,
                 if (e == null) Suave else if (e.bien) Color(0xFF3DDC84) else Coral,
                 if (m.trabajando == c.id) "Actualizando…" else if (c.sincronizada > 0) "Actualizado" else "", c.id == activa?.id && m.ajustes.activa.collectAsStateWithLifecycle().value == c.id,
                 Modifier.recordar(m, "servidor${c.id}"),

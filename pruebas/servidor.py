@@ -10,6 +10,7 @@ def preparar():
     e = ["-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=90", "-f", "lavfi", "-i", "sine=440:d=90"]
     h = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "50", "-c:a", "aac"]
     ff(*e, *h, f"{D}/a.ts"); ff(*e, *h, "-movflags", "+faststart", f"{D}/a.mp4")
+    ff("-i", f"{D}/a.ts", "-c", "copy", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_filename", f"{D}/h%d.ts", f"{D}/h.m3u8")
     ff(*e, "-c:v", "wmv2", "-c:a", "wmav2", f"{D}/b.wmv")
     for i, c in enumerate(["teal", "coral", "purple", "orange", "green", "navy"]):
         ff("-f", "lavfi", "-i", f"color={c}:s=300x450:d=1", "-frames:v", "1", f"{D}/{i}.png")
@@ -23,7 +24,7 @@ SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category
 def api(q):
     a = q.get("action", [""])[0]
     if q.get("username") != ["prueba"] or q.get("password") != ["clave123"]: return {"user_info": {"auth": 0}}
-    return {"": {"user_info": {"auth": 1, "status": "Active", "exp_date": "1893456000"}, "server_info": {}},
+    return {"": {"user_info": {"auth": 1, "status": "Active", "exp_date": "1893456000", "active_cons": "1", "max_connections": "1"}, "server_info": {}},
         "get_live_categories": cat("Noticias", "Deportes", "Adultos XXX"), "get_live_streams": VIVO,
         "get_vod_categories": cat("Acción", "Comedia", "Adultos +18"), "get_vod_streams": PELI,
         "get_series_categories": cat("Drama"), "get_series": SERIE,
@@ -66,6 +67,9 @@ class S(BaseHTTPRequestHandler):
         p = u.path.split("/")
         if len(p) == 5 and p[2:4] == ["prueba", "clave123"]:
             ext = p[4].split(".")[-1]
+            if p[4].startswith("h"): return self.archivo(p[4], "video/mp2t")
+            if p[4] in ("10.ts", "13.ts", "13.m3u8"): return self.send_error(403)  # 10 solo abre en HLS; 13 no abre
+            if ext == "m3u8": return self.archivo("h.m3u8", "application/vnd.apple.mpegurl")
             return self.archivo({"ts": "a.ts", "mp4": "a.mp4", "wmv": "b.wmv"}.get(ext, "no"), "video/mp2t" if ext == "ts" else "video/mp4")
         self.send_error(404)
     def dar(self, b, t):
