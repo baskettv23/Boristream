@@ -38,6 +38,8 @@ data class Categoria(
     @ColumnInfo(defaultValue = "0") val oculta: Boolean = false,
     @ColumnInfo(defaultValue = "") val alias: String = "",
     @ColumnInfo(defaultValue = "1000000") val lugar: Int = 1_000_000,
+    /** Va en la sección Deportes en vez de en la suya. */
+    @ColumnInfo(defaultValue = "0") val deporte: Boolean = false,
 ) {
     val titulo: String get() = alias.ifEmpty { nombre }
 }
@@ -46,13 +48,15 @@ data class Categoria(
 @Entity(primaryKeys = ["cuenta", "tipo", "cat"])
 data class Bloqueo(val cuenta: Long, val tipo: String, val cat: String, val bloqueada: Boolean)
 
-@Entity(indices = [Index("cuenta", "tipo", "ext", unique = true), Index("cuenta", "tipo", "cat", "orden")])
+@Entity(indices = [Index("cuenta", "tipo", "ext", unique = true), Index("cuenta", "tipo", "cat", "orden"), Index("cuenta", "tipo", "deporte")])
 data class Item(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val cuenta: Long, val tipo: String, val ext: String,
     val nombre: String, val logo: String, val cat: String,
     val orden: Int,
     val url: String = "", val formato: String = "", val nota: String = "", val agregado: Long = 0,
+    /** Clave de [Deportes.tipos]; vacío si no es deportivo. */
+    @ColumnInfo(defaultValue = "") val deporte: String = "",
 )
 
 /** Episodios de listas M3U. En Xtream se piden al abrir la serie. */
@@ -74,12 +78,15 @@ data class Progreso(
     val serie: String, val posicion: Long, val duracion: Long, val fecha: Long,
 )
 
+data class ConteoDeporte(val tipo: String, val deporte: String, val total: Int)
 data class Conteo(val tipo: String, val total: Int)
 data class Total(val cuenta: Long, val tipo: String, val total: Int)
 
 /** Ni escondido desde el panel, ni bloqueado por el control parental (salvo que se haya escrito el PIN). */
 private const val VISIBLE = """NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta
     AND c.tipo=i.tipo AND c.cat=i.cat AND (c.oculta OR (c.bloqueada AND NOT :todo)))"""
+
+private const val SIN_DEPORTES = "AND NOT EXISTS(SELECT 1 FROM Categoria d WHERE d.cuenta=i.cuenta AND d.tipo=i.tipo AND d.cat=i.cat AND d.deporte)"
 
 @Dao
 interface Datos {
@@ -104,7 +111,7 @@ interface Datos {
     @Query("UPDATE Categoria SET bloqueada=:si WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat") suspend fun bloquearCat(cuenta: Long, tipo: String, cat: String, si: Boolean)
     @Transaction suspend fun bloquear(b: Bloqueo) { ponerBloqueo(b); bloquearCat(b.cuenta, b.tipo, b.cat, b.bloqueada) }
 
-    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE ORDER BY orden")
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE $SIN_DEPORTES ORDER BY orden")
     fun todos(cuenta: Long, tipo: String, todo: Boolean): PagingSource<Int, Item>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat AND $VISIBLE ORDER BY orden")
     fun deCategoria(cuenta: Long, tipo: String, cat: String, todo: Boolean): PagingSource<Int, Item>
@@ -112,10 +119,16 @@ interface Datos {
     fun favoritos(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND nombre LIKE '%'||:texto||'%' ESCAPE '\\' AND $VISIBLE ORDER BY LENGTH(nombre), orden LIMIT 60")
     suspend fun buscar(cuenta: Long, tipo: String, texto: String, todo: Boolean): List<Item>
-    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE ORDER BY agregado DESC, orden LIMIT 30")
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE $SIN_DEPORTES ORDER BY agregado DESC, orden LIMIT 30")
     fun recientes(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo='vivo' AND cat=:cat ORDER BY orden LIMIT 3000")
     suspend fun canales(cuenta: Long, cat: String): List<Item>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND deporte!='' AND (:cual='' OR deporte=:cual) AND $VISIBLE ORDER BY orden")
+    fun deportes(cuenta: Long, tipo: String, cual: String, todo: Boolean): PagingSource<Int, Item>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo='vivo' AND deporte!='' AND $VISIBLE ORDER BY orden LIMIT 30")
+    fun primerosDeportes(cuenta: Long, todo: Boolean): Flow<List<Item>>
+    @Query("SELECT tipo, deporte, COUNT(*) total FROM Item i WHERE cuenta=:cuenta AND tipo IN ('vivo','peli') AND deporte!='' AND $VISIBLE GROUP BY tipo, deporte")
+    fun conteoDeportes(cuenta: Long, todo: Boolean): Flow<List<ConteoDeporte>>
     @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun item(cuenta: Long, tipo: String, ext: String): Item?
     @Query("SELECT * FROM Episodio WHERE cuenta=:cuenta AND serie=:serie ORDER BY temporada, numero") suspend fun episodios(cuenta: Long, serie: String): List<Episodio>
     @Query("SELECT cuenta, tipo, COUNT(*) total FROM Item i WHERE cuenta>0 AND NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta AND c.tipo=i.tipo AND c.cat=i.cat AND c.oculta) GROUP BY cuenta, tipo") fun totales(): Flow<List<Total>>
@@ -167,7 +180,7 @@ interface Datos {
 
 @Database(
     entities = [Cuenta::class, Categoria::class, Bloqueo::class, Item::class, Episodio::class, Favorito::class, Progreso::class],
-    version = 3, exportSchema = false,
+    version = 4, exportSchema = false,
 )
 abstract class Base : RoomDatabase() {
     abstract fun datos(): Datos
@@ -185,6 +198,14 @@ abstract class Base : RoomDatabase() {
                 db.execSQL("ALTER TABLE Categoria ADD COLUMN oculta INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE Categoria ADD COLUMN alias TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE Categoria ADD COLUMN lugar INTEGER NOT NULL DEFAULT 1000000")
+            }
+        }, object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Categoria ADD COLUMN deporte INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE Item ADD COLUMN deporte TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_Item_cuenta_tipo_deporte ON Item (cuenta, tipo, deporte)")
+                // Se vuelven a cargar las listas para reconocer los deportes; mientras tanto sigue lo que había.
+                db.execSQL("UPDATE Cuenta SET sincronizada=0")
             }
         }).build()
     }

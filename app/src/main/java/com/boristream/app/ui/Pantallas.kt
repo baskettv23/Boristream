@@ -80,6 +80,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val seguir by m.seguir.collectAsStateWithLifecycle()
     val ultimos by m.ultimos.collectAsStateWithLifecycle()
     val aviso by m.ajustes.aviso.collectAsStateWithLifecycle()
+    val deportes by m.primerosDeportes.collectAsStateWithLifecycle()
     val canales by m.canales.collectAsStateWithLifecycle()
     val pelis by m.pelisNuevas.collectAsStateWithLifecycle()
     val series by m.seriesNuevas.collectAsStateWithLifecycle()
@@ -89,8 +90,10 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
         item {
             Row(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (!ancha) Image(painterResource(R.drawable.logo), null, Modifier.size(42.dp))
-                Text(cuenta?.region.orEmpty().ifEmpty { "Boristream" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!ancha) Spacer(Modifier.weight(1f))
+                else Text(cuenta?.region.orEmpty().ifEmpty { "Boristream" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
+                if (!ancha) BotonIcono(Icons.Default.Settings, "Ajustes") { m.seccion = Seccion.AJUSTES }
             }
         }
         if (conteos.isNotEmpty()) item { Accesos(m, conteos) }
@@ -117,6 +120,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
         if (favs[1].isNotEmpty()) item { FilaItems(m, "Películas favoritas", favs[1]) }
         if (favs[2].isNotEmpty()) item { FilaItems(m, "Series favoritas", favs[2]) }
         if (ultimos.isNotEmpty()) item { FilaItems(m, "Últimos canales", ultimos) }
+        if (deportes.isNotEmpty()) item { FilaItems(m, "Deportes en vivo", deportes) }
         if (canales.isNotEmpty()) item { FilaItems(m, "Canales", canales) }
         if (pelis.isNotEmpty()) item { FilaItems(m, "Películas recientes", pelis) }
         if (series.isNotEmpty()) item { FilaItems(m, "Series recientes", series) }
@@ -288,7 +292,8 @@ private fun TarjetaServidor(nombre: String, region: String, trae: String, estado
 
 @Composable
 fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
-    val cats by m.categorias(tipo).collectAsStateWithLifecycle()
+    val todas by m.categorias(tipo).collectAsStateWithLifecycle()
+    val cats = remember(todas) { todas.filter { !it.deporte } } // las deportivas van en su sección
     val elegida by m.elegida(tipo).collectAsStateWithLifecycle()
     val favs by m.favoritos(tipo).collectAsStateWithLifecycle()
     val vista by m.vista.collectAsStateWithLifecycle()
@@ -337,6 +342,45 @@ fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
         }
     }
     if (menu) Ventana({ menu = false }, 420.dp) { Text("Categorías", style = MaterialTheme.typography.titleLarge); listaCats(Modifier.fillMaxWidth().heightIn(max = 520.dp)) }
+}
+
+/** Todo lo deportivo del servidor en uso, con un filtro por deporte. */
+@Composable
+fun PantallaDeportes(m: Modelo, ancha: Boolean) {
+    val cual by m.deporte.collectAsStateWithLifecycle()
+    val conteos by m.conteoDeportes.collectAsStateWithLifecycle()
+    val items = m.itemsDeportes.collectAsLazyPagingItems()
+    val rejilla = rememberLazyGridState()
+    val vivos = conteos.filter { it.tipo == Tipo.VIVO }.associate { it.deporte to it.total }
+    val repes = conteos.filter { it.tipo == Tipo.PELI }.sumOf { it.total }
+    val filtros = listOf(Triple("", "Todo", vivos.values.sum())) + Deportes.tipos.mapNotNull { (k, t) -> vivos[k]?.let { Triple(k, t, it) } } + listOfNotNull(if (repes > 0) Triple(REPETICIONES, "Repeticiones", repes) else null)
+    LaunchedEffect(filtros) { if (conteos.isNotEmpty() && filtros.none { it.first == cual }) m.deporte.value = "" }
+    var previo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(cual) }
+    LaunchedEffect(cual) { if (previo != cual) { previo = cual; rejilla.scrollToItem(0) } }
+    val canal = cual != REPETICIONES
+    Column(Modifier.fillMaxSize()) {
+        Text("Deportes", Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (conteos.isNotEmpty()) LazyRow(contentPadding = PaddingValues(20.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(filtros, { it.first }) { (k, t, n) ->
+                val si = k == cual
+                Row(Modifier.heightIn(min = 44.dp).pulsable(CircleShape) { m.deporte.value = k }.background(if (si) BanderaRojo else Superficie).padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t, color = if (si) Color.White else Claro, fontWeight = FontWeight.Medium); Spacer(Modifier.width(8.dp))
+                    Text("%,d".format(n), color = if (si) Color.White else Suave, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        if (items.itemCount == 0) Vacio(Icons.Default.SportsBasketball, "No encontré deportes en este servidor. Prueba con otro.")
+        else LazyVerticalGrid(
+            GridCells.Adaptive(if (canal) (if (ancha) 170.dp else 150.dp) else if (ancha) 135.dp else 105.dp), Modifier.fillMaxSize(), rejilla,
+            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(items.itemCount) { n ->
+                val i = items[n]
+                if (i == null) Tarjeta("", "", canal) {}
+                else key(i.ext) { Tarjeta(i.nombre, i.logo, i.tipo == Tipo.VIVO, Modifier.recordar(m, "deportes${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) } }
+            }
+        }
+    }
 }
 
 @Composable

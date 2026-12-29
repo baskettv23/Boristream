@@ -40,7 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
 private fun icono(s: Seccion): ImageVector = when (s) {
-    Seccion.INICIO -> Icons.Default.Home; Seccion.SERVIDORES -> Icons.Default.Dns; Seccion.TV -> Icons.Default.LiveTv; Seccion.PELIS -> Icons.Default.Movie
+    Seccion.INICIO -> Icons.Default.Home; Seccion.SERVIDORES -> Icons.Default.Dns; Seccion.TV -> Icons.Default.LiveTv; Seccion.DEPORTES -> Icons.Default.SportsBasketball; Seccion.PELIS -> Icons.Default.Movie
     Seccion.SERIES -> Icons.Default.VideoLibrary; Seccion.BUSCAR -> Icons.Default.Search; Seccion.AJUSTES -> Icons.Default.Settings
 }
 
@@ -79,6 +79,7 @@ fun Raiz(m: Modelo = viewModel()) {
                                 Seccion.INICIO -> PantallaInicio(m, ancha)
                                 Seccion.SERVIDORES -> PantallaServidores(m)
                                 Seccion.TV -> PantallaLista(m, com.boristream.app.datos.Tipo.VIVO, ancha)
+                                Seccion.DEPORTES -> PantallaDeportes(m, ancha)
                                 Seccion.PELIS -> PantallaLista(m, com.boristream.app.datos.Tipo.PELI, ancha)
                                 Seccion.SERIES -> PantallaLista(m, com.boristream.app.datos.Tipo.SERIE, ancha)
                                 Seccion.BUSCAR -> PantallaBuscar(m)
@@ -124,8 +125,8 @@ private fun BarraInferior(m: Modelo) {
         Modifier.padding(10.dp, 4.dp, 10.dp, 10.dp).fillMaxWidth().clip(forma).background(Brush.horizontalGradient(listOf(BanderaAzul, BanderaAzulHondo)))
             .estrellaDeFondo(0.08f).border(1.dp, Color(0x33FFFFFF), forma).padding(6.dp),
     ) {
-        // En el celular no caben siete: Servidores se abre desde Inicio.
-        Seccion.entries.filter { it != Seccion.SERVIDORES }.forEach { s ->
+        // En el celular solo caben seis: Servidores y Ajustes se abren desde Inicio.
+        Seccion.entries.filter { it != Seccion.SERVIDORES && it != Seccion.AJUSTES }.forEach { s ->
             val si = s == m.seccion
             val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
             Column(Modifier.weight(1f).pulsable(RoundedCornerShape(22.dp), 1f) { m.seccion = s }.background(fondo).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -150,9 +151,9 @@ private fun Barra(m: Modelo) {
                 val si = s == m.seccion
                 val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
                 Row(
-                    (if (si) Modifier.focusRequester(foco) else Modifier).fillMaxWidth().heightIn(min = 46.dp)
+                    (if (si) Modifier.focusRequester(foco) else Modifier).fillMaxWidth().heightIn(min = 44.dp)
                         .pulsable(CircleShape, 1.03f) { m.ultimoFoco = null; m.seccion = s }
-                        .background(fondo).padding(14.dp, 11.dp), verticalAlignment = Alignment.CenterVertically,
+                        .background(fondo).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(icono(s), null, tint = Color.White, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
                     Text(s.titulo, color = Color.White, fontWeight = if (si) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)

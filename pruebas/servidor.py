@@ -19,6 +19,7 @@ H = "http://10.0.2.2:8099"
 def cat(*n): return [dict(category_id=str(i + 1), category_name=x, parent_id=0) for i, x in enumerate(n)]
 def img(i): return f"{H}/img/{i % 6}.png"
 VIVO = [dict(num=i, name=f"Canal Prueba {i}", stream_type="live", stream_id=i, stream_icon=img(i), category_id=str(i % 3 + 1), added="1700000000") for i in range(1, 2501)]
+VIVO[2499]["name"] = "NBA TV"; VIVO[2498]["name"] = "ESPN PR"  # uno en Deportes y otro en Noticias
 PELI = [dict(name=f"Película {i}", stream_id=i, stream_icon=img(i), rating=7.5, category_id=str(i % 3 + 1), added=str(1700000000 + i), container_extension="wmv" if i == 119 else "mp4") for i in range(1, 121)]
 SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category_id="1", last_modified="1700000000") for i in range(1, 21)]
 def api(q):

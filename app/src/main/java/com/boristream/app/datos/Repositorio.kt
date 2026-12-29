@@ -96,20 +96,24 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                     Xtream.recorrer(r.body!!.charStream()) { m ->
                         val cat = m["category_id"] ?: return@recorrer
                         val n = m["category_name"].orEmpty().ifBlank { "Sin nombre" }
-                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n)))
+                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n), deporte = tipo != Tipo.SERIE && Deportes.categoria(n)))
                     }
                 }
                 datos.ponerCategorias(cl)
+                val nombres = cl.associate { it.cat to it.nombre }
+                val deportivas = cl.filter { it.deporte }.associate { it.cat to Deportes.canal("", it.nombre) }
                 val lote = ArrayList<Item>(500)
                 var n = 0
                 pedir(Xtream.api(a, lista)).use { r ->
                     Xtream.recorrer(r.body!!.charStream()) { m ->
                         val ext = m["stream_id"] ?: m["series_id"] ?: return@recorrer
+                        val cat = m["category_id"].orEmpty()
+                        val deporte = when (tipo) { Tipo.VIVO -> Deportes.canal(m["name"].orEmpty(), nombres[cat].orEmpty()); Tipo.PELI -> deportivas[cat].orEmpty(); else -> "" }
                         lote += Item(
                             cuenta = -id, tipo = tipo, ext = ext, nombre = m["name"].orEmpty().ifBlank { "Sin nombre" },
-                            logo = m["stream_icon"] ?: m["cover"].orEmpty(), cat = m["category_id"].orEmpty(), orden = n++,
+                            logo = m["stream_icon"] ?: m["cover"].orEmpty(), cat = cat, orden = n++,
                             formato = m["container_extension"].orEmpty(), nota = m["rating"].orEmpty(),
-                            agregado = (m["added"] ?: m["last_modified"])?.toLongOrNull() ?: 0,
+                            agregado = (m["added"] ?: m["last_modified"])?.toLongOrNull() ?: 0, deporte = deporte,
                         )
                         if (lote.size == 500) {
                             datos.ponerItems(lote); lote.clear(); aviso("%,d %s…".format(n, nombre))
@@ -149,7 +153,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                 val grupo = e.grupo.ifBlank { "Sin categoría" }
                 if (cats[tipo to grupo] == null) {
                     cats[tipo to grupo] = cats.size
-                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo)))))
+                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo), deporte = tipo != Tipo.SERIE && Deportes.categoria(grupo)))))
                 }
                 val guardada = ocultar(e.url, u, p)
                 fun unico(clave: String): String {
@@ -172,6 +176,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                     lote += Item(
                         cuenta = -id, tipo = tipo, ext = unico("$tipo|$grupo|${e.nombre}"), nombre = e.nombre,
                         logo = e.logo, cat = grupo, orden = n, url = guardada, formato = M3u.formato(e.url),
+                        deporte = if (tipo == Tipo.VIVO) Deportes.canal(e.nombre, grupo) else if (Deportes.categoria(grupo)) Deportes.canal("", grupo) else "",
                     )
                 }
                 n++

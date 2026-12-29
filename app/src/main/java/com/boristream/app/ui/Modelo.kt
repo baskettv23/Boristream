@@ -26,12 +26,14 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes") }
+enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), DEPORTES("Deportes"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes") }
 
 /** Cuenta activa y si se puede enseñar todo (no hay PIN, o ya se escribió). */
 data class Vista(val cuenta: Long, val todo: Boolean)
 data class Filtro(val vista: Vista, val tipo: String, val cat: String?)
 
+/** Filtro de Deportes para las categorías deportivas de películas: eventos y repeticiones. */
+const val REPETICIONES = "rep"
 const val FAVORITOS = "\u0000fav"
 
 @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
@@ -83,6 +85,16 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         }.cachedIn(viewModelScope)
     }
 
+    // ---- deportes ----
+    val deporte = MutableStateFlow("")
+    val conteoDeportes = lista { d.conteoDeportes(it.cuenta, it.todo) }
+    val primerosDeportes = lista { d.primerosDeportes(it.cuenta, it.todo) }
+    val itemsDeportes: Flow<PagingData<Item>> = combine(vista, deporte) { v, c -> v to c }.distinctUntilChanged().flatMapLatest { (v, c) ->
+        Pager(PagingConfig(60, enablePlaceholders = true, jumpThreshold = 300)) {
+            if (c == REPETICIONES) d.deportes(v.cuenta, Tipo.PELI, "", v.todo) else d.deportes(v.cuenta, Tipo.VIVO, c, v.todo)
+        }.flow
+    }.cachedIn(viewModelScope)
+
     val texto = MutableStateFlow("")
     /** Por tipo; dentro de cada uno, primero el servidor en uso y luego los demás. */
     val resultados: StateFlow<Map<String, List<Item>>> = combine(texto.debounce(350), vista) { t, v -> t.trim() to v }.mapLatest { (t, v) ->
@@ -98,7 +110,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         viewModelScope.launch { vista.collect { app.todoVisible = it.todo } }
         viewModelScope.launch {
             // Al cambiar de cuenta se vuelve a "Todas".
-            vista.map { it.cuenta }.distinctUntilChanged().drop(1).collect { elegida.values.forEach { it.value = null } }
+            vista.map { it.cuenta }.distinctUntilChanged().drop(1).collect { elegida.values.forEach { it.value = null }; deporte.value = "" }
         }
         viewModelScope.launch {
             val l = cuentas.filterNotNull().first().sortedByDescending { it.id == ajustes.activa.value }

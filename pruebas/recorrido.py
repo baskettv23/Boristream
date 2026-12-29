@@ -77,8 +77,9 @@ ver("Listo. Ya tienes tus servidores.", 15); ver("Privado"); ver("Aviso de prueb
 nohay("+ Lista"); nohay("Añadir")
 tocar("Principal"); ver("2,500 canales", 90, False); nohay("+ Lista"); time.sleep(3); foto("inicio")
 sh("input swipe 500 1500 500 700 400"); time.sleep(2); foto("inicio-abajo"); sh("input swipe 500 700 500 1700 300"); time.sleep(1)
-tocar("TV"); ver("Canal Prueba 1"); foto("tv")
-tocar("Todas"); ver("Adultos XXX"); foto("categorias"); tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
+tocar("TV"); ver("Canal Prueba 3"); nohay("Canal Prueba 1", True); foto("tv")
+tocar("Todas"); ver("Adultos XXX"); nohay("Deportes", True); foto("categorias"); tocar("Noticias"); ver("Canal Prueba 3")
+tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True); foto("deportes"); tocar("Baloncesto"); ver("NBA TV"); nohay("Canal Prueba 4", True); tocar("Cadenas deportivas"); ver("Canal Prueba 4"); tocar("Todo")
 tocar("Canal Prueba 4", largo=True); ver("Añadido a favoritos.", 4)
 tocar("Canal Prueba 4"); avanza("canal con ExoPlayer"); foto("canal"); servido("/live/prueba/clave123/4.ts"); vivo()
 tecla(19); time.sleep(5); servido("/live/prueba/clave123/7.ts"); foto("zapping")
@@ -116,7 +117,7 @@ for _ in range(3):
     if buscar("Crear PIN"): break
     sh("input swipe 500 1500 500 900 400"); time.sleep(1)
 tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 6)
-tocar("TV"); tocar("Deportes"); tocar("Todas"); ver("Canal Prueba 1"); nohay("Canal Prueba 2", True); foto("oculto")
+tocar("TV"); tocar("Noticias"); tocar("Todas"); ver("Canal Prueba 3"); nohay("Canal Prueba 2", True); foto("oculto")
 tocar("Todas"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
 # enlace M3U
 tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
@@ -143,11 +144,11 @@ tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); noha
 tocar("Segundo", largo=True); ver("Este servidor se quita desde el panel.", 4)
 # categorías arregladas en el panel, sin volver a cargar la lista
 tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.sleep(2); tocar("Todas"); ver("Para reír"); nohay("Acción", True); nohay("Comedia", True); foto("categorias-panel"); tocar("Para reír"); ver("Película 1"); nohay("Película 3", True)
-tocar("Ajustes"); tocar("Copiar categorías para el panel"); ver("Copiadas. Pégalas en el panel, en Categorías.", 4)
+tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ver("Copiadas. Pégalas en el panel, en Categorías.", 4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")
-tecla(61); tecla(22, 20, 20); time.sleep(1); foto("tv-servidores-foco"); tecla(23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
+tecla(61); tecla(22, 20, 20); time.sleep(1); foto("tv-servidores-foco"); tecla(23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("Deportes"); time.sleep(2); foto("tv-deportes"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()

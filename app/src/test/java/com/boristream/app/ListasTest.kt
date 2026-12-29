@@ -118,6 +118,14 @@ class ListasTest {
         assertEquals("telemision", M3u.canal("Telemisión 1080p")); assertNotEquals(M3u.canal("Canal 1"), M3u.canal("Canal 11"))
     }
 
+    @Test fun deportes() {
+        fun c(n: String, g: String = "PR | General") = Deportes.canal(n, g)
+        assertEquals("cadenas", c("ESPN 2 HD")); assertEquals("basket", c("PR | BSN")); assertEquals("nfl", c("Fútbol Americano")); assertEquals("futbol", c("LaLiga TV"))
+        assertEquals("basket", c("ESPN", "NBA TEAMS")); assertEquals("beisbol", c("MLB Network", "SPORTS")); assertEquals("cadenas", c("Canal 5", "Deportes"))
+        for (n in listOf("Telemundo San Juan", "WAPA", "TNT", "MSNBC", "24/7 Series", "eSports", "Noticias Mundial")) assertEquals(n, "", c(n))
+        assertEquals("", c("ESPN", "XXX Sports")); assertFalse(Deportes.categoria("XXX Sports")); assertTrue(Deportes.categoria("DEPORTES_LATINO")); assertFalse(Deportes.categoria("Noticias"))
+    }
+
     @Test fun adultos() {
         assertTrue(Adultos.es("XXX | VOD")); assertTrue(Adultos.es("Adultos +18")); assertTrue(Adultos.es("18+"))
         assertFalse(Adultos.es("Adulting comedia")); assertFalse(Adultos.es("Canales 180"))
