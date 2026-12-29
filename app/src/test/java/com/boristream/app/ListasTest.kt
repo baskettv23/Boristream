@@ -42,8 +42,6 @@ class ListasTest {
         assertEquals("http://servidor.com:8080/player_api.php?username=u%20ser&password=p%2F1", Xtream.api(a).toString().replace("+", "%20").replace("p/1", "p%2F1"))
         assertEquals("http://servidor.com:8080/live/u%20ser/p%2F1/7.ts", Xtream.video(a, "live", "7", "ts"))
         assertEquals("http://s.com/panel/movie/a/b/1.mkv", Xtream.video(Acceso("http://s.com/panel/", "a", "b"), "movie", "1", "mkv"))
-        assertEquals(Acceso("http://s.com:80/".replace(":80", ""), "a", "b"), Xtream.desdeM3u("http://s.com/get.php?username=a&password=b&type=m3u_plus"))
-        assertNull(Xtream.desdeM3u("http://s.com/lista.m3u"))
     }
 
     @Test fun recorreJsonRaro() {

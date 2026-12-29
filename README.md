@@ -1,6 +1,6 @@
 # Boristream
 
-App de IPTV para Android, tablet y Google TV. Funciona con cuentas Xtream y enlaces M3U que pone cada persona. Usa solo contenido que tengas derecho a ver.
+App de IPTV para Android, tablet y Google TV. Los servidores (Xtream o M3U) los pone quien administra desde el panel; en la app solo se escribe un código. Usa solo contenido que tengas derecho a ver.
 
 **Instalar:** baja `Boristream.apk` de [Releases](../../releases/latest).
 
@@ -15,7 +15,7 @@ App de IPTV para Android, tablet y Google TV. Funciona con cuentas Xtream y enla
 ## Servidores integrados
 La app los lee de este repo al abrir; para cambiarlos no hace falta otra APK.
 
-- **`servidores.json`**: listas abiertas, sin cuenta (ahora está vacío). Ejemplo: `{"nombre": "Servidor 1", "region": "España", "tipo": "m3u", "abierto": true, "url": "https://…"}`. `region` pone el título y los colores de la tarjeta.
+- **`servidores.json`**: listas abiertas para todos, sin código (ahora está vacío). Ejemplo: `{"nombre": "Servidor 1", "region": "España", "tipo": "m3u", "abierto": true, "url": "https://…"}`. `region` pone el título y los colores de la tarjeta.
 - **`grupo.txt`**: tus listas privadas, **cifradas**. No se edita a mano: usa el panel, <https://baskettv23.github.io/Boristream/> (código en `docs/`).
 
 El **código de administrador** abre el panel. Cada **persona** tiene su propio código para la app, con sus servidores y su fecha de vencimiento, y solo puede abrir su parte del archivo. Desde el panel también se cambian los colores y el aviso.

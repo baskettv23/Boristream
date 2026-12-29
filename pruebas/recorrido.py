@@ -73,13 +73,9 @@ for _ in range(3):
     tecla(4); time.sleep(1.5)
 tocar("Cambiar servidor"); tocar("Mi código"); escribir(0, "PPPP-9999-QQQQ"); tocar("Cargar servidores"); ver("Ese código es el del panel", 15, False); escribir(0, "ABCD-2345-WXYY"); tocar("Cargar servidores"); ver("Ese código no es correcto."); 
 c = [x for x in nodos() if "EditText" in x[1]][0][2]; sh(f"input tap {c[0]} {c[1]}"); time.sleep(1); sh("input keyevent 123 " + " ".join(["67"] * 16 + ["112"] * 16)); time.sleep(1); sh("input text ABCD-2345-WXYZ"); foto("codigo"); tocar("Cargar servidores")
-ver("Listo. Ya tienes tus servidores.", 15); ver("Privado"); ver("Aviso de prueba", 5, False); ver("Tu acceso vence en", 5, False); ver("7 servidores", 5, False); time.sleep(4); foto("grupo"); fin(bool(fallos))
-tocar("+ Lista"); ver("Xtream", 60); foto("entrada")
-escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala", True); tecla(111)
-tocar("Entrar"); ver("Usuario o clave incorrectos."); foto("clave-mala")
-fin(bool(fallos))
-escribir(3, "clave123", True); tecla(111); tocar("Entrar")
-ver("Películas recientes", 90, True) if False else ver("2,500 canales", 90, False); foto("inicio")
+ver("Listo. Ya tienes tus servidores.", 15); ver("Privado"); ver("Aviso de prueba", 5, False); ver("Tu acceso vence en", 5, False); ver("9 servidores", 5, False); time.sleep(4); foto("grupo"); fin(bool(fallos))
+nohay("+ Lista"); nohay("Añadir")
+tocar("Principal"); ver("2,500 canales", 90, False); nohay("+ Lista"); foto("inicio")
 tocar("TV"); ver("Canal Prueba 1"); foto("tv")
 tocar("Todas"); ver("Adultos XXX"); foto("categorias"); tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
 tocar("Canal Prueba 4", largo=True); ver("Añadido a favoritos.", 4)
@@ -108,22 +104,21 @@ for _ in range(3):
 ver("Seguir T2 E2"); tecla(4)
 tocar("Inicio"); ver("Seguir viendo"); foto("inicio-lleno")
 # control parental
-tocar("Ajustes"); foto("ajustes")
+tocar("Ajustes"); ver("Escribir mi código"); nohay("Añadir servidor"); nohay("Pasar mis listas"); foto("ajustes")
 for _ in range(3):
     if buscar("Crear PIN"): break
     sh("input swipe 500 1500 500 900 400"); time.sleep(1)
 tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 6)
 tocar("TV"); tocar("Deportes"); tocar("Todas"); ver("Canal Prueba 1"); nohay("Canal Prueba 2", True); foto("oculto")
 tocar("Todas"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
-# enlace M3U como segunda cuenta
-tocar("Ajustes"); tocar("Añadir servidor"); tocar("Enlace M3U"); escribir(0, "Segundo"); escribir(1, "http://10.0.2.2:8099/lista.m3u"); tecla(111); tocar("Entrar")
-ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
+# enlace M3U
+tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
 # varios servidores
 for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
 tocar("Inicio"); tocar("Cambiar servidor"); ver("En uso"); ver("9 servidores", 20, False); ver("Activo", 20, False); time.sleep(3); foto("servidores")
-tocar("10.0.2.2  ·  Añadido aquí"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); time.sleep(3)
+tocar("Principal"); ver("2,500 canales", 15, False); tocar("Buscar"); escribir(0, "Prueba 7"); tecla(111); time.sleep(3)
 for _ in range(5):
     if buscar("PR: Canal Prueba 7 HD"): break
     sh("input swipe 500 1500 500 800 400"); time.sleep(1)
@@ -137,8 +132,8 @@ sh("input keyevent 3"); time.sleep(65); sh("am start -n com.boristream.app/.Main
 for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
-tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); ver("Tu acceso está en pausa", 5, False); foto("quitado")
-tocar("Segundo  ·  Añadido aquí", largo=True); ver("Escribe el PIN para borrar" if buscar("Escribe el PIN para borrar") else "¿Borrar Segundo?"); foto("borrar"); tecla(4)
+tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); ver("Segundo"); foto("quitado")
+tocar("Segundo", largo=True); ver("Este servidor se quita desde el panel.", 4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")
@@ -150,6 +145,8 @@ for _ in range(4):
     if buscar("TV en vivo"): break
     tecla(4); time.sleep(1.5)
 ver("TV en vivo"); foto("tv-regreso"); tecla(4); time.sleep(1); tecla(4); time.sleep(1); ver("¿Salir de Boristream?", 8); foto("tv-salir")
+# poner a la persona en pausa le quita todo
+urllib.request.urlopen("http://127.0.0.1:8099/quitar").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("Tu acceso está en pausa", 30, False); foto("tv-pausa"); vivo()
 sh("wm size reset"); sh("wm density reset")
 f = adb("logcat", "-d", "-b", "crash")
 if "com.boristream.app" in f: fallos.append("hubo un cierre inesperado"); print(f[-3000:])

@@ -21,7 +21,7 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /** [aviso] es null si no se pudo saber; [paquete], lo que abrió el código. */
-data class Integrado(val publicos: List<Servidor>, val aviso: String?, val paquete: Paquete?)
+data class Integrado(val aviso: String?, val paquete: Paquete?)
 data class Estado(val bien: Boolean, val texto: String)
 data class Servidor(val nombre: String, val tipo: String, val url: String, val region: String = "", val abierto: Boolean = false)
 data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "")
@@ -51,27 +51,6 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             })
         }
         return r
-    }
-
-    /** Crea la cuenta y la sincroniza. Si falla la conexión, no queda guardada. */
-    suspend fun agregar(nombre: String, region: String, a: Acceso, xtream: Boolean, aviso: (String) -> Unit): Long {
-        val convertida = if (xtream) null else Xtream.desdeM3u(a.url)?.takeIf { entra(it) }
-        val real = convertida ?: a
-        val host = Xtream.base(real.url)?.host ?: throw ErrorLista("La dirección no es válida.")
-        val id = withContext(Dispatchers.IO) {
-            datos.guardar(Cuenta(nombre = nombre.ifBlank { host }, xtream = xtream || convertida != null, secreto = sellar(real), region = region))
-        }
-        try {
-            sincronizar(id, aviso)
-        } catch (e: Throwable) {
-            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { datos.borrarCuenta(id) }
-            throw e
-        }
-        return id
-    }
-
-    private suspend fun entra(a: Acceso): Boolean = withContext(Dispatchers.IO) {
-        try { autorizar(a); true } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
     }
 
     private fun autorizar(a: Acceso): JsonObject {
@@ -295,12 +274,11 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             Servidor(s.txt("nombre"), s.txt("tipo").ifEmpty { "xtream" }, s.txt("url"), s.txt("region"), s.txt("abierto") == "true")
         }?.filter { it.url.isNotEmpty() } ?: throw ErrorLista("No se pudo leer la lista de servidores.")
         poner("abierto", 1000, l.filter { it.abierto }.map { Privado(it.nombre, it.region, false, Acceso(it.url)) })
-        val cuentas = l.filter { !it.abierto }
-        if (codigo.isEmpty()) { poner("grupo", 100, emptyList()); return@withContext Integrado(cuentas, "", null) }
+        if (codigo.isEmpty()) { poner("grupo", 100, emptyList()); return@withContext Integrado("", null) }
         when (val r = Grupo.leer(grupoAlDia(), codigo)) {
-            is Lectura.Bien -> { poner("grupo", 100, r.paquete.servidores); Integrado(cuentas, Grupo.mensajes(r.paquete), r.paquete) }
-            Lectura.Ilegible -> Integrado(cuentas, null, null)
-            else -> { poner("grupo", 100, emptyList()); Integrado(cuentas, "Tu código ya no funciona. Pide uno nuevo y escríbelo en Servidores.", null) }
+            is Lectura.Bien -> { poner("grupo", 100, r.paquete.servidores); Integrado(Grupo.mensajes(r.paquete), r.paquete) }
+            Lectura.Ilegible -> Integrado(null, null)
+            else -> { poner("grupo", 100, emptyList()); Integrado("Tu código ya no funciona. Pide uno nuevo y escríbelo en Servidores.", null) }
         }
     }
 

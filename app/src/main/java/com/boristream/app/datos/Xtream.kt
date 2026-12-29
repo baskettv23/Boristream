@@ -25,16 +25,6 @@ object Xtream {
         return b.build()
     }
 
-    /** Si el enlace M3U es un get.php con usuario y clave, se puede usar como Xtream. */
-    fun desdeM3u(enlace: String): Acceso? {
-        val u = enlace.trim().toHttpUrlOrNull() ?: return null
-        if (!u.pathSegments.last().equals("get.php", true)) return null
-        val us = u.queryParameter("username").orEmpty()
-        val cl = u.queryParameter("password").orEmpty()
-        if (us.isEmpty() || cl.isEmpty()) return null
-        return Acceso(base(enlace).toString(), us, cl)
-    }
-
     private fun raiz(a: Acceso) = (base(a.url) ?: throw ErrorLista("La dirección del servidor no es válida."))
         .newBuilder().also { b -> if (b.build().pathSegments.last().isEmpty()) b.removePathSegment(b.build().pathSize - 1) }
 

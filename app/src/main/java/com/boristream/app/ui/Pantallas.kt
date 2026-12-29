@@ -76,7 +76,6 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(cuenta?.let { it.region.ifEmpty { it.nombre } }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
-                    Boton("+ Lista") { m.anadir(null) }
                 }
                 val n = conteos.associate { it.tipo to it.total }
                 Text("%,d canales · %,d películas · %,d series".format(n[Tipo.VIVO] ?: 0, n[Tipo.PELI] ?: 0, n[Tipo.SERIE] ?: 0), color = Suave, style = MaterialTheme.typography.bodyMedium)
@@ -142,8 +141,7 @@ fun PantallaServidores(m: Modelo) {
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                item { Boton("+ Lista") { m.anadir(null) } }
-                item { Boton("Mi código", icono = Icons.Default.Key, principal = false) { codigo = true } }
+                item { Boton("Mi código", icono = Icons.Default.Key, principal = l.isEmpty()) { codigo = true } }
                 item { Boton(if (auto) "Sinc. auto: sí" else "Sinc. auto: no", icono = Icons.Default.Sync, principal = false) { m.ponerSincAuto(!auto) } }
             }
         }
@@ -151,7 +149,7 @@ fun PantallaServidores(m: Modelo) {
         if (l.isEmpty()) item {
             Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (m.buscando) { CircularProgressIndicator(Modifier.size(22.dp), color = Turquesa); Spacer(Modifier.width(12.dp)); Text("Cargando servidores…", color = Suave) }
-                else Text("Todavía no hay servidores. Toca + Lista para añadir el tuyo, o Mi código si te dieron uno.", color = Suave)
+                else Text("Toca Mi código y escribe el que te dieron para ver tus servidores.", color = Suave)
             }
         }
         items(l, { it.id }) { c ->
@@ -166,9 +164,6 @@ fun PantallaServidores(m: Modelo) {
                 Modifier.recordar(m, "servidor${c.id}"),
                 largo = { if (mio) m.conPin("Escribe el PIN para borrar") { borrar = c } else m.aviso = "Este servidor se quita desde el panel." },
             ) { m.entrar(c) }
-        }
-        items(m.publicos.filter { p -> l.none { it.nombre == p.nombre } }, { "p" + it.nombre + it.url }) { s ->
-            TarjetaServidor(s.nombre, s.region, "Escribe tu usuario y clave para entrar", "Sin cuenta", Suave, "", false) { m.anadir(s) }
         }
     }
     if (codigo) CodigoGrupo(m) { codigo = false }

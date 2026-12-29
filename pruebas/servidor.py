@@ -36,7 +36,7 @@ QUITADO = []
 def repo(n):
     if n == "servidores.json":
         return json.dumps(dict(servidores=[dict(nombre=f"Servidor {k + 1}", region=r, tipo="m3u", abierto=True, url=f"{H}/{u}") for k, (r, u) in enumerate([("Mundo", "mundo.m3u"), ("España", "es.m3u"), ("México", "mx.m3u"), ("Estados Unidos", "us.m3u"), ("Brasil", "no.m3u"), ("Puerto Rico", "pr.m3u")])]
-            + [dict(nombre="Con cuenta", region="Deportes", tipo="xtream", url=H)]))
+            ))
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     import base64, hashlib
     sal = os.urandom(16); llave = lambda c: hashlib.pbkdf2_hmac("sha1", c.replace("-", "").encode(), sal, 100000, 32)
@@ -44,8 +44,8 @@ def repo(n):
     def d(k, x): iv = os.urandom(12); return base64.b64encode(iv + AESGCM(k).encrypt(iv, json.dumps(x).encode(), None)).decode()
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
     vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
-    persona = dict(nombre="Ana", vence=vence, pausa=bool(QUITADO), aviso="Aviso de prueba", tema=["#07170F", "#10271B", "#1C3E2C", "#4ADE80", "#FACC15"],
-        servidores=[] if QUITADO else [dict(c, id="a1", nombre="Privado", vence=""), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
+    persona = dict(nombre="Ana", vence=vence, pausa=len(QUITADO) > 1, aviso="Aviso de prueba", tema=["#07170F", "#10271B", "#1C3E2C", "#4ADE80", "#FACC15"],
+        servidores=[] if len(QUITADO) > 1 else ([] if QUITADO else [dict(c, id="a1", nombre="Privado", vence="")]) + [dict(c, id="b1", nombre="Principal", region=""), dict(id="b2", nombre="Segundo", region="", xtream=False, url=H + "/lista.m3u"), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
     a, k = llave("PPPP-9999-QQQQ"), llave("ABCD-2345-WXYZ")
     return json.dumps(dict(v=3, sal=base64.b64encode(sal).decode(), admin=dict(id=h(a), d=d(a, {})), personas={h(k): d(k, persona)}))
 

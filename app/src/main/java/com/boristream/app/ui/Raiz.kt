@@ -43,7 +43,6 @@ fun Raiz(m: Modelo = viewModel()) {
         val ancha = maxWidth >= 700.dp
         when {
             cuentas == null -> {}
-            m.agregando -> PantallaCuenta(m)
             m.fichas.isNotEmpty() -> {
                 BackHandler { m.fichas.removeAt(m.fichas.lastIndex) }
                 val i = m.fichas.last()
@@ -116,7 +115,7 @@ private fun Barra(m: Modelo) {
 @Composable
 private fun BoxScope.Avisos(m: Modelo) {
     LaunchedEffect(m.aviso) { if (m.aviso != null) { delay(4_000); m.aviso = null } }
-    val t = m.aviso ?: m.sincronizando?.takeIf { !m.agregando && m.cuentas.value?.isNotEmpty() == true }
+    val t = m.aviso ?: m.sincronizando?.takeIf { m.cuentas.value?.isNotEmpty() == true }
     if (t != null) Row(
         Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp, start = 16.dp, end = 16.dp).background(Alta, RoundedCornerShape(24.dp)).padding(18.dp, 12.dp),
         verticalAlignment = Alignment.CenterVertically,

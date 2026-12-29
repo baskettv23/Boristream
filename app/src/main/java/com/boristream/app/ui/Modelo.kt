@@ -42,7 +42,6 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     var seccion by mutableStateOf(Seccion.INICIO)
     val fichas = mutableStateListOf<Item>()
-    var agregando by mutableStateOf(false)
     var aviso by mutableStateOf<String?>(null)
     var pidiendoPin by mutableStateOf<Pair<String, () -> Unit>?>(null)
     var errorPin by mutableStateOf<String?>(null)
@@ -66,8 +65,6 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     val seriesNuevas = lista { d.recientes(it.cuenta, Tipo.SERIE, it.todo) }
     val totales = d.totales().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val estados = mutableStateMapOf<Long, Estado?>()
-    var publicos by mutableStateOf(emptyList<Servidor>()); private set
-    var elegido: Servidor? = null
     val conteos = lista { d.conteos(it.cuenta) }
     private val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).associateWith { t -> lista { d.favoritos(it.cuenta, t, it.todo) } }
     fun favoritos(tipo: String) = favs.getValue(tipo)
@@ -125,18 +122,6 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         }
     }
 
-    fun agregar(nombre: String, region: String, a: Acceso, xtream: Boolean, alFallar: (String) -> Unit) {
-        if (sincronizando != null) return
-        tarea = viewModelScope.launch {
-            sincronizando = "Conectando…"
-            agregando = true // la cuenta existe mientras se prueba: que no cambie de pantalla
-            try {
-                val id = repo.agregar(nombre, region, a, xtream) { sincronizando = it }
-                ajustes.activar(id); agregando = false; seccion = Seccion.INICIO
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) } finally { sincronizando = null }
-        }
-    }
-
     /** Servidor que se está poniendo al día en segundo plano. */
     var trabajando by mutableStateOf<Long?>(null); private set
     var buscando by mutableStateOf(false); private set
@@ -154,7 +139,6 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     }
 
     private fun recibir(r: Integrado) {
-        publicos = r.publicos
         r.aviso?.let { ajustes.ponerAviso(it) }
         r.paquete?.let { ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema) }
     }
@@ -207,10 +191,8 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         ajustes.activar(c.id); ultimoFoco = null; seccion = Seccion.INICIO
         if (c.sincronizada == 0L) viewModelScope.launch { if (trabajando != c.id) { sincronizando = "Preparando ${c.nombre}…"; try { preparar(c.id) } finally { sincronizando = null } } }
     }
-    fun anadir(s: Servidor?) { elegido = s; agregando = true }
     fun nombreDe(id: Long) = cuentas.value.orEmpty().let { l -> if (l.size > 1) l.firstOrNull { it.id == id }?.let { c -> c.nombre + if (c.region.isEmpty()) "" else " · ${c.region}" }.orEmpty() else "" }
 
-    fun cancelar() { tarea?.cancel() }
     fun borrar(c: Cuenta) = viewModelScope.launch { d.borrarCuenta(c.id) }
     fun borrarHistorial() = viewModelScope.launch { d.borrarHistorial(vista.value.cuenta); aviso = "Historial borrado." }
 

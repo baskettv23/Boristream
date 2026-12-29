@@ -1,85 +1,24 @@
 package com.boristream.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.boristream.app.BuildConfig
-import com.boristream.app.R
 import com.boristream.app.datos.*
 import java.text.DateFormat
 import java.util.Date
-
-@Composable
-fun PantallaCuenta(m: Modelo) {
-    val inicial = remember { m.elegido.also { m.elegido = null } }
-    var xtream by remember { mutableStateOf(inicial?.tipo != "m3u") }
-    var nombre by remember { mutableStateOf(inicial?.nombre.orEmpty()) }
-    var url by remember { mutableStateOf(inicial?.url.orEmpty()) }
-    var usuario by remember { mutableStateOf("") }
-    var clave by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var region by remember { mutableStateOf(inicial?.region.orEmpty()) }
-    val ocupado = m.sincronizando
-    BackHandler { if (ocupado != null) m.cancelar() else m.agregando = false }
-    val entrar = {
-        error = null
-        if (url.isBlank() || (xtream && (usuario.isBlank() || clave.isBlank()))) error = "Completa todos los campos."
-        else m.agregar(nombre.trim(), region, if (xtream) Acceso(url.trim(), usuario.trim(), clave.trim()) else Acceso(url.trim()), xtream) { error = it }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 520.dp), Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.logo), null, Modifier.size(52.dp)); Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Añadir servidor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Escribe los datos que te dio tu proveedor", color = Suave)
-                }
-            }
-            if (ocupado != null) {
-                Spacer(Modifier.height(24.dp))
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Turquesa, trackColor = Superficie)
-                Text(ocupado, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                Text("Las listas grandes pueden tardar unos minutos.", Modifier.fillMaxWidth(), color = Suave, textAlign = TextAlign.Center)
-                Boton("Cancelar", Modifier.fillMaxWidth(), principal = false) { m.cancelar() }
-                return@Column
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Boton("Xtream", Modifier.weight(1f), principal = xtream) { xtream = true }
-                Boton("Enlace M3U", Modifier.weight(1f), principal = !xtream) { xtream = false }
-            }
-            Campo(nombre, "Nombre (opcional)") { nombre = it }
-            if (xtream) {
-                Campo(url, "Servidor (dirección y puerto)", enlace = true) { url = it }
-                Campo(usuario, "Usuario") { usuario = it }
-                Campo(clave, "Clave", clave = true, fin = entrar) { clave = it }
-            } else Campo(url, "Enlace de la lista M3U", enlace = true, fin = entrar) { url = it }
-            Text("Imagen de la tarjeta (opcional)", color = Suave, style = MaterialTheme.typography.bodySmall)
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
-                items(REGIONES) { x -> Boton(x, principal = x == region) { region = if (x == region) "" else x } }
-            }
-            error?.let { Text(it, color = Coral) }
-            Boton("Entrar", Modifier.fillMaxWidth()) { entrar() }
-            Boton("Cancelar", Modifier.fillMaxWidth(), principal = false) { m.agregando = false }
-            Text("Tu cuenta se guarda cifrada y solo en este equipo. Usa solo listas que tengas derecho a ver.", color = Suave, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
 
 @Composable
 fun PantallaAjustes(m: Modelo) {
@@ -98,8 +37,10 @@ fun PantallaAjustes(m: Modelo) {
     if (bloqueos) { BackHandler { bloqueos = false }; Bloqueos(m) { bloqueos = false }; return }
 
     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item { Titulo("Mis listas") }
-        items(cuentas.orEmpty().filter { it.origen.isEmpty() }, { it.id }) { c ->
+        // Las que se añadieron a mano antes de que todo pasara al panel.
+        val propias = cuentas.orEmpty().filter { it.origen.isEmpty() }
+        if (propias.isNotEmpty()) item { Titulo("Listas de este equipo") }
+        items(propias, { it.id }) { c ->
             val f = DateFormat.getDateInstance(DateFormat.MEDIUM, java.util.Locale("es"))
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Opcion(c.nombre, c.id == activa?.id, icono = Icons.Default.AccountCircle,
@@ -110,9 +51,8 @@ fun PantallaAjustes(m: Modelo) {
                 }
             }
         }
-        item { Opcion("Añadir servidor", false, icono = Icons.Default.Add) { m.anadir(null) } }
 
-        item { Titulo("Servidores del grupo") }
+        item { Titulo("Servidores") }
         item {
             val persona by m.ajustes.persona.collectAsStateWithLifecycle()
             val vence by m.ajustes.vence.collectAsStateWithLifecycle()
@@ -120,7 +60,7 @@ fun PantallaAjustes(m: Modelo) {
             Opcion("Escribir mi código", false, icono = Icons.Default.Key,
                 detalle = listOfNotNull(persona.ifEmpty { null }, fecha?.let { "vence el $it" }).joinToString(" · ").ifEmpty { "Carga los servidores que te compartieron" }) { codigo = true }
         }
-        item { Opcion("Pasar mis listas al panel", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
+        if (propias.isNotEmpty()) item { Opcion("Pasar mis listas al panel", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
 
         item { Titulo("Control parental") }
         if (!hayPin) item { Opcion("Crear PIN", false, icono = Icons.Default.Lock, detalle = "Esconde las categorías de adultos y las que tú elijas") { nuevo = true } }
