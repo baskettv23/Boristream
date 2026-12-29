@@ -46,7 +46,7 @@ def escribir(i, t, clave=False):
         c = [x for x in nodos() if "EditText" in x[1]]
         if len(c) <= i: time.sleep(1); continue
         a, b = c[i][2]; sh(f"input tap {a} {b}"); time.sleep(1.5)
-        sh("input keyevent 123 " + " ".join(["67"] * 12 + ["112"] * 12)); sh(f"input text '{t}'"); time.sleep(1)
+        sh("input keyevent 123 " + " ".join(["67"] * 20 + ["112"] * 20)); sh(f"input text '{t}'"); time.sleep(1)
         c = [x for x in nodos() if "EditText" in x[1]]
         if len(c) > i and (c[i][0] == ("•" * len(t) if clave else t)): return
         print("reintento al escribir en", i, [x[0] for x in c], flush=True)

@@ -36,7 +36,7 @@ dialog{border:0;border-radius:20px;background:var(--noche);color:var(--claro);wi
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .borrar{color:var(--coral);margin-right:auto}h1,h2,strong{text-wrap:balance}
 @media (max-width:360px){.mandos button{padding-inline:10px}}
-section .titulo{align-items:flex-start}section .titulo h2,section .titulo .nota{margin:0}
+.titulo>div{flex:1 1 130px;min-width:0}section .titulo{align-items:flex-start}section .titulo h2,section .titulo .nota{margin:0}
 #pronto{background:#43283F;border-radius:14px;padding:14px 18px;margin-bottom:16px}#pronto ul{margin:4px 0 0;padding-left:20px}
 .quien{padding:16px 18px 12px}.quien strong{font-size:1.15rem;overflow-wrap:anywhere}.quien p{margin:2px 0 0;color:var(--suave);font-size:.92rem}.quien p.mal{color:var(--coral)}
 .quien .codigo{font-size:1.1rem;margin:8px 0 0}
