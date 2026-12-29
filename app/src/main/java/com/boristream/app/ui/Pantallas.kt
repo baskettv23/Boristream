@@ -1,6 +1,21 @@
 package com.boristream.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import coil.request.ImageRequest
+import com.boristream.app.R
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -53,7 +68,7 @@ private fun FilaItems(m: Modelo, titulo: String, l: List<Item>) {
         LazyRow(contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(l, { it.id }) { i ->
                 val canal = i.tipo == Tipo.VIVO
-                Tarjeta(i.nombre, i.logo, canal, Modifier.width(if (canal) 180.dp else 130.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), largo = { m.favorito(i) }) { m.abrir(i) }
+                Tarjeta(i.nombre, i.logo, canal, Modifier.width(if (canal) 176.dp else 138.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) }
             }
         }
     }
@@ -72,19 +87,17 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).map { m.favoritos(it).collectAsStateWithLifecycle().value }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(cuenta?.let { it.region.ifEmpty { it.nombre } }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
-                }
-                val n = conteos.associate { it.tipo to it.total }
-                Text("%,d canales · %,d películas · %,d series".format(n[Tipo.VIVO] ?: 0, n[Tipo.PELI] ?: 0, n[Tipo.SERIE] ?: 0), color = Suave, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                if (!ancha) Image(painterResource(R.drawable.logo), null, Modifier.size(42.dp))
+                Text(cuenta?.let { it.region.ifEmpty { it.nombre } } ?: "Boristream", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
             }
         }
+        if (conteos.isNotEmpty()) item { Accesos(m, conteos) }
         if (aviso.isNotEmpty()) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
             item {
-                Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Superficie).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Superficie).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Hay una versión nueva", fontWeight = FontWeight.Bold); Text("${v.nombre} · ${v.bytes / 1_000_000} MB", color = Suave) }
                     Boton(m.avance?.let { "${(it * 100).toInt()} %" } ?: "Actualizar") { m.instalar(v) }
                 }
@@ -98,6 +111,8 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 }
             }
         }
+        val portada = pelis.filter { it.logo.isNotBlank() }.take(5).zip(series.filter { it.logo.isNotBlank() }.take(5) + List(5) { null }).flatMap { (p, s) -> listOfNotNull(p, s) }.ifEmpty { series.filter { it.logo.isNotBlank() }.take(6) }.take(8)
+        if (portada.isNotEmpty()) item { Portada(m, portada, ancha) }
         if (favs[0].isNotEmpty()) item { FilaItems(m, "Canales favoritos", favs[0]) }
         if (favs[1].isNotEmpty()) item { FilaItems(m, "Películas favoritas", favs[1]) }
         if (favs[2].isNotEmpty()) item { FilaItems(m, "Series favoritas", favs[2]) }
@@ -108,11 +123,91 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     }
 }
 
+/** Tres accesos con los colores de la bandera y lo que trae el servidor en uso. */
+@Composable
+private fun Accesos(m: Modelo, conteos: List<Conteo>) {
+    val n = conteos.associate { it.tipo to it.total }
+    Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp).widthIn(max = 760.dp), Arrangement.spacedBy(10.dp)) {
+        listOf(
+            listOf(Seccion.TV, Tipo.VIVO, "canales", Icons.Default.LiveTv), listOf(Seccion.PELIS, Tipo.PELI, "películas", Icons.Default.Movie), listOf(Seccion.SERIES, Tipo.SERIE, "series", Icons.Default.VideoLibrary),
+        ).forEachIndexed { k, (s, tipo, que, icono) ->
+            val total = n[tipo as String] ?: 0
+            if (total > 0) {
+                val fondo = listOf(listOf(BanderaRojo, Color(0xFFA3122A)), listOf(Color.White, Color(0xFFDCE5FA)), listOf(Color(0xFF1B5BD0), BanderaAzul))[k]
+                val tinta = if (k == 1) BanderaAzulHondo else Color.White
+                Column(Modifier.weight(1f).pulsable(RoundedCornerShape(20.dp), 1.03f) { m.seccion = s as Seccion }.background(Brush.linearGradient(fondo)).padding(14.dp, 12.dp)) {
+                    Icon(icono as androidx.compose.ui.graphics.vector.ImageVector, null, tint = tinta, modifier = Modifier.size(24.dp)); Spacer(Modifier.height(10.dp))
+                    Text((s as Seccion).titulo, color = tinta, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("%,d %s".format(total, que), color = tinta, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** Portada grande que va pasando por lo más nuevo. En el celular también se desliza con el dedo. */
+@Composable
+private fun Portada(m: Modelo, l: List<Item>, ancha: Boolean) {
+    var n by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var toque by remember { mutableIntStateOf(0) }
+    val i = l[n.mod(l.size)]
+    val vida = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(l.size, toque) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(8_000); n++ } } }
+    val forma = RoundedCornerShape(28.dp)
+    var arrastre by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(if (ancha) 300.dp else 420.dp).clip(forma).background(Superficie).border(1.dp, Color(0x26FFFFFF), forma)
+            .pointerInput(l.size) { detectHorizontalDragGestures(onDragStart = { arrastre = 0f }, onDragEnd = { if (arrastre < -80) n++ else if (arrastre > 80) n--; toque++ }) { _, d -> arrastre += d } },
+    ) {
+        Crossfade(i, animationSpec = tween(500), label = "portada") { x ->
+            Box(Modifier.fillMaxSize()) {
+                Difuso(x.logo, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), 0.45f to Color(0x66000000), 1f to Noche)))
+                if (ancha) Row(Modifier.fillMaxSize().padding(28.dp, 24.dp, 36.dp, 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(bottom = 60.dp)) { DatosPortada(x, false) }
+                    AsyncImage(x.logo, null, Modifier.fillMaxHeight().aspectRatio(2f / 3).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
+                } else Column(Modifier.fillMaxSize().padding(20.dp, 20.dp, 20.dp, 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    AsyncImage(x.logo, null, Modifier.weight(1f).aspectRatio(2f / 3).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.height(12.dp)); DatosPortada(x, true)
+                }
+            }
+        }
+        Column(Modifier.align(if (ancha) Alignment.BottomStart else Alignment.BottomCenter).padding(28.dp, 0.dp, 28.dp, 14.dp), horizontalAlignment = if (ancha) Alignment.Start else Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Boton("Ver más", icono = Icons.Default.PlayArrow) { m.abrir(i) }
+                BotonIcono(Icons.Default.FavoriteBorder, "Guardar en favoritos") { m.favorito(i) }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                l.indices.forEach { k ->
+                    val si = k == n.mod(l.size)
+                    val largo by animateDpAsState(if (si) 20.dp else 6.dp, label = "punto")
+                    Box(Modifier.size(largo, 6.dp).background(if (si) Coral else Color(0x66FFFFFF), CircleShape))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DatosPortada(i: Item, centro: Boolean) {
+    val a = if (centro) TextAlign.Center else TextAlign.Start
+    Text(listOfNotNull(if (i.tipo == Tipo.SERIE) "Serie nueva" else "Película nueva", i.nota.toFloatOrNull()?.takeIf { it > 0 }?.let { "★ %.1f".format(java.util.Locale.US, it) }).joinToString("  ·  "), color = Color.White, style = MaterialTheme.typography.labelLarge, textAlign = a)
+    Text(i.nombre, color = Color.White, style = if (centro) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = a, maxLines = if (centro) 1 else 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** Fondo desenfocado: la imagen se carga diminuta y se estira, así funciona igual en cualquier Android. */
+@Composable
+private fun Difuso(url: String, m: Modifier) = AsyncImage(
+    ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(url).size(24).crossfade(true).build(), null, m,
+    contentScale = ContentScale.Crop, filterQuality = FilterQuality.High, alpha = 0.75f,
+)
+
 /** Mensaje que quien administra manda a todo el grupo. */
 @Composable
 private fun AvisoGrupo(m: Modelo, mod: Modifier = Modifier) {
     val t by m.ajustes.aviso.collectAsStateWithLifecycle()
-    if (t.isNotEmpty()) Row(mod.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF43283F)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (t.isNotEmpty()) Row(mod.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF4A1524)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.Campaign, "Aviso", tint = Coral); Spacer(Modifier.width(12.dp)); Text(t)
     }
 }
@@ -172,7 +267,7 @@ fun PantallaServidores(m: Modelo) {
 
 @Composable
 private fun TarjetaServidor(nombre: String, region: String, trae: String, estado: String, tinta: Color, sinc: String, activo: Boolean, mod: Modifier = Modifier, largo: (() -> Unit)? = null, alPulsar: () -> Unit) {
-    val forma = RoundedCornerShape(18.dp)
+    val forma = RoundedCornerShape(24.dp)
     Box(mod.fillMaxWidth().height(132.dp).pulsable(forma, 1.02f, largo, alPulsar).fondoRegion(region)
         .then(if (activo) Modifier.border(2.dp, Coral, forma) else Modifier).padding(18.dp, 14.dp)) {
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth(0.62f)) {
@@ -221,7 +316,7 @@ fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
     Row(Modifier.fillMaxSize()) {
         if (ancha) listaCats(Modifier.width(230.dp).fillMaxHeight())
         Column(Modifier.weight(1f)) {
-            if (!ancha) Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 4.dp).pulsable(RoundedCornerShape(12.dp), 1f) { menu = true }.background(Superficie).padding(16.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!ancha) Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 4.dp).pulsable(CircleShape, 1f) { menu = true }.background(Superficie).padding(20.dp, 15.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(nombre, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Default.ExpandMore, "Cambiar categoría", tint = Turquesa)
             }
             val fav = elegida == FAVORITOS
@@ -234,7 +329,7 @@ fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
                 items(total) { n ->
                     val i = if (fav) favs.getOrNull(n) else items[n]
                     if (i == null) Tarjeta("", "", canal) {}
-                    else key(i.ext) { Tarjeta(i.nombre, i.logo, canal, Modifier.recordar(m, "lista${i.tipo}${i.ext}"), largo = { m.favorito(i) }) { m.abrir(i) } }
+                    else key(i.ext) { Tarjeta(i.nombre, i.logo, canal, Modifier.recordar(m, "lista${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) } }
                 }
             }
         }
@@ -291,9 +386,10 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
     val ver: (Episodio) -> Unit = { e -> eps?.let { l -> m.ver(l.map { m.pase(it, i) }, l.indexOf(e)) } }
 
     Box(Modifier.fillMaxSize()) {
-        if (ficha.fondo.isNotEmpty()) {
-            AsyncImage(ficha.fondo, null, Modifier.fillMaxWidth().height(360.dp), contentScale = ContentScale.Crop, alpha = 0.35f)
-            Box(Modifier.fillMaxWidth().height(360.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Noche))))
+        if (ficha.fondo.isNotEmpty() || i.logo.isNotBlank()) {
+            if (ficha.fondo.isEmpty()) Difuso(i.logo, Modifier.fillMaxWidth().height(440.dp))
+            else AsyncImage(ficha.fondo, null, Modifier.fillMaxWidth().height(440.dp), contentScale = ContentScale.Crop, alpha = 0.5f)
+            Box(Modifier.fillMaxWidth().height(440.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Noche))))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {

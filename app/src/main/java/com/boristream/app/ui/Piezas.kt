@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,14 +41,33 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.boristream.app.R
 import coil.compose.AsyncImage
 
 /** Fondo, superficie, superficie alta, principal y acento. El panel puede cambiarlos sin otra APK. */
-private val original = listOf(Color(0xFF0B1026), Color(0xFF151C3D), Color(0xFF222B57), Color(0xFF1FD8C5), Color(0xFFFF6F61))
+private val original = listOf(Color(0xFF050B1E), Color(0xFF0E1A3F), Color(0xFF1D3479), Color(0xFFFFFFFF), Color(0xFFFF4D5E))
+/** Los colores de fábrica de antes: quien nunca los cambió pasa a los nuevos. */
+private val anteriores = listOf("#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61")
 private var tema by mutableStateOf(original)
 fun ponerTema(colores: List<String>) {
-    tema = if (colores.size == 5) colores.map { Color(android.graphics.Color.parseColor(it)) } else original
+    tema = if (colores.size == 5 && colores.map { it.uppercase() } != anteriores) colores.map { Color(android.graphics.Color.parseColor(it)) } else original
+}
+
+// El menú lleva siempre los colores de la bandera de Puerto Rico.
+val BanderaAzul = Color(0xFF0B3D91)
+val BanderaAzulHondo = Color(0xFF072A66)
+val BanderaRojo = Color(0xFFD81E34)
+
+private val Outfit = FontFamily(Font(R.font.outfit_400), Font(R.font.outfit_500, FontWeight.Medium), Font(R.font.outfit_600, FontWeight.SemiBold), Font(R.font.outfit_700, FontWeight.Bold))
+private val letras = Typography().run {
+    fun TextStyle.o() = copy(fontFamily = Outfit)
+    Typography(displayLarge.o(), displayMedium.o(), displaySmall.o(), headlineLarge.o(), headlineMedium.o(), headlineSmall.o(), titleLarge.o(), titleMedium.o(), titleSmall.o(),
+        bodyLarge.o().copy(letterSpacing = 0.1.sp), bodyMedium.o().copy(letterSpacing = 0.1.sp), bodySmall.o().copy(letterSpacing = 0.1.sp), labelLarge.o(), labelMedium.o(), labelSmall.o())
 }
 
 val Noche: Color get() = tema[0]
@@ -60,6 +80,7 @@ val Suave = Color(0xFFA9B3D6)
 
 @Composable
 fun Tema(contenido: @Composable () -> Unit) = MaterialTheme(
+    typography = letras,
     colorScheme = darkColorScheme(
         primary = Turquesa, onPrimary = Noche, secondary = Coral, onSecondary = Noche,
         background = Noche, onBackground = Claro, surface = Noche, onSurface = Claro,
@@ -90,7 +111,7 @@ fun Modifier.sinFocoTv(): Modifier = composed { if (esTv()) focusProperties { ca
 
 @Composable
 fun Boton(texto: String, m: Modifier = Modifier, icono: ImageVector? = null, principal: Boolean = true, activo: Boolean = true, alPulsar: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
+    val forma = CircleShape
     val tinta = if (!activo) Suave else if (principal) Noche else Claro
     Row(
         m.heightIn(min = 48.dp).pulsable(forma) { if (activo) alPulsar() }
@@ -104,19 +125,21 @@ fun Boton(texto: String, m: Modifier = Modifier, icono: ImageVector? = null, pri
 
 @Composable
 fun BotonIcono(icono: ImageVector, nombre: String, m: Modifier = Modifier, grande: Boolean = false, tinta: Color = Claro, alPulsar: () -> Unit) {
-    Box(m.size(if (grande) 60.dp else 48.dp).pulsable(CircleShape, 1.1f) { alPulsar() }.background(Color(0x66222B57)), Alignment.Center) {
+    Box(m.size(if (grande) 60.dp else 48.dp).pulsable(CircleShape, 1.1f) { alPulsar() }.background(Alta.copy(alpha = 0.65f)), Alignment.Center) {
         Icon(icono, nombre, tint = tinta, modifier = Modifier.size(if (grande) 34.dp else 26.dp))
     }
 }
 
 @Composable
-fun Titulo(t: String, m: Modifier = Modifier) =
-    Text(t, m.padding(top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Turquesa)
+fun Titulo(t: String, m: Modifier = Modifier) = Row(m.padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(4.dp, 20.dp).background(Coral, CircleShape)); Spacer(Modifier.width(10.dp))
+    Text(t, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
 
 @Composable
 fun Opcion(texto: String, activa: Boolean, m: Modifier = Modifier, icono: ImageVector? = null, detalle: String = "", alPulsar: () -> Unit) {
     Row(
-        m.fillMaxWidth().heightIn(min = 48.dp).pulsable(RoundedCornerShape(10.dp), 1.02f) { alPulsar() }
+        m.fillMaxWidth().heightIn(min = 48.dp).pulsable(RoundedCornerShape(16.dp), 1.02f) { alPulsar() }
             .background(if (activa) Alta else Color.Transparent).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,19 +155,23 @@ fun Opcion(texto: String, activa: Boolean, m: Modifier = Modifier, icono: ImageV
 /** Póster (películas, series) o tarjeta de canal. */
 @Composable
 fun Tarjeta(
-    nombre: String, logo: String, canal: Boolean, m: Modifier = Modifier, avance: Float = 0f, largo: (() -> Unit)? = null, alPulsar: () -> Unit,
+    nombre: String, logo: String, canal: Boolean, m: Modifier = Modifier, avance: Float = 0f, nota: String = "", largo: (() -> Unit)? = null, alPulsar: () -> Unit,
 ) {
-    Column(m.pulsable(RoundedCornerShape(12.dp), largo = largo, alPulsar = alPulsar).background(Superficie)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (canal) 16f / 9 else 2f / 3).background(Alta), Alignment.Center) {
+    val forma = RoundedCornerShape(16.dp)
+    Column(m.pulsable(RoundedCornerShape(18.dp), largo = largo, alPulsar = alPulsar)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (canal) 16f / 9 else 2f / 3).clip(forma).background(Brush.linearGradient(listOf(Alta, Superficie))), Alignment.Center) {
             var hay by remember(logo) { mutableStateOf(false) }
-            if (!hay) Icon(if (canal) Icons.Default.LiveTv else Icons.Default.Movie, null, tint = Color(0xFF5A669C), modifier = Modifier.size(36.dp))
+            if (!hay) Icon(if (canal) Icons.Default.LiveTv else Icons.Default.Movie, null, tint = Color(0x55FFFFFF), modifier = Modifier.size(36.dp))
             if (logo.isNotBlank()) AsyncImage(
-                logo, null, Modifier.fillMaxSize().padding(if (canal) 12.dp else 0.dp), onSuccess = { hay = true },
+                logo, null, Modifier.fillMaxSize().padding(if (canal) 14.dp else 0.dp), onSuccess = { hay = true },
                 contentScale = if (canal) ContentScale.Fit else ContentScale.Crop,
             )
+            val n = nota.toFloatOrNull() ?: 0f
+            if (!canal && n > 0) Text("★ %.1f".format(java.util.Locale.US, n), Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0xB3000000), CircleShape).padding(8.dp, 3.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
             if (avance > 0) LinearProgressIndicator({ avance }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp), Coral, Color(0x88000000), gapSize = 0.dp, drawStopIndicator = {})
         }
-        Text(nombre, Modifier.padding(10.dp, 8.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(nombre, Modifier.padding(6.dp, 8.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -212,7 +239,7 @@ fun TecladoPin(titulo: String, error: String?, cerrar: () -> Unit, alCompletar: 
 fun Ventana(cerrar: () -> Unit, ancho: Dp = 340.dp, contenido: @Composable ColumnScope.() -> Unit) =
     androidx.compose.ui.window.Dialog(cerrar) {
         Column(
-            Modifier.widthIn(max = ancho).clip(RoundedCornerShape(20.dp)).background(Superficie).padding(20.dp),
+            Modifier.widthIn(max = ancho).clip(RoundedCornerShape(28.dp)).background(Superficie).padding(20.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally,
         ) { CompositionLocalProvider(LocalContentColor provides Claro) { contenido() } }
     }

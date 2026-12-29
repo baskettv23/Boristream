@@ -1,9 +1,9 @@
 <resources>
-    <color name="noche">#0B1026</color>
+    <color name="noche">#050B1E</color>
     <style name="Tema" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/noche</item>
         <item name="android:statusBarColor">@color/noche</item>
         <item name="android:navigationBarColor">@color/noche</item>
-        <item name="android:colorAccent">#1FD8C5</item>
+        <item name="android:colorAccent">#FF4D5E</item>
     </style>
 </resources>

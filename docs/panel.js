@@ -67,12 +67,12 @@ const REGIONES = {
   "Venezuela": [0, Y, A, R], "Perú": [1, R, B, R], "Costa Rica": [0, A, B, R, R, B, A], "Italia": [1, V, B, R], "Francia": [1, A, B, R], "Alemania": [0, N, R, Y],
   "Reino Unido": [0, A, B, R, B, A], "Portugal": [1, V, R, R], "Brasil": [0, V, Y, A, Y, V], "Canadá": [1, R, B, R],
   "Noticias": [1, "#FF6F61", "#8E2F58", "#2B2F78"], "Deportes": [1, "#1FA35B", "#17824A", "#1FA35B", "#17824A"],
-  "Películas": [0, "#3B1E6B", "#6A2C91", "#B03A8E", "#FF6F61"], "Infantil": [0, "#FF6F61", Y, "#1FD8C5", "#5B7CFF"], "": [0, "#1FD8C5", "#17869B", "#2B3F8F", "#FF6F61"],
+  "Películas": [0, "#3B1E6B", "#6A2C91", "#B03A8E", "#FF6F61"], "Infantil": [0, "#FF6F61", Y, "#1FD8C5", "#5B7CFF"], "": [0, "#2E6BE6", "#1746B0", "#0E2F7A", "#D81E34"],
 };
 // fondo, superficie, superficie alta, principal, acento
 const TEMAS = {
-  "Boristream": ["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"], "Negro y dorado": ["#0C0B09", "#1B1914", "#2E2A20", "#E8B93C", "#F2EBDD"],
-  "Bandera": ["#0A1433", "#13204A", "#20326B", "#FF5C68", "#7FB2FF"], "Selva": ["#07170F", "#10271B", "#1C3E2C", "#4ADE80", "#FACC15"],
+  "Puerto Rico": ["#050B1E", "#0E1A3F", "#1D3479", "#FFFFFF", "#FF4D5E"], "Turquesa": ["#0B1027", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"], "Negro y dorado": ["#0C0B09", "#1B1914", "#2E2A20", "#E8B93C", "#F2EBDD"],
+  "Selva": ["#07170F", "#10271B", "#1C3E2C", "#4ADE80", "#FACC15"],
   "Uva": ["#140B24", "#22143B", "#37225C", "#C084FC", "#F9A8D4"], "Atardecer": ["#1E0D14", "#331722", "#4F2535", "#FF9147", "#FFD166"],
   "Cielo": ["#081521", "#102638", "#1B3C56", "#5CC8FF", "#FFB454"], "Negro puro": ["#000000", "#141414", "#2A2A2A", "#FFFFFF", "#FF4D4D"],
 };
@@ -87,7 +87,9 @@ function normal(d) { // acepta la lista simple que exporta la app y el formato d
     url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)) }));
   const personas = (Array.isArray(d && d.personas) ? d.personas : []).filter(p => p && limpio(texto(p.codigo)).length === 12).map(p => ({
     id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null }));
-  const tema = Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Boristream"];
+  // Los colores de fábrica de antes pasan a los nuevos, igual que hace la app.
+  const viejo = Array.isArray(d && d.tema) && d.tema.join().toUpperCase() === "#0B1026,#151C3D,#222B57,#1FD8C5,#FF6F61";
+  const tema = !viejo && Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Puerto Rico"];
   return { version: 3, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas };
 }
 function desdeM3u(t) {

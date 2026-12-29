@@ -45,7 +45,7 @@ private val telas = mapOf(
     "Películas" to Tela(false, 0xFF3B1E6BL, 0xFF6A2C91L, 0xFFB03A8EL, 0xFFFF6F61L),
     "Infantil" to Tela(false, 0xFFFF6F61L, AMARILLO, 0xFF1FD8C5L, 0xFF5B7CFFL),
 )
-private val propia = Tela(false, 0xFF1FD8C5L, 0xFF17869BL, 0xFF2B3F8FL, 0xFFFF6F61L)
+private val propia = Tela(false, 0xFF2E6BE6L, 0xFF1746B0L, 0xFF0E2F7AL, 0xFFD81E34L)
 
 val REGIONES = listOf("Mundo") + telas.keys
 
@@ -95,7 +95,7 @@ fun Modifier.fondoRegion(region: String): Modifier = drawWithCache {
     }
 }
 
-private fun estrella(c: Offset, r: Float) = Path().apply {
+fun estrella(c: Offset, r: Float) = Path().apply {
     for (i in 0 until 10) {
         val a = -PI / 2 + i * PI / 5; val q = if (i % 2 == 0) r else r * 0.4f
         val x = c.x + (q * cos(a)).toFloat(); val y = c.y + (q * sin(a)).toFloat()
@@ -119,4 +119,27 @@ private fun DrawScope.globo(c: Offset, r: Float) {
         drawPath(Path().apply { moveTo(p[a].x, p[a].y); quadraticTo(m.x, m.y, p[b].x, p[b].y) }, Turquesa.copy(alpha = 0.8f), style = Stroke(r * 0.018f))
     }
     p.forEachIndexed { i, o -> drawCircle((if (i % 2 == 0) Coral else Turquesa).copy(alpha = 0.3f), r * 0.07f, o); drawCircle(if (i % 2 == 0) Coral else Turquesa, r * 0.032f, o) }
+}
+
+/** Encabezado del menú en pantallas grandes: la bandera de Puerto Rico ondeando. */
+fun Modifier.banderaPr(): Modifier = drawWithCache {
+    val w = size.width; val h = size.height
+    fun ola(x: Float) = sin(x / w * 2f * PI.toFloat()) * h * 0.035f
+    val franjas = (0 until 5).map { k ->
+        val a = if (k == 0) -h * 0.1f else h * k / 5; val z = if (k == 4) h * 1.1f else h * (k + 1) / 5
+        Path().apply { moveTo(0f, a + ola(0f)); for (i in 1..30) { val x = w * i / 30; lineTo(x, a + ola(x)) }; for (i in 30 downTo 0) { val x = w * i / 30; lineTo(x, z + 1f + ola(x)) }; close() }
+    }
+    val triangulo = Path().apply { moveTo(0f, -h * 0.02f); lineTo(h * 0.86f, h / 2); lineTo(0f, h * 1.02f); close() }
+    val star = estrella(Offset(h * 0.29f, h / 2), h * 0.2f)
+    val luz = Brush.horizontalGradient(0f to Color.Transparent, 0.3f to Color(0x22000000), 0.5f to Color(0x26FFFFFF), 0.75f to Color(0x2E000000), 1f to Color.Transparent)
+    onDrawBehind {
+        franjas.forEachIndexed { k, p -> drawPath(p, if (k % 2 == 0) BanderaRojo else Color.White) }
+        drawPath(triangulo, BanderaAzul); drawPath(star, Color.White); drawRect(luz)
+    }
+}
+
+/** Estrella grande y tenue de fondo. */
+fun Modifier.estrellaDeFondo(x: Float): Modifier = drawWithCache {
+    val p = estrella(Offset(size.width * x, size.height * 0.55f), minOf(size.height, size.width) * 0.62f)
+    onDrawBehind { drawPath(p, Color(0x14FFFFFF)) }
 }
