@@ -43,11 +43,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
-val Noche = Color(0xFF0B1026)
-val Superficie = Color(0xFF151C3D)
-val Alta = Color(0xFF222B57)
-val Turquesa = Color(0xFF1FD8C5)
-val Coral = Color(0xFFFF6F61)
+/** Fondo, superficie, superficie alta, principal y acento. El panel puede cambiarlos sin otra APK. */
+private val original = listOf(Color(0xFF0B1026), Color(0xFF151C3D), Color(0xFF222B57), Color(0xFF1FD8C5), Color(0xFFFF6F61))
+private var tema by mutableStateOf(original)
+fun ponerTema(colores: List<String>) {
+    tema = if (colores.size == 5) colores.map { Color(android.graphics.Color.parseColor(it)) } else original
+}
+
+val Noche: Color get() = tema[0]
+val Superficie: Color get() = tema[1]
+val Alta: Color get() = tema[2]
+val Turquesa: Color get() = tema[3]
+val Coral: Color get() = tema[4]
 val Claro = Color(0xFFEEF2FF)
 val Suave = Color(0xFFA9B3D6)
 

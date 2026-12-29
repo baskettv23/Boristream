@@ -22,7 +22,16 @@ class Ajustes(c: Context) {
     val aviso = MutableStateFlow(p.getString("aviso", "")!!)
     fun ponerAviso(t: String) { aviso.value = t; p.edit().putString("aviso", t).apply() }
 
-    /** Código del grupo, cifrado. */
+    /** Nombre y vencimiento que puso el panel para este código. */
+    val persona = MutableStateFlow(p.getString("persona", "")!!)
+    val vence = MutableStateFlow(p.getString("vence", "")!!)
+    val tema = MutableStateFlow(p.getString("tema", "")!!.split(",").filter { it.isNotEmpty() })
+    fun ponerPersona(nombre: String, fecha: String, colores: List<String>) {
+        persona.value = nombre; vence.value = fecha; tema.value = colores
+        p.edit().putString("persona", nombre).putString("vence", fecha).putString("tema", colores.joinToString(",")).apply()
+    }
+
+    /** Código de la persona, cifrado. */
     var codigo: String
         get() = try { p.getString("codigo", null)?.let { com.boristream.app.datos.Cifrado.abrir(it) }.orEmpty() } catch (e: Exception) { "" }
         set(v) { p.edit().apply { if (v.isEmpty()) remove("codigo") else putString("codigo", com.boristream.app.datos.Cifrado.cifrar(v)) }.apply() }

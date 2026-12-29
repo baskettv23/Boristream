@@ -17,10 +17,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okio.ByteString.Companion.decodeBase64
 import java.io.IOException
 import java.security.MessageDigest
 
+/** [aviso] es null si no se pudo saber; [paquete], lo que abrió el código. */
+data class Integrado(val publicos: List<Servidor>, val aviso: String?, val paquete: Paquete?)
 data class Estado(val bien: Boolean, val texto: String)
 data class Servidor(val nombre: String, val tipo: String, val url: String, val region: String = "", val abierto: Boolean = false)
 data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "")
@@ -288,24 +289,19 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
 
     /**
      * Pone al día los servidores integrados: los abiertos de servidores.json y, con el código, los privados de grupo.txt.
-     * Devuelve los que necesitan que la persona escriba su cuenta y el aviso del grupo (null si no se pudo saber).
      */
-    suspend fun integrar(codigo: String): Pair<List<Servidor>, String?> = withContext(Dispatchers.IO) {
+    suspend fun integrar(codigo: String): Integrado = withContext(Dispatchers.IO) {
         val l = Xtream.leer(archivo("servidores.json").reader())?.getAsJsonArray("servidores")?.mapNotNull { it.obj() }?.map { s ->
             Servidor(s.txt("nombre"), s.txt("tipo").ifEmpty { "xtream" }, s.txt("url"), s.txt("region"), s.txt("abierto") == "true")
         }?.filter { it.url.isNotEmpty() } ?: throw ErrorLista("No se pudo leer la lista de servidores.")
         poner("abierto", 1000, l.filter { it.abierto }.map { Privado(it.nombre, it.region, false, Acceso(it.url)) })
-        var aviso: String? = null
-        if (codigo.isEmpty()) { poner("grupo", 100, emptyList()); aviso = "" }
-        else grupoAlDia().trim().takeIf { it.isNotEmpty() }?.let { t ->
-            val p = Grupo.abrir(t, codigo)
-            if (p != null) { poner("grupo", 100, p.servidores); aviso = p.aviso }
-            else if (t.length > 60 && t.decodeBase64() != null) {
-                // El archivo está bien pero este código ya no lo abre: quien administra lo cambió.
-                poner("grupo", 100, emptyList()); aviso = "El código del grupo cambió. Pide el nuevo y escríbelo en Servidores."
-            }
+        val cuentas = l.filter { !it.abierto }
+        if (codigo.isEmpty()) { poner("grupo", 100, emptyList()); return@withContext Integrado(cuentas, "", null) }
+        when (val r = Grupo.leer(grupoAlDia(), codigo)) {
+            is Lectura.Bien -> { poner("grupo", 100, r.paquete.servidores); Integrado(cuentas, Grupo.mensajes(r.paquete), r.paquete) }
+            Lectura.Ilegible -> Integrado(cuentas, null, null)
+            else -> { poner("grupo", 100, emptyList()); Integrado(cuentas, "Tu código ya no funciona. Pide uno nuevo y escríbelo en Servidores.", null) }
         }
-        l.filter { !it.abierto } to aviso
     }
 
     private suspend fun poner(tipo: String, desde: Int, l: List<Privado>) {
@@ -324,12 +320,16 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
     /** Comprueba el código contra el archivo publicado. */
     suspend fun probarCodigo(codigo: String) = withContext(Dispatchers.IO) {
         val t = grupoAlDia()
-        if (t.isBlank()) throw ErrorLista("Todavía no se han publicado servidores del grupo.")
-        Grupo.abrir(t, codigo) ?: throw ErrorLista("Ese código no es correcto.")
+        when (Grupo.leer(t, codigo)) {
+            is Lectura.Bien -> {}
+            Lectura.CodigoDelPanel -> throw ErrorLista("Ese código es el del panel. Aquí va el código de una persona.")
+            Lectura.CodigoMalo -> throw ErrorLista("Ese código no es correcto.")
+            Lectura.Ilegible -> throw ErrorLista(if (t.isBlank()) "Todavía no se han publicado servidores del grupo." else "No se pudo leer. Actualiza Boristream y prueba otra vez.")
+        }
         Unit
     }
 
-    /** Texto cifrado con los servidores que añadió la persona, listo para pegar en grupo.txt. */
+    /** Texto cifrado con los servidores que añadió la persona, listo para importar en el panel. */
     suspend fun exportar(codigo: String): String = withContext(Dispatchers.Default) {
         val l = datos.cuentas().first().filter { it.origen.isEmpty() }
         if (l.isEmpty()) throw ErrorLista("Primero añade aquí los servidores que quieres compartir.")

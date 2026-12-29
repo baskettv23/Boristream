@@ -10,20 +10,53 @@ const nuevoCodigo = () => bonito([...crypto.getRandomValues(new Uint8Array(12))]
 const aB64 = b => { let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
 const deB64 = t => Uint8Array.from(atob(t.replace(/\s/g, "")), c => c.charCodeAt(0));
 
-async function cifra(codigo, sal) {
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(limpio(codigo)), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-1", salt: sal, iterations: 100000 }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+async function llaveDe(codigo, sal) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(limpio(codigo)), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-1", salt: sal, iterations: 100000 }, k, 256));
 }
-async function cerrar(dato, codigo) {
-  const sal = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cifra(codigo, sal), new TextEncoder().encode(JSON.stringify(dato))));
-  const b = new Uint8Array(28 + c.length); b.set(sal); b.set(iv, 16); b.set(c, 28);
-  return aB64(b);
+const aes = k => crypto.subtle.importKey("raw", k, "AES-GCM", false, ["encrypt", "decrypt"]);
+const junta = (...l) => { const b = new Uint8Array(l.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of l) { b.set(x, i); i += x.length; } return b; };
+async function sellar(dato, k) { // iv + datos
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return junta(iv, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aes(k), new TextEncoder().encode(JSON.stringify(dato)))));
 }
-async function abrir(texto, codigo) {
-  const b = deB64(texto);
-  const c = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(16, 28) }, await cifra(codigo, b.slice(0, 16)), b.slice(28));
-  return JSON.parse(new TextDecoder().decode(c));
+async function destapar(b, k) { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await aes(k), b.slice(12)))); }
+const huella = async k => [...new Uint8Array(await crypto.subtle.digest("SHA-256", junta(k, new TextEncoder().encode("id"))))].slice(0, 8).map(x => x.toString(16).padStart(2, "0")).join("");
+
+// Bloque suelto (sal + iv + datos): la llave guardada, el texto de la app y el formato anterior de grupo.txt.
+async function cerrar(dato, codigo) { const sal = crypto.getRandomValues(new Uint8Array(16)); return aB64(junta(sal, await sellar(dato, await llaveDe(codigo, sal)))); }
+async function abrir(texto, codigo) { const b = deB64(texto); return destapar(b.slice(16), await llaveDe(codigo, b.slice(0, 16))); }
+
+// ---- fechas: "2027-01-31", y ese día todavía cuenta ----
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const hoy = () => iso(new Date());
+const fecha = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : "";
+const vencio = v => !!v && v < hoy();
+const faltan = v => Math.round((Date.parse(v) - Date.parse(hoy())) / 864e5);
+const larga = v => new Intl.DateTimeFormat("es", { dateStyle: "long", timeZone: "UTC" }).format(Date.parse(v));
+function cuando(v) { const d = faltan(v); return d < 0 ? "Venció el " + larga(v) : d === 0 ? "Vence hoy" : d === 1 ? "Vence mañana" : d <= 7 ? `Vence en ${d} días` : "Vence el " + larga(v); }
+
+/** Archivo completo: el estado del panel para el administrador y, aparte, lo que le toca a cada persona. */
+async function empaquetar(d, codigo) {
+  const sal = crypto.getRandomValues(new Uint8Array(16)), ka = await llaveDe(codigo, sal);
+  const o = { v: 3, sal: aB64(sal), admin: { id: await huella(ka), d: aB64(await sellar(d, ka)) }, personas: {} };
+  for (const p of d.personas) {
+    const k = await llaveDe(p.codigo, sal), cerrado = !p.activo || vencio(p.vence);
+    // Lo vencido, apagado o no asignado no se manda: ni con el código se puede sacar.
+    const l = cerrado ? [] : d.servidores.filter(s => s.activo && !vencio(s.vence) && (!p.servidores || p.servidores.includes(s.id)));
+    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema,
+      servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence }) => ({ id, nombre, region, xtream, url, usuario, clave, vence })) }, k));
+  }
+  return JSON.stringify(o);
+}
+/** Devuelve { datos, viejo } o lanza un error que se le puede enseñar a la persona. */
+async function desempaquetar(t, codigo) {
+  if (!t.startsWith("{")) { try { return { datos: await abrir(t, codigo), viejo: true }; } catch { throw Error("Ese código no abre las listas publicadas."); } }
+  let o; try { o = JSON.parse(t); } catch { throw Error("El archivo grupo.txt está dañado."); }
+  if (o.v !== 3) throw Error("Recarga la página: hay una versión más nueva del panel.");
+  const k = await llaveDe(codigo, deB64(o.sal)), h = await huella(k);
+  if (o.admin.id === h) return { datos: await destapar(deB64(o.admin.d), k), viejo: false };
+  throw Error(h in o.personas ? "Ese es el código de una persona. Aquí va el de administrador." : "Ese código no abre las listas publicadas.");
 }
 
 // ---- datos ----
@@ -36,13 +69,26 @@ const REGIONES = {
   "Noticias": [1, "#FF6F61", "#8E2F58", "#2B2F78"], "Deportes": [1, "#1FA35B", "#17824A", "#1FA35B", "#17824A"],
   "Películas": [0, "#3B1E6B", "#6A2C91", "#B03A8E", "#FF6F61"], "Infantil": [0, "#FF6F61", Y, "#1FD8C5", "#5B7CFF"], "": [0, "#1FD8C5", "#17869B", "#2B3F8F", "#FF6F61"],
 };
+// fondo, superficie, superficie alta, principal, acento
+const TEMAS = {
+  "Boristream": ["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"], "Negro y dorado": ["#0C0B09", "#1B1914", "#2E2A20", "#E8B93C", "#F2EBDD"],
+  "Bandera": ["#0A1433", "#13204A", "#20326B", "#FF5C68", "#7FB2FF"], "Selva": ["#07170F", "#10271B", "#1C3E2C", "#4ADE80", "#FACC15"],
+  "Uva": ["#140B24", "#22143B", "#37225C", "#C084FC", "#F9A8D4"], "Atardecer": ["#1E0D14", "#331722", "#4F2535", "#FF9147", "#FFD166"],
+  "Cielo": ["#081521", "#102638", "#1B3C56", "#5CC8FF", "#FFB454"], "Negro puro": ["#000000", "#141414", "#2A2A2A", "#FFFFFF", "#FF4D4D"],
+};
+const claridad = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const contraste = (a, b) => { const [x, y] = [claridad(a), claridad(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
 const id = () => aB64(crypto.getRandomValues(new Uint8Array(9))).replace(/[+/]/g, "x");
 const texto = v => typeof v === "string" ? v : "";
 function normal(d) { // acepta la lista simple que exporta la app y el formato del panel
   const l = Array.isArray(d) ? d : Array.isArray(d && d.servidores) ? d.servidores : [];
-  return { aviso: texto(d && d.aviso), servidores: l.filter(s => s && texto(s.url)).map(s => ({
+  const servidores = l.filter(s => s && texto(s.url)).map(s => ({
     id: texto(s.id) || id(), nombre: texto(s.nombre) || "Servidor", region: s.region in REGIONES ? s.region : "", xtream: s.xtream === true || s.xtream === "true",
-    url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false })) };
+    url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)) }));
+  const personas = (Array.isArray(d && d.personas) ? d.personas : []).filter(p => p && limpio(texto(p.codigo)).length === 12).map(p => ({
+    id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null }));
+  const tema = Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Boristream"];
+  return { version: 3, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas };
 }
 function desdeM3u(t) {
   try {
@@ -89,6 +135,7 @@ function pintar() {
     cara.style.setProperty("--franjas", col.map((c, k) => `${c} ${k * 100 / col.length}% ${(k + 1) * 100 / col.length}%`).join(","));
     let host = s.url; try { host = new URL(s.url).host; } catch {}
     cara.append(crear("small", "", s.region ? s.nombre : s.xtream ? "Xtream" : "M3U"), crear("strong", "", s.region || s.nombre), crear("p", "", (s.xtream ? "Xtream · " : "M3U · ") + host));
+    if (s.vence) cara.append(crear("p", "", cuando(s.vence)));
     const sw = boton("", "suave interruptor", () => { s.activo = !s.activo; pintar(); foco(i, ".interruptor"); });
     sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", s.activo); sw.setAttribute("aria-label", s.nombre + " encendido"); sw.append(crear("i"), s.activo ? "Encendido" : "Apagado");
     const mover = (d, x, n) => { const b = boton(x, "suave mover", () => { l.splice(i + d, 0, l.splice(i, 1)[0]); pintar(); foco(i + d, ".mandos button:nth-child(" + (d < 0 ? 2 : 3) + ")"); }, n + " " + s.nombre); b.disabled = !l[i + d]; return b; };
@@ -97,8 +144,40 @@ function pintar() {
   });
   const n = l.filter(s => s.activo).length;
   $("resumen").textContent = l.length === 1 ? `1 servidor, ${n ? "encendido" : "apagado"}` : `${l.length} servidores, ${n} encendidos`;
-  $("vacio").hidden = l.length > 0; $("resumen").hidden = !l.length; barra();
+  $("vacio").hidden = l.length > 0; $("resumen").hidden = !l.length;
+  pintarPersonas(); pintarPronto(); pintarTema(); barra();
 }
+function pintarPersonas() {
+  const ul = $("personas"); ul.textContent = ""; $("sin-personas").hidden = datos.personas.length > 0;
+  for (const p of datos.personas) {
+    const li = crear("li", p.activo ? "" : "apagado"), q = crear("div", "quien"), m = crear("div", "mandos");
+    const n = p.servidores ? datos.servidores.filter(s => p.servidores.includes(s.id)).length : 0;
+    q.append(crear("strong", "", p.nombre), crear("p", "", !p.servidores ? "Ve todos los servidores" : n === 1 ? "Ve 1 servidor" : `Ve ${n} servidores`));
+    if (p.vence) q.append(crear("p", faltan(p.vence) <= 5 ? "mal" : "", cuando(p.vence)));
+    const c = crear("p", "codigo", "••••-••••-••••"); q.append(c);
+    const sw = boton("", "suave interruptor", () => { p.activo = !p.activo; pintar(); $("personas").children[datos.personas.indexOf(p)].querySelector(".interruptor").focus(); });
+    sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", p.activo); sw.setAttribute("aria-label", "Acceso de " + p.nombre); sw.append(crear("i"), p.activo ? "Con acceso" : "En pausa");
+    const ver = boton("Ver código", "suave", () => { const v = c.textContent !== p.codigo; c.textContent = v ? p.codigo : "••••-••••-••••"; ver.textContent = v ? "Ocultar" : "Ver código"; });
+    const inv = boton("Copiar invitación", "suave", () => copiarEn(inv, `Boristream para ${p.nombre}\n1. Instala la app: https://github.com/baskettv23/Boristream/releases/latest\n2. Ábrela y toca Mi código\n3. Escribe: ${p.codigo}`, () => { c.textContent = p.codigo; }));
+    m.append(sw, ver, inv, boton("Editar", "suave", () => editarPersona(p), "Editar " + p.nombre)); li.append(q, m); ul.append(li);
+  }
+}
+function pintarPronto() {
+  const l = [...datos.servidores, ...datos.personas].filter(x => x.vence && faltan(x.vence) <= 7).sort((a, b) => a.vence < b.vence ? -1 : 1);
+  $("pronto").hidden = !l.length; $("pronto").querySelector("ul").replaceChildren(...l.map(x => crear("li", "", x.nombre + ": " + cuando(x.vence).toLowerCase())));
+}
+const pintaCon = (e, t) => ["--f", "--s", "--h", "--p", "--a"].forEach((v, i) => e.style.setProperty(v, t[i]));
+function pintarTema() {
+  const igual = t => t.join() === datos.tema.join();
+  $("temas").replaceChildren(...Object.entries(TEMAS).map(([n, t]) => { const b = boton("", "", () => { datos.tema = [...t]; $("error-color").textContent = ""; pintarTema(); barra(); [...$("temas").children].find(x => x.textContent === n).focus(); }), i = crear("i"); pintaCon(i, t); b.append(i, n); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", igual(t)); return b; }));
+  $("c-principal").value = datos.tema[3].toLowerCase(); $("c-acento").value = datos.tema[4].toLowerCase(); pintaCon($("muestra"), datos.tema);
+}
+for (const [e, i] of [["c-principal", 3], ["c-acento", 4]]) $(e).onchange = () => {
+  const c = $(e).value.toUpperCase(), mal = contraste(c, datos.tema[1]) < 4.5;
+  $("error-color").textContent = mal ? "Ese color no se leería bien sobre este fondo. Prueba uno más claro." : "";
+  if (!mal) datos.tema[i] = c; pintarTema(); barra();
+};
+async function copiarEn(b, t, siFalla) { const x = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = "Copiado"; setTimeout(() => b.textContent = x, 2000); } catch { siFalla(); } }
 const foco = (i, q) => { const e = $("lista").children[i].querySelector(q); (e.disabled ? $("lista").children[i].querySelector(".interruptor") : e).focus(); };
 function barra(t, mal) {
   $("guardar").disabled = ocupado || !cambios(); $("estado").className = mal ? "mal" : "";
@@ -124,23 +203,31 @@ $("f-entrar").onsubmit = async e => {
     if ($("zona-llave").hidden) { try { k = await abrir(leerGuardada(), c); } catch { throw Error("Ese código no abre la llave guardada en este equipo."); } }
     if (!k) throw Error("Pega tu llave de GitHub.");
     const f = await github(k), t = f.content ? atob(f.content.replace(/\s/g, "")).trim() : "";
-    let d = null;
-    if (t) try { d = await abrir(t, c); } catch { throw Error("Ese código no abre las listas publicadas."); }
-    llave = k; codigo = c; sha = f.sha; datos = normal(d); guardado = JSON.stringify(datos); codigoCambio = !t;
+    const a = t ? await desempaquetar(t, c) : { datos: null, viejo: false };
+    llave = k; codigo = c; sha = f.sha; datos = normal(a.datos); guardado = JSON.stringify(datos); codigoCambio = !t;
     if (!$("zona-llave").hidden) escribirGuardada($("recordar").checked ? await cerrar(k, c) : null);
     $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
+    if (a.viejo) { // el código que ya tiene la gente sigue sirviendo, pero deja de abrir el panel
+      if (!datos.personas.length) datos.personas.push({ id: id(), nombre: "Todos", codigo: c, vence: "", activo: true, servidores: null });
+      estrenar("Desde ahora cada persona tiene su código y el panel tiene el tuyo. El código que ya repartiste sigue sirviendo en la app, con el nombre \"Todos\". Para que el cambio quede hecho, toca Guardar cambios.");
+    }
     $("entrada").hidden = true; $("panel").hidden = $("barra").hidden = $("salir").hidden = false; pintar();
   } catch (x) { err(x.message); } finally { $("entrar").disabled = false; $("entrar").textContent = "Entrar"; }
 };
 $("salir").onclick = () => { const f = () => { guardado = JSON.stringify(datos); codigoCambio = false; location.reload(); }; cambios() ? preguntar("¿Salir sin guardar?", "Perderás los cambios que hiciste.", "Salir", f) : f(); };
 addEventListener("beforeunload", e => { if (cambios() || ocupado) e.preventDefault(); });
 
+function estrenar(t) { codigo = nuevoCodigo(); codigoCambio = true; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar"; $("n-texto").textContent = t; $("n-codigo").textContent = codigo; $("d-nuevo").showModal(); }
+$("n-copiar").onclick = () => copiarEn($("n-copiar"), codigo, () => {});
+$("n-listo").onclick = () => { $("d-nuevo").close(); barra(); };
+$("d-nuevo").oncancel = e => e.preventDefault();
+
 // guardar
 $("guardar").onclick = async () => {
   ocupado = true; barra("Guardando…");
   const foto = JSON.stringify(datos), nuevo = codigoCambio;
   try {
-    const t = await cerrar({ version: 2, aviso: datos.aviso, servidores: datos.servidores }, codigo);
+    const t = await empaquetar(datos, codigo);
     const r = await github(llave, { message: "Actualizar servidores del grupo", content: btoa(t), sha, branch: "main" });
     sha = r.content.sha; guardado = foto; codigoCambio = false;
     if (nuevo && leerGuardada()) escribirGuardada(await cerrar(llave, codigo));
@@ -158,9 +245,9 @@ function editar(s) {
   ponerTipo(s ? s.xtream : true);
   $("nombre").value = s ? s.nombre : "Servidor " + (datos.servidores.length + 1);
   for (const k of ["url", "usuario", "clave"]) $(k).value = s ? s[k] : "";
-  $("region").value = s ? s.region : ""; $("clave").type = "password"; $("ojo").textContent = "Ver"; $("d-servidor").showModal();
+  $("s-vence").value = s ? s.vence : ""; $("region").value = s ? s.region : ""; $("clave").type = "password"; $("ojo").textContent = "Ver"; $("d-servidor").showModal();
 }
-$("borrar").onclick = () => { const s = editando; $("d-servidor").close(); preguntar("¿Borrar " + s.nombre + "?", "Se quita de la app de todo el grupo. También se guardan los demás cambios que tengas pendientes.", "Borrar y guardar", () => { datos.servidores.splice(datos.servidores.indexOf(s), 1); pintar(); $("guardar").click(); }); };
+$("borrar").onclick = () => { const s = editando; $("d-servidor").close(); preguntar("¿Borrar " + s.nombre + "?", "Se quita de la app de todo el grupo. También se guardan los demás cambios que tengas pendientes.", "Borrar y guardar", () => { datos.servidores.splice(datos.servidores.indexOf(s), 1); for (const p of datos.personas) if (p.servidores) p.servidores = p.servidores.filter(x => x !== s.id); pintar(); $("guardar").click(); }); };
 $("anadir").onclick = () => editar(null);
 $("ojo").onclick = () => { const v = $("clave").type === "password"; $("clave").type = v ? "text" : "password"; $("ojo").textContent = v ? "Ocultar" : "Ver"; };
 $("url").oninput = () => { const d = desdeM3u($("url").value); if (!d) return; ponerTipo(true); for (const k in d) $(k).value = d[k]; $("detectado").hidden = false; };
@@ -168,7 +255,7 @@ $("f-servidor").onsubmit = e => {
   e.preventDefault();
   const err = t => $("error-servidor").textContent = t, x = tipo();
   const s = { id: editando ? editando.id : id(), nombre: $("nombre").value.trim(), region: $("region").value, xtream: x, url: direccion($("url").value, x),
-    usuario: x ? $("usuario").value.trim() : "", clave: x ? $("clave").value.trim() : "", activo: editando ? editando.activo : true };
+    usuario: x ? $("usuario").value.trim() : "", clave: x ? $("clave").value.trim() : "", activo: editando ? editando.activo : true, vence: fecha($("s-vence").value) };
   if (!s.nombre) return err("Ponle un nombre.");
   if (!s.url) return err("La dirección no es válida.");
   if (x && (!s.usuario || !s.clave)) return err("Escribe el usuario y la clave.");
@@ -178,22 +265,51 @@ $("f-servidor").onsubmit = e => {
 };
 
 // importar
-$("importar").onclick = () => { $("texto").value = ""; $("error-importar").textContent = ""; $("d-importar").showModal(); };
+$("importar").onclick = () => { $("texto").value = $("i-codigo").value = ""; $("error-importar").textContent = ""; $("d-importar").showModal(); };
 $("f-importar").onsubmit = async e => {
   e.preventDefault();
-  let d; try { d = normal(await abrir($("texto").value, codigo)); } catch { return $("error-importar").textContent = "No se pudo abrir. Copia el texto completo y usa el mismo código de la app."; }
+  let d; try { d = normal(await abrir($("texto").value, $("i-codigo").value)); } catch { return $("error-importar").textContent = "No se pudo abrir. Copia el texto completo y escribe el código que salió con él."; }
   const n = d.servidores.filter(s => !datos.servidores.some(o => mismo(o, s)));
   datos.servidores.push(...n); $("d-importar").close(); pintar();
   barra(n.length ? `${n.length === 1 ? "1 servidor importado" : n.length + " servidores importados"}. Falta guardar` : "Esos servidores ya estaban");
 };
 
+// personas
+let persona = null, codigoPersona = "";
+const algunos = () => document.querySelector("[name=cuales]:checked").value === "algunos";
+document.querySelectorAll("[name=cuales]").forEach(x => x.onchange = () => { $("p-servidores").hidden = !algunos(); });
+function editarPersona(p) {
+  persona = p; codigoPersona = p ? p.codigo : nuevoCodigo(); $("t-persona").textContent = p ? "Editar persona" : "Añadir persona"; $("error-persona").textContent = "";
+  $("p-borrar").hidden = $("p-codigo-zona").hidden = !p; $("p-cambiado").hidden = true; $("p-nombre").value = p ? p.nombre : ""; $("p-vence").value = p ? p.vence : "";
+  document.querySelector(`[name=cuales][value=${p && p.servidores ? "algunos" : "todos"}]`).checked = true; $("p-servidores").hidden = !algunos();
+  $("p-servidores").replaceChildren(...(datos.servidores.length ? datos.servidores.map(s => { const l = crear("label", "fila"), c = crear("input"); c.type = "checkbox"; c.value = s.id; c.checked = !!(p && p.servidores && p.servidores.includes(s.id)); l.append(c, s.nombre + (s.region ? " · " + s.region : "")); return l; }) : [crear("p", "nota", "Primero añade servidores.")]));
+  $("d-persona").showModal();
+}
+$("nueva").onclick = () => editarPersona(null);
+document.querySelectorAll("[data-meses]").forEach(b => b.onclick = () => {
+  const n = +b.dataset.meses; if (!n) return $("p-vence").value = "";
+  // Se suma desde lo que ya tenga pagado, o desde hoy si venció. El 31 de enero más un mes es fin de febrero.
+  const v = $("p-vence").value, [a, m, d] = (v && v > hoy() ? v : hoy()).split("-").map(Number), fin = new Date(a, m - 1 + n + 1, 0).getDate();
+  $("p-vence").value = iso(new Date(a, m - 1 + n, Math.min(d, fin)));
+});
+$("p-cambiar").onclick = () => { codigoPersona = nuevoCodigo(); $("p-cambiado").hidden = false; };
+$("f-persona").onsubmit = e => {
+  e.preventDefault();
+  const err = t => $("error-persona").textContent = t, nombre = $("p-nombre").value.trim();
+  const l = algunos() ? [...$("p-servidores").querySelectorAll("input:checked")].map(c => c.value) : null;
+  if (!nombre) return err("Escribe el nombre.");
+  if (l && !l.length) return err("Marca al menos un servidor, o escoge Todos.");
+  const x = { id: persona ? persona.id : id(), nombre, codigo: codigoPersona, vence: fecha($("p-vence").value), activo: persona ? persona.activo : true, servidores: l };
+  if (persona) Object.assign(persona, x); else datos.personas.push(x);
+  $("d-persona").close(); pintar();
+};
+$("p-borrar").onclick = () => { const p = persona; $("d-persona").close(); preguntar("¿Borrar a " + p.nombre + "?", "Su código deja de servir y se le quitan los servidores. A los demás no les cambia nada. También se guardan los otros cambios que tengas pendientes.", "Borrar y guardar", () => { datos.personas.splice(datos.personas.indexOf(p), 1); pintar(); $("guardar").click(); }); };
+
 // aviso y código
 $("aviso").oninput = () => { datos.aviso = $("aviso").value.trim(); barra(); };
 $("mostrar").onclick = () => { const v = $("mostrar").textContent === "Mostrar"; $("ver-codigo").textContent = v ? codigo : "••••-••••-••••"; $("mostrar").textContent = v ? "Ocultar" : "Mostrar"; };
-$("copiar").onclick = async () => { try { await navigator.clipboard.writeText(codigo); $("copiar").textContent = "Copiado"; setTimeout(() => $("copiar").textContent = "Copiar", 2000); } catch { $("ver-codigo").textContent = codigo; $("mostrar").textContent = "Ocultar"; } };
-$("cambiar").onclick = () => preguntar("¿Cambiar el código?", "Cuando guardes, el código viejo deja de servir y a todos se les quitan estos servidores hasta que escriban el nuevo. Si alguien ya vio tus claves, cámbialas también con tu proveedor.", "Cambiar", () => {
-  codigo = nuevoCodigo(); codigoCambio = true; $("ver-codigo").textContent = codigo; $("mostrar").textContent = "Ocultar"; barra("Apunta el código nuevo y guarda");
-});
+$("copiar").onclick = () => copiarEn($("copiar"), codigo, () => { $("ver-codigo").textContent = codigo; $("mostrar").textContent = "Ocultar"; });
+$("cambiar").onclick = () => preguntar("¿Cambiar tu código?", "Es el que abre este panel. A tu gente no le cambia nada.", "Cambiar", () => estrenar("Empieza a servir cuando toques Guardar cambios."));
 
 $("entrada").hidden = false; pedirLlave(!leerGuardada());
 if (!crypto.subtle) $("error-entrar").textContent = "Abre el panel con https para poder usarlo.";

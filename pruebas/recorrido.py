@@ -46,7 +46,7 @@ def escribir(i, t, clave=False):
         c = [x for x in nodos() if "EditText" in x[1]]
         if len(c) <= i: time.sleep(1); continue
         a, b = c[i][2]; sh(f"input tap {a} {b}"); time.sleep(1.5)
-        sh("input keyevent 123 " + " ".join(["67"] * 12 + ["112"] * 12)); sh(f"input text '{t}'"); time.sleep(1)
+        sh("input keyevent 123 " + " ".join(["67"] * 20 + ["112"] * 20)); sh(f"input text '{t}'"); time.sleep(1)
         c = [x for x in nodos() if "EditText" in x[1]]
         if len(c) > i and (c[i][0] == ("•" * len(t) if clave else t)): return
         print("reintento al escribir en", i, [x[0] for x in c], flush=True)
@@ -71,9 +71,9 @@ tocar("España"); ver("ES Canal 1", 30); foto("servidor-espana"); tocar("ES Cana
 for _ in range(3):
     if buscar("Cambiar servidor"): break
     tecla(4); time.sleep(1.5)
-tocar("Cambiar servidor"); tocar("Código del grupo"); escribir(0, "ABCD-2345-WXYY"); tocar("Cargar servidores"); ver("Ese código no es correcto."); 
+tocar("Cambiar servidor"); tocar("Mi código"); escribir(0, "PPPP-9999-QQQQ"); tocar("Cargar servidores"); ver("Ese código es el del panel", 15, False); escribir(0, "ABCD-2345-WXYY"); tocar("Cargar servidores"); ver("Ese código no es correcto."); 
 c = [x for x in nodos() if "EditText" in x[1]][0][2]; sh(f"input tap {c[0]} {c[1]}"); time.sleep(1); sh("input keyevent 123 " + " ".join(["67"] * 16 + ["112"] * 16)); time.sleep(1); sh("input text ABCD-2345-WXYZ"); foto("codigo"); tocar("Cargar servidores")
-ver("Servidores del grupo añadidos.", 15); ver("Privado"); ver("Aviso de prueba", 5); ver("7 servidores", 5, False); time.sleep(4); foto("grupo"); fin(bool(fallos))
+ver("Listo. Ya tienes tus servidores.", 15); ver("Privado"); ver("Aviso de prueba", 5, False); ver("Tu acceso vence en", 5, False); ver("7 servidores", 5, False); time.sleep(4); foto("grupo"); fin(bool(fallos))
 tocar("+ Lista"); ver("Xtream", 60); foto("entrada")
 escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala", True); tecla(111)
 tocar("Entrar"); ver("Usuario o clave incorrectos."); foto("clave-mala")
@@ -137,7 +137,7 @@ sh("input keyevent 3"); time.sleep(65); sh("am start -n com.boristream.app/.Main
 for _ in range(4):
     if buscar("Inicio"): break
     tecla(4); time.sleep(1.5)
-tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); foto("quitado")
+tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); ver("Tu acceso está en pausa", 5, False); foto("quitado")
 tocar("Segundo  ·  Añadido aquí", largo=True); ver("Escribe el PIN para borrar" if buscar("Escribe el PIN para borrar") else "¿Borrar Segundo?"); foto("borrar"); tecla(4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)

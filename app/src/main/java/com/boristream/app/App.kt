@@ -35,6 +35,11 @@ class App : Application(), ImageLoaderFactory {
     val repo by lazy { Repositorio(Base.crear(this), http) }
     val actualizador by lazy { Actualizador(this, http) }
 
+    override fun onCreate() {
+        super.onCreate()
+        com.boristream.app.ui.ponerTema(ajustes.tema.value)
+    }
+
     override fun newImageLoader() = ImageLoader.Builder(this)
         .okHttpClient { http }
         .crossfade(true)
