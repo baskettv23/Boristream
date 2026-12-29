@@ -14,7 +14,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-data class Privado(val nombre: String, val region: String, val xtream: Boolean, val acceso: Acceso)
+data class Privado(val nombre: String, val region: String, val xtream: Boolean, val acceso: Acceso, val id: String = "")
+data class Paquete(val servidores: List<Privado>, val aviso: String = "")
 
 /**
  * Servidores privados del grupo. Se publican cifrados en grupo.txt: el repo es público,
@@ -44,11 +45,14 @@ object Grupo {
     }
 
     /** Devuelve null si el código no abre el archivo. */
-    fun abrir(texto: String, codigo: String): List<Privado>? = try {
+    fun abrir(texto: String, codigo: String): Paquete? = try {
         val b = texto.trim().decodeBase64()!!.toByteArray()
         val claro = cifra(Cipher.DECRYPT_MODE, codigo, b.copyOf(16), b.copyOfRange(16, 28)).doFinal(b, 28, b.size - 28)
-        JsonParser.parseString(String(claro)).asJsonArray.mapNotNull { it.obj() }.map {
-            Privado(it.txt("nombre"), it.txt("region"), it.txt("xtream") == "true", Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")))
-        }
+        // Lista simple (exportada por la app) u objeto con aviso y servidores apagados (panel web).
+        val j = JsonParser.parseString(String(claro))
+        val l = if (j.isJsonArray) j.asJsonArray else j.asJsonObject.getAsJsonArray("servidores")
+        Paquete(l.mapNotNull { it.obj() }.filter { it.txt("activo") != "false" && it.txt("url").isNotEmpty() }.map {
+            Privado(it.txt("nombre"), it.txt("region"), it.txt("xtream") == "true", Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")), it.txt("id"))
+        }, j.obj().txt("aviso").take(200))
     } catch (e: Exception) { null }
 }

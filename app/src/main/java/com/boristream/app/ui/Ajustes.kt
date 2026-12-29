@@ -114,7 +114,7 @@ fun PantallaAjustes(m: Modelo) {
 
         item { Titulo("Servidores del grupo") }
         item { Opcion("Escribir código del grupo", false, icono = Icons.Default.Key, detalle = "Carga los servidores privados que te compartieron") { codigo = true } }
-        item { Opcion("Compartir mis listas con el grupo", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app: las prepara cifradas para GitHub") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
+        item { Opcion("Compartir mis listas con el grupo", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app: las prepara cifradas para el panel") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
 
         item { Titulo("Control parental") }
         if (!hayPin) item { Opcion("Crear PIN", false, icono = Icons.Default.Lock, detalle = "Esconde las categorías de adultos y las que tú elijas") { nuevo = true } }
@@ -195,9 +195,9 @@ private fun Compartir(codigo: String, texto: String, cerrar: () -> Unit) {
         Text("Compartir con el grupo", style = MaterialTheme.typography.titleLarge)
         Text("Código para tu grupo:", color = Suave)
         Text(codigo, color = Turquesa, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("1. Copia el texto cifrado.\n2. Abre grupo.txt en GitHub, borra lo que tenga, pega y guarda.\n3. Dale el código a cada persona en privado. No lo pongas en GitHub.", color = Suave)
+        Text("1. Copia el texto cifrado.\n2. Abre el panel y entra con este código.\n3. Toca Importar, pega el texto y guarda.\n4. Dale el código a cada persona en privado.", color = Suave)
         Boton(if (copiado) "Copiado" else "Copiar texto cifrado", Modifier.fillMaxWidth(), Icons.Default.ContentCopy) { copia.setText(androidx.compose.ui.text.AnnotatedString(texto)); copiado = true }
-        Boton("Abrir grupo.txt en GitHub", Modifier.fillMaxWidth(), Icons.Default.OpenInNew, principal = false) { runCatching { web.openUri("https://github.com/baskettv23/Boristream/edit/main/grupo.txt") } }
+        Boton("Abrir el panel", Modifier.fillMaxWidth(), Icons.Default.OpenInNew, principal = false) { runCatching { web.openUri("https://baskettv23.github.io/Boristream/") } }
         Boton("Listo", Modifier.fillMaxWidth(), principal = false) { cerrar() }
     }
 }

@@ -73,7 +73,7 @@ for _ in range(3):
     tecla(4); time.sleep(1.5)
 tocar("Cambiar servidor"); tocar("Código del grupo"); escribir(0, "ABCD-2345-WXYY"); tocar("Cargar servidores"); ver("Ese código no es correcto."); 
 c = [x for x in nodos() if "EditText" in x[1]][0][2]; sh(f"input tap {c[0]} {c[1]}"); time.sleep(1); sh("input keyevent 123 " + " ".join(["67"] * 16 + ["112"] * 16)); time.sleep(1); sh("input text ABCD-2345-WXYZ"); foto("codigo"); tocar("Cargar servidores")
-ver("Servidores del grupo añadidos.", 15); ver("Privado"); time.sleep(4); foto("grupo"); fin(bool(fallos))
+ver("Servidores del grupo añadidos.", 15); ver("Privado"); ver("Aviso de prueba", 5); ver("7 servidores", 5, False); time.sleep(4); foto("grupo"); fin(bool(fallos))
 tocar("+ Lista"); ver("Xtream", 60); foto("entrada")
 escribir(1, "http://10.0.2.2:8099"); escribir(2, "prueba"); escribir(3, "mala", True); tecla(111)
 tocar("Entrar"); ver("Usuario o clave incorrectos."); foto("clave-mala")

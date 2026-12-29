@@ -143,9 +143,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     private suspend fun buscarIntegrados() {
         buscando = true
-        try { publicos = withContext(Dispatchers.IO) { repo.integrar(ajustes.codigo) } }
+        try { recibir(repo.integrar(ajustes.codigo)) }
         catch (e: CancellationException) { throw e } catch (e: Exception) { if (cuentas.value.isNullOrEmpty()) aviso = Repositorio.mensaje(e) } finally { buscando = false }
     }
+
+    private fun recibir(r: Pair<List<Servidor>, String?>) { publicos = r.first; r.second?.let { ajustes.ponerAviso(it) } }
 
     private var ronda: Job? = null
     /** Actualiza una vez al día: todos los servidores, o solo el elegido si se apagó la sincronización automática. */
@@ -173,7 +175,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     fun usarCodigo(c: String, alFallar: (String) -> Unit, listo: () -> Unit) = viewModelScope.launch {
         try {
             repo.probarCodigo(c); ajustes.codigo = c
-            publicos = repo.integrar(c); mantener(); aviso = "Servidores del grupo añadidos."; listo()
+            recibir(repo.integrar(c)); mantener(); aviso = "Servidores del grupo añadidos."; listo()
         } catch (e: CancellationException) { throw e } catch (e: Exception) { alFallar(Repositorio.mensaje(e)) }
     }
 

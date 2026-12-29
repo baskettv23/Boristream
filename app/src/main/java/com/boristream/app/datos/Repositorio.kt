@@ -17,6 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okio.ByteString.Companion.decodeBase64
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -278,25 +279,35 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
 
     /**
      * Pone al día los servidores integrados: los abiertos de servidores.json y, con el código, los privados de grupo.txt.
-     * Devuelve los que necesitan que la persona escriba su cuenta.
+     * Devuelve los que necesitan que la persona escriba su cuenta y el aviso del grupo (null si no se pudo saber).
      */
-    suspend fun integrar(codigo: String): List<Servidor> = withContext(Dispatchers.IO) {
+    suspend fun integrar(codigo: String): Pair<List<Servidor>, String?> = withContext(Dispatchers.IO) {
         val l = Xtream.leer(archivo("servidores.json").reader())?.getAsJsonArray("servidores")?.mapNotNull { it.obj() }?.map { s ->
             Servidor(s.txt("nombre"), s.txt("tipo").ifEmpty { "xtream" }, s.txt("url"), s.txt("region"), s.txt("abierto") == "true")
         }?.filter { it.url.isNotEmpty() } ?: throw ErrorLista("No se pudo leer la lista de servidores.")
         poner("abierto", 1000, l.filter { it.abierto }.map { Privado(it.nombre, it.region, false, Acceso(it.url)) })
-        if (codigo.isEmpty()) poner("grupo", 100, emptyList())
-        else archivo("grupo.txt").takeIf { it.isNotBlank() }?.let { Grupo.abrir(it, codigo) }?.let { poner("grupo", 100, it) }
-        l.filter { !it.abierto }
+        var aviso: String? = null
+        if (codigo.isEmpty()) { poner("grupo", 100, emptyList()); aviso = "" }
+        else archivo("grupo.txt").trim().takeIf { it.isNotEmpty() }?.let { t ->
+            val p = Grupo.abrir(t, codigo)
+            if (p != null) { poner("grupo", 100, p.servidores); aviso = p.aviso }
+            else if (t.length > 60 && t.decodeBase64() != null) {
+                // El archivo está bien pero este código ya no lo abre: quien administra lo cambió.
+                poner("grupo", 100, emptyList()); aviso = "El código del grupo cambió. Pide el nuevo y escríbelo en Servidores."
+            }
+        }
+        l.filter { !it.abierto } to aviso
     }
 
     private suspend fun poner(tipo: String, desde: Int, l: List<Privado>) {
         val hay = datos.integradas(tipo).associateBy { it.origen }.toMutableMap()
         l.forEachIndexed { n, p ->
-            val o = "$tipo:" + huella("${p.xtream}|${p.acceso.url}|${p.acceso.usuario}|${p.acceso.clave}")
+            val o = "$tipo:" + p.id.ifEmpty { huella("${p.xtream}|${p.acceso.url}|${p.acceso.usuario}|${p.acceso.clave}") }
             val c = hay.remove(o)
             if (c == null) datos.guardar(Cuenta(nombre = p.nombre, xtream = p.xtream, secreto = sellar(p.acceso), region = p.region, origen = o, orden = desde + n))
             else if (c.nombre != p.nombre || c.region != p.region || c.orden != desde + n) datos.retocar(c.id, p.nombre, p.region, desde + n)
+            // Misma tarjeta con otra clave o dirección: se conservan favoritos e historial.
+            if (c != null && (c.xtream != p.xtream || runCatching { acceso(c) }.getOrNull() != p.acceso)) datos.cambiarAcceso(c.id, sellar(p.acceso), p.xtream)
         }
         hay.values.forEach { datos.borrarCuenta(it.id) }
     }

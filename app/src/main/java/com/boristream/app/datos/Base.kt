@@ -78,6 +78,7 @@ interface Datos {
     @Query("SELECT * FROM Cuenta WHERE id=:id") suspend fun cuenta(id: Long): Cuenta?
     @Query("SELECT * FROM Cuenta WHERE origen LIKE :tipo||':%'") suspend fun integradas(tipo: String): List<Cuenta>
     @Query("UPDATE Cuenta SET nombre=:nombre, region=:region, orden=:orden WHERE id=:id") suspend fun retocar(id: Long, nombre: String, region: String, orden: Int)
+    @Query("UPDATE Cuenta SET secreto=:secreto, xtream=:xtream, sincronizada=0 WHERE id=:id") suspend fun cambiarAcceso(id: Long, secreto: String, xtream: Boolean)
     @Insert suspend fun guardar(c: Cuenta): Long
     @Query("UPDATE Cuenta SET sincronizada=:fecha, vence=:vence WHERE id=:id") suspend fun marcar(id: Long, fecha: Long, vence: Long)
 

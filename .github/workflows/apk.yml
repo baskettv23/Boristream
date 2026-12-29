@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, v1]
     # Cambiar los servidores no necesita una APK nueva.
-    paths-ignore: [servidores.json, grupo.txt, README.md]
+    paths-ignore: [servidores.json, grupo.txt, README.md, "docs/**"]
   workflow_dispatch:
 permissions:
   contents: write

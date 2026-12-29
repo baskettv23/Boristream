@@ -40,7 +40,8 @@ def repo(n):
     import base64, hashlib
     sal, iv = os.urandom(16), os.urandom(12)
     k = hashlib.pbkdf2_hmac("sha1", b"ABCD2345WXYZ", sal, 100000, 32)
-    t = json.dumps([dict(nombre="Privado", region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")]).encode()
+    c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
+    t = json.dumps(dict(version=2, aviso="Aviso de prueba", servidores=[dict(c, id="a1", nombre="Privado", activo=True), dict(c, id="a2", nombre="Dormido", activo=False)])).encode()
     return base64.b64encode(sal + iv + AESGCM(k).encrypt(iv, t, None)).decode()
 
 class S(BaseHTTPRequestHandler):

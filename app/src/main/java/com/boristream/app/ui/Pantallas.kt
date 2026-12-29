@@ -64,6 +64,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val cuenta by m.cuenta.collectAsStateWithLifecycle()
     val seguir by m.seguir.collectAsStateWithLifecycle()
     val ultimos by m.ultimos.collectAsStateWithLifecycle()
+    val aviso by m.ajustes.aviso.collectAsStateWithLifecycle()
     val canales by m.canales.collectAsStateWithLifecycle()
     val pelis by m.pelisNuevas.collectAsStateWithLifecycle()
     val series by m.seriesNuevas.collectAsStateWithLifecycle()
@@ -81,6 +82,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 Text("%,d canales · %,d películas · %,d series".format(n[Tipo.VIVO] ?: 0, n[Tipo.PELI] ?: 0, n[Tipo.SERIE] ?: 0), color = Suave, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        if (aviso.isNotEmpty()) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
             item {
                 Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Superficie).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -107,12 +109,22 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     }
 }
 
+/** Mensaje que quien administra manda a todo el grupo. */
+@Composable
+private fun AvisoGrupo(m: Modelo, mod: Modifier = Modifier) {
+    val t by m.ajustes.aviso.collectAsStateWithLifecycle()
+    if (t.isNotEmpty()) Row(mod.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF43283F)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Campaign, "Aviso", tint = Coral); Spacer(Modifier.width(12.dp)); Text(t)
+    }
+}
+
 /** Todos los servidores a la vista, con su estado y lo que trae cada uno. */
 @Composable
 fun PantallaServidores(m: Modelo) {
     val cuentas by m.cuentas.collectAsStateWithLifecycle()
     val activa by m.cuenta.collectAsStateWithLifecycle()
     val totales by m.totales.collectAsStateWithLifecycle()
+    val aviso by m.ajustes.aviso.collectAsStateWithLifecycle()
     val auto by m.ajustes.sincAuto.collectAsStateWithLifecycle()
     val l = cuentas.orEmpty()
     var codigo by remember { mutableStateOf(false) }
@@ -134,6 +146,7 @@ fun PantallaServidores(m: Modelo) {
                 item { Boton(if (auto) "Sinc. auto: sí" else "Sinc. auto: no", icono = Icons.Default.Sync, principal = false) { m.ponerSincAuto(!auto) } }
             }
         }
+        if (aviso.isNotEmpty()) item { AvisoGrupo(m) }
         if (l.isEmpty()) item {
             Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.Center, Alignment.CenterVertically) {
                 if (m.buscando) { CircularProgressIndicator(Modifier.size(22.dp), color = Turquesa); Spacer(Modifier.width(12.dp)); Text("Cargando servidores…", color = Suave) }

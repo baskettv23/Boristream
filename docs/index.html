@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0B1026">
+<title>Panel de Boristream</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header class="marca"><img src="logo.png" alt="" width="44" height="44"><div><b>Boristream</b><span>Panel de servidores</span></div>
+  <button id="salir" class="suave" hidden>Salir</button></header>
+
+<main id="entrada" hidden>
+  <h1>Entra a tu panel</h1>
+  <form id="f-entrar" autocomplete="off">
+    <label for="codigo">Código del grupo</label>
+    <input id="codigo" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+    <button type="button" id="crear-codigo" class="enlace">No tengo código, crear uno</button>
+    <p id="codigo-nuevo" class="nota" hidden>Apúntalo antes de entrar. Sin él no se pueden abrir tus listas.</p>
+    <div id="zona-llave">
+      <label for="llave">Llave de GitHub</label>
+      <input id="llave" type="password" spellcheck="false" placeholder="github_pat_…">
+      <details><summary>Cómo crear la llave (solo la primera vez)</summary>
+        <ol>
+          <li>Abre <a href="https://github.com/settings/personal-access-tokens/new?name=Panel+Boristream&amp;description=Panel+de+servidores&amp;target_name=baskettv23&amp;expires_in=365&amp;contents=write" target="_blank" rel="noopener noreferrer">esta página de GitHub</a>.</li>
+          <li>En <b>Repository access</b> escoge <b>Only select repositories</b> y marca solo <b>Boristream</b>.</li>
+          <li>En <b>Permissions</b> confirma que <b>Contents</b> diga <b>Read and write</b>.</li>
+          <li>Toca <b>Generate token</b>, cópiala y pégala aquí.</li>
+        </ol></details>
+      <label class="fila"><input type="checkbox" id="recordar" checked> Recordar la llave en este equipo, cifrada con tu código</label>
+    </div>
+    <p id="llave-guardada" class="nota" hidden>Tu llave está guardada en este equipo. <button type="button" id="otra-llave" class="enlace">Usar otra</button></p>
+    <p id="error-entrar" class="error" role="alert"></p>
+    <button class="principal" id="entrar">Entrar</button>
+  </form>
+</main>
+
+<main id="panel" hidden>
+  <div class="titulo"><div><h1>Servidores</h1><p id="resumen"></p></div><button id="anadir" class="principal">Añadir servidor</button></div>
+  <ul id="lista"></ul>
+  <div id="vacio" hidden><p>Todavía no hay servidores. Añade el primero o importa los que ya tienes en la app.</p></div>
+  <button id="importar" class="suave ancho">Importar texto cifrado de la app</button>
+
+  <section><h2>Aviso para todos</h2>
+    <label for="aviso">Sale arriba en la app. Déjalo vacío para quitarlo.</label>
+    <textarea id="aviso" maxlength="200" rows="2" placeholder="Servidor 2 en mantenimiento hasta las 8"></textarea></section>
+
+  <section><h2>Código del grupo</h2>
+    <p class="nota">Es lo que escribe cada persona en la app: Servidores → Código del grupo. Dáselo en privado.</p>
+    <p class="codigo" id="ver-codigo">••••-••••-••••</p>
+    <div class="botones"><button id="mostrar" class="suave">Mostrar</button><button id="copiar" class="suave">Copiar</button><button id="cambiar" class="suave">Cambiar código</button></div></section>
+</main>
+
+<div id="barra" hidden><span id="estado" role="status"></span><button id="guardar" class="principal">Guardar cambios</button></div>
+
+<dialog id="d-servidor"><form id="f-servidor" method="dialog" autocomplete="off">
+  <h2 id="t-servidor">Añadir servidor</h2>
+  <div class="tipos" role="radiogroup" aria-label="Tipo de lista">
+    <label><input type="radio" name="tipo" value="x" checked><span>Xtream</span></label>
+    <label><input type="radio" name="tipo" value="m"><span>Enlace M3U</span></label></div>
+  <label for="nombre">Nombre</label><input id="nombre" maxlength="40" placeholder="Servidor 1">
+  <label for="url" id="l-url">Dirección del servidor</label><input id="url" inputmode="url" autocapitalize="off" spellcheck="false">
+  <p id="detectado" class="nota" hidden>Ese enlace es de una cuenta Xtream. Lo separé en servidor, usuario y clave para que también salgan películas y series.</p>
+  <div id="cuenta"><label for="usuario">Usuario</label><input id="usuario" autocapitalize="off" spellcheck="false">
+    <label for="clave">Clave</label><div class="junto"><input id="clave" type="password" autocapitalize="off" spellcheck="false" autocomplete="new-password"><button type="button" id="ojo" class="suave">Ver</button></div></div>
+  <label for="region">Imagen de la tarjeta</label><select id="region"></select>
+  <p id="error-servidor" class="error" role="alert"></p>
+  <div class="botones fin"><button type="button" class="enlace" id="borrar">Borrar servidor</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
+</form></dialog>
+
+<dialog id="d-importar"><form id="f-importar" method="dialog">
+  <h2>Importar de la app</h2>
+  <p class="nota">En la app: Ajustes → Compartir mis listas con el grupo → Copiar texto cifrado. Tiene que ser con este mismo código.</p>
+  <textarea id="texto" rows="5" spellcheck="false" aria-label="Texto cifrado"></textarea>
+  <p id="error-importar" class="error" role="alert"></p>
+  <div class="botones fin"><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Importar</button></div>
+</form></dialog>
+
+<dialog id="d-pregunta"><h2 id="q-titulo"></h2><p id="q-texto"></p>
+  <div class="botones fin"><button class="suave" id="q-no">Cancelar</button><button class="principal" id="q-si"></button></div></dialog>
+<noscript><main><p>Este panel necesita JavaScript.</p></main></noscript>
+<script src="panel.js"></script>
+</body>
+</html>

@@ -19,6 +19,9 @@ class Ajustes(c: Context) {
     val sincAuto = MutableStateFlow(p.getBoolean("sincauto", true))
     fun ponerSincAuto(si: Boolean) { sincAuto.value = si; p.edit().putBoolean("sincauto", si).apply() }
 
+    val aviso = MutableStateFlow(p.getString("aviso", "")!!)
+    fun ponerAviso(t: String) { aviso.value = t; p.edit().putString("aviso", t).apply() }
+
     /** Código del grupo, cifrado. */
     var codigo: String
         get() = try { p.getString("codigo", null)?.let { com.boristream.app.datos.Cifrado.abrir(it) }.orEmpty() } catch (e: Exception) { "" }
