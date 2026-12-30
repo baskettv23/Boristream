@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +69,8 @@ private fun FilaItems(m: Modelo, titulo: String, l: List<Item>) {
         LazyRow(contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(l, { it.id }) { i ->
                 val canal = i.tipo == Tipo.VIVO
-                Tarjeta(i.nombre, i.logo, canal, Modifier.width(if (canal) 176.dp else 138.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) }
+                if (canal) CanalCuadro(i, Modifier.width(108.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), { m.favorito(i) }) { m.abrir(i) }
+                else Tarjeta(i.nombre, i.logo, false, Modifier.width(138.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) }
             }
         }
     }
@@ -88,17 +90,17 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val conteos by m.conteos.collectAsStateWithLifecycle()
     val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).map { m.favoritos(it).collectAsStateWithLifecycle().value }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
+        // En pantallas grandes el servidor y los ajustes están en el menú de arriba.
+        if (!ancha) item {
             Row(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                if (!ancha) Image(painterResource(R.drawable.logo), null, Modifier.size(42.dp))
-                if (!ancha) Spacer(Modifier.weight(1f))
-                else Text(cuenta?.region.orEmpty().ifEmpty { "Boristream" }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Image(painterResource(R.drawable.logo), null, Modifier.size(42.dp))
+                Spacer(Modifier.weight(1f))
                 Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
-                if (!ancha) BotonIcono(Icons.Default.Settings, "Ajustes") { m.seccion = Seccion.AJUSTES }
+                BotonIcono(Icons.Default.Settings, "Ajustes") { m.seccion = Seccion.AJUSTES }
             }
         }
         if (extras.eventos.isNotEmpty()) item { Carteles(m, extras.eventos, ancha) }
-        if (conteos.isNotEmpty()) item { Accesos(m, conteos) }
+        if (!ancha && conteos.isNotEmpty()) item { Accesos(m, conteos) }
         if (!ancha && extras.secciones.isNotEmpty()) item { TusSecciones(m, extras.secciones) }
         if (aviso.isNotEmpty()) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
@@ -118,15 +120,17 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
             }
         }
         val portada = pelis.filter { it.logo.isNotBlank() }.take(5).zip(series.filter { it.logo.isNotBlank() }.take(5) + List(5) { null }).flatMap { (p, s) -> listOfNotNull(p, s) }.ifEmpty { series.filter { it.logo.isNotBlank() }.take(6) }.take(8)
-        if (portada.isNotEmpty()) item { Portada(m, portada, ancha) }
+        if (!ancha && portada.isNotEmpty()) item { Portada(m, portada) }
+        if (ancha && pelis.isNotEmpty()) item { FilaCine(m, "Películas recientes", pelis) }
+        if (ancha && series.isNotEmpty()) item { FilaCine(m, "Series recientes", series) }
         if (favs[0].isNotEmpty()) item { FilaItems(m, "Canales favoritos", favs[0]) }
-        if (favs[1].isNotEmpty()) item { FilaItems(m, "Películas favoritas", favs[1]) }
-        if (favs[2].isNotEmpty()) item { FilaItems(m, "Series favoritas", favs[2]) }
+        if (favs[1].isNotEmpty()) item { Fila(m, "Películas favoritas", favs[1], ancha) }
+        if (favs[2].isNotEmpty()) item { Fila(m, "Series favoritas", favs[2], ancha) }
         if (ultimos.isNotEmpty()) item { FilaItems(m, "Últimos canales", ultimos) }
         if (deportes.isNotEmpty()) item { FilaItems(m, "Deportes en vivo", deportes) }
         if (canales.isNotEmpty()) item { FilaItems(m, "Canales", canales) }
-        if (pelis.isNotEmpty()) item { FilaItems(m, "Películas recientes", pelis) }
-        if (series.isNotEmpty()) item { FilaItems(m, "Series recientes", series) }
+        if (!ancha && pelis.isNotEmpty()) item { FilaItems(m, "Películas recientes", pelis) }
+        if (!ancha && series.isNotEmpty()) item { FilaItems(m, "Series recientes", series) }
     }
 }
 
@@ -154,32 +158,39 @@ private fun Accesos(m: Modelo, conteos: List<Conteo>) {
 
 /** Portada grande que va pasando por lo más nuevo. En el celular también se desliza con el dedo. */
 @Composable
-private fun Portada(m: Modelo, l: List<Item>, ancha: Boolean) {
+fun Portada(m: Modelo, l: List<Item>) {
     var n by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     var toque by remember { mutableIntStateOf(0) }
     val i = l[n.mod(l.size)]
     val vida = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    LaunchedEffect(l.size, toque) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(8_000); n++ } } }
+    // Si el que está a la vista tiene tráiler, el póster lo pone ahí mismo y espera a que termine.
+    val modo by m.ajustes.previas.collectAsStateWithLifecycle()
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var trailer by remember { mutableStateOf("") }
+    var suena by remember { mutableStateOf(false) }
+    LaunchedEffect(l.size, toque) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(8_000); if (!suena) n++ } } }
+    LaunchedEffect(i.id, modo) { trailer = ""; suena = false; if (modo > 0 && !conDatos(c)) { delay(1500); trailer = m.fichaRapida(i)?.trailer.orEmpty() } }
     val forma = RoundedCornerShape(28.dp)
     var arrastre by remember { mutableFloatStateOf(0f) }
     Box(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(if (ancha) 300.dp else 420.dp).clip(forma).background(Superficie).border(1.dp, Color(0x26FFFFFF), forma)
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(420.dp).clip(forma).background(Superficie).border(1.dp, Color(0x26FFFFFF), forma)
             .pointerInput(l.size) { detectHorizontalDragGestures(onDragStart = { arrastre = 0f }, onDragEnd = { if (arrastre < -80) n++ else if (arrastre > 80) n--; toque++ }) { _, d -> arrastre += d } },
     ) {
         Crossfade(i, animationSpec = tween(500), label = "portada") { x ->
             Box(Modifier.fillMaxSize()) {
                 Difuso(x.logo, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), 0.45f to Color(0x66000000), 1f to Noche)))
-                if (ancha) Row(Modifier.fillMaxSize().padding(28.dp, 24.dp, 36.dp, 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(bottom = 60.dp)) { DatosPortada(x, false) }
-                    AsyncImage(x.logo, null, Modifier.fillMaxHeight().aspectRatio(2f / 3).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
-                } else Column(Modifier.fillMaxSize().padding(20.dp, 20.dp, 20.dp, 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    AsyncImage(x.logo, null, Modifier.weight(1f).aspectRatio(2f / 3).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
-                    Spacer(Modifier.height(12.dp)); DatosPortada(x, true)
+                Column(Modifier.fillMaxSize().padding(20.dp, 20.dp, 20.dp, 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f), Alignment.Center) {
+                        if (x.id == i.id && trailer.isNotEmpty()) Trailer(trailer, modo == 2, Modifier.fillMaxWidth().aspectRatio(16f / 9), { suena = true }) { trailer = ""; suena = false }
+                        val velo by androidx.compose.animation.core.animateFloatAsState(if (x.id == i.id && suena) 0f else 1f, tween(450), label = "velo")
+                        AsyncImage(x.logo, null, Modifier.fillMaxHeight().aspectRatio(2f / 3).graphicsLayer { alpha = velo }.clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
+                    }
+                    Spacer(Modifier.height(12.dp)); DatosPortada(x)
                 }
             }
         }
-        Column(Modifier.align(if (ancha) Alignment.BottomStart else Alignment.BottomCenter).padding(28.dp, 0.dp, 28.dp, 14.dp), horizontalAlignment = if (ancha) Alignment.Start else Alignment.CenterHorizontally) {
+        Column(Modifier.align(Alignment.BottomCenter).padding(28.dp, 0.dp, 28.dp, 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Boton("Ver más", icono = Icons.Default.PlayArrow) { m.abrir(i) }
                 BotonIcono(Icons.Default.FavoriteBorder, "Guardar en favoritos") { m.favorito(i) }
@@ -197,15 +208,15 @@ private fun Portada(m: Modelo, l: List<Item>, ancha: Boolean) {
 }
 
 @Composable
-private fun DatosPortada(i: Item, centro: Boolean) {
-    val a = if (centro) TextAlign.Center else TextAlign.Start
+private fun DatosPortada(i: Item) {
+    val a = TextAlign.Center
     Text(listOfNotNull(if (i.tipo == Tipo.SERIE) "Serie nueva" else "Película nueva", i.nota.toFloatOrNull()?.takeIf { it > 0 }?.let { "★ %.1f".format(java.util.Locale.US, it) }).joinToString("  ·  "), color = Color.White, style = MaterialTheme.typography.labelLarge, textAlign = a)
-    Text(i.nombre, color = Color.White, style = if (centro) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, textAlign = a, maxLines = if (centro) 1 else 2, overflow = TextOverflow.Ellipsis)
+    Text(i.nombre, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = a, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Fondo desenfocado: la imagen se carga diminuta y se estira, así funciona igual en cualquier Android. */
 @Composable
-private fun Difuso(url: String, m: Modifier) = AsyncImage(
+fun Difuso(url: String, m: Modifier) = AsyncImage(
     ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(url).size(24).crossfade(true).build(), null, m,
     contentScale = ContentScale.Crop, filterQuality = FilterQuality.High, alpha = 0.75f,
 )
@@ -293,60 +304,6 @@ private fun TarjetaServidor(nombre: String, region: String, trae: String, estado
     }
 }
 
-@Composable
-fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
-    val todas by m.categorias(tipo).collectAsStateWithLifecycle()
-    val cats = remember(todas) { todas.filter { !it.deporte && it.seccion.isEmpty() } } // las demás van en su sección
-    val elegida by m.elegida(tipo).collectAsStateWithLifecycle()
-    val favs by m.favoritos(tipo).collectAsStateWithLifecycle()
-    val vista by m.vista.collectAsStateWithLifecycle()
-    val items = m.items(tipo).collectAsLazyPagingItems()
-    val rejilla = rememberLazyGridState()
-    var menu by remember { mutableStateOf(false) }
-    val nombre = when (elegida) { null -> "Todas"; FAVORITOS -> "Favoritos"; else -> cats.firstOrNull { it.cat == elegida }?.titulo ?: "Todas" }
-    // Si se vuelve a bloquear, no se queda abierta una categoría escondida.
-    LaunchedEffect(vista.todo, cats) { if (!vista.todo && cats.any { it.cat == elegida && it.bloqueada }) m.elegida(tipo).value = null }
-    // O si se escondió desde el panel mientras estaba abierta.
-    LaunchedEffect(cats, elegida) { if (cats.isNotEmpty() && elegida != null && elegida != FAVORITOS && cats.none { it.cat == elegida }) m.elegida(tipo).value = null }
-    var previa by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(elegida) }
-    LaunchedEffect(elegida) { if (previa != elegida) { previa = elegida; rejilla.scrollToItem(0) } }
-
-    val elegir: (String?, Boolean) -> Unit = { c, bloqueada ->
-        val poner = { m.elegida(tipo).value = c; menu = false }
-        if (bloqueada && !vista.todo) { menu = false; m.conPin("Categoría bloqueada") { poner() } } else poner()
-    }
-    val listaCats: @Composable (Modifier) -> Unit = { mod ->
-        LazyColumn(mod, contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item { Opcion("Todas", elegida == null, icono = Icons.Default.Apps) { elegir(null, false) } }
-            item { Opcion("Favoritos", elegida == FAVORITOS, icono = Icons.Default.Favorite) { elegir(FAVORITOS, false) } }
-            items(cats, { it.cat }) { c -> Opcion(c.titulo, elegida == c.cat, icono = if (c.bloqueada && !vista.todo) Icons.Default.Lock else null) { elegir(c.cat, c.bloqueada) } }
-        }
-    }
-    val canal = tipo == Tipo.VIVO
-    Row(Modifier.fillMaxSize()) {
-        if (ancha) listaCats(Modifier.width(230.dp).fillMaxHeight())
-        Column(Modifier.weight(1f)) {
-            if (!ancha) Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 4.dp).pulsable(CircleShape, 1f) { menu = true }.background(Superficie).padding(20.dp, 15.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(nombre, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Icons.Default.ExpandMore, "Cambiar categoría", tint = Turquesa)
-            }
-            val fav = elegida == FAVORITOS
-            val total = if (fav) favs.size else items.itemCount
-            if (total == 0) Vacio(if (fav) Icons.Default.FavoriteBorder else Icons.Default.Inbox, if (fav) "Mantén presionada una tarjeta para añadirla a favoritos." else "No hay nada en esta categoría.")
-            else LazyVerticalGrid(
-                GridCells.Adaptive(if (canal) (if (ancha) 170.dp else 150.dp) else if (ancha) 135.dp else 105.dp), Modifier.fillMaxSize(), rejilla,
-                contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(total) { n ->
-                    val i = if (fav) favs.getOrNull(n) else items[n]
-                    if (i == null) Tarjeta("", "", canal) {}
-                    else key(i.ext) { Tarjeta(i.nombre, i.logo, canal, Modifier.recordar(m, "lista${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) } }
-                }
-            }
-        }
-    }
-    if (menu) Ventana({ menu = false }, 420.dp) { Text("Categorías", style = MaterialTheme.typography.titleLarge); listaCats(Modifier.fillMaxWidth().heightIn(max = 520.dp)) }
-}
-
 /** Todo lo deportivo del servidor en uso, con un filtro por deporte. */
 @Composable
 fun PantallaDeportes(m: Modelo, ancha: Boolean) {
@@ -362,11 +319,12 @@ fun PantallaDeportes(m: Modelo, ancha: Boolean) {
     LaunchedEffect(cual) { if (previo != cual) { previo = cual; rejilla.scrollToItem(0) } }
     val canal = cual != REPETICIONES
     Column(Modifier.fillMaxSize()) {
-        Text("Deportes", Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (!ancha) Text("Deportes", Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (conteos.isNotEmpty()) LazyRow(contentPadding = PaddingValues(20.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtros, { it.first }) { (k, t, n) -> FiltroChip(t, n, k == cual) { m.deporte.value = k } }
+            items(filtros, { it.first }) { (k, t, n) -> Pildora("$t  ${"%,d".format(n)}", k == cual) { m.deporte.value = k } }
         }
         if (items.itemCount == 0) Vacio(Icons.Default.SportsBasketball, "No encontré deportes en este servidor. Prueba con otro.")
+        else if (canal) key(cual) { Canales(m, items.itemCount, items.peek(0), ancha, "deportes", rejilla) { items[it] } }
         else LazyVerticalGrid(
             GridCells.Adaptive(if (canal) (if (ancha) 170.dp else 150.dp) else if (ancha) 135.dp else 105.dp), Modifier.fillMaxSize(), rejilla,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -440,14 +398,15 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
                     if (i.logo.isNotBlank()) AsyncImage(i.logo, null, Modifier.width(if (ancha) 190.dp else 110.dp).aspectRatio(2f / 3).clip(RoundedCornerShape(12.dp)).background(Alta), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                         Text(i.nombre, style = if (ancha) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        val datos = listOfNotNull(ficha.anio.ifBlank { null }, ficha.nota.takeIf { it.isNotBlank() && it.toFloatOrNull() != 0f }?.let { "★ $it" }, ficha.genero.ifBlank { null })
+                        val datos = listOfNotNull(ficha.anio.ifBlank { null }, ficha.duracion.takeIf { it > 0 }?.let(::duracion), ficha.tmdb.ifEmpty { ficha.nota }.takeIf { it.isNotBlank() && it.toFloatOrNull() != 0f }?.let { "★ $it" }, ficha.genero.ifBlank { null })
                         if (datos.isNotEmpty()) Text(datos.joinToString("  ·  "), color = Claro, style = MaterialTheme.typography.bodyMedium)
                         if (ancha) Resumen(ficha)
+                        if (ancha) BotonTrailer(ficha)
                         if (ancha) Acciones(m, i, serie, listo, previo, ultimo, fav, foco, ver, eps)
                     }
                 }
             }
-            if (!ancha) { item { Acciones(m, i, serie, listo, previo, ultimo, fav, foco, ver, eps) }; item { Resumen(ficha) } }
+            if (!ancha) { item { Acciones(m, i, serie, listo, previo, ultimo, fav, foco, ver, eps) }; if (ficha.trailer.isNotEmpty()) item { BotonTrailer(ficha) }; item { Resumen(ficha) } }
             if (serie) {
                 when {
                     error != null -> item { Text(error!!, color = Coral); Spacer(Modifier.height(8.dp)); Boton("Reintentar", Modifier.focusRequester(foco)) { error = null } }
@@ -467,6 +426,16 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
                 }
             }
         }
+    }
+}
+
+/** El tráiler en grande y con sonido. */
+@Composable
+private fun BotonTrailer(f: Ficha) {
+    var ver by remember { mutableStateOf(false) }
+    if (f.trailer.isNotEmpty()) Boton("Ver tráiler", icono = Icons.Default.Theaters, principal = false) { ver = true }
+    if (ver) androidx.compose.ui.window.Dialog({ ver = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Trailer(f.trailer, true, Modifier.fillMaxWidth(0.94f).widthIn(max = 860.dp).aspectRatio(16f / 9), {}) { ver = false }
     }
 }
 

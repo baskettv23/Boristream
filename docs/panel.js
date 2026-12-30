@@ -56,7 +56,7 @@ async function empaquetar(d, codigo) {
     const k = await llaveDe(p.codigo, sal), cerrado = !p.activo || vencio(p.vence);
     // Lo vencido, apagado o no asignado no se manda: ni con el código se puede sacar.
     const l = cerrado ? [] : d.servidores.filter(s => s.activo && !vencio(s.vence) && (!p.servidores || p.servidores.includes(s.id)));
-    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima, eventos: cerrado ? [] : eventos,
+    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima, tmdb: cerrado ? "" : d.tmdb, eventos: cerrado ? [] : eventos,
       secciones: d.secciones.filter(x => l.some(s => usaSeccion(s, x.id))),
       servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence, cats }) => ({ id, nombre, region, xtream, url, usuario, clave, vence, ...compacto(cats) })) }, k));
   }
@@ -99,6 +99,7 @@ const palabras = l => Array.isArray(l) ? l.filter(x => typeof x === "string") : 
 const listaCats = d => Object.fromEntries(TIPOS.map(t => [t, (Array.isArray(d && d[t]) ? d[t] : []).filter(c => Array.isArray(c) && typeof c[0] === "string").map(c => [c[0], texto(c[1]) || c[0]])]));
 // a = arriba, x = escondidas, n = nombres, s = a dónde van: "d" a Deportes, "n" nunca a Deportes, o el id de una sección
 const arreglo = (d, ids = []) => Object.fromEntries(TIPOS.map(t => { const c = d && d[t] || {}; return [t, { a: palabras(c.a), x: palabras(c.x), n: Object.fromEntries(Object.entries(c.n || {}).filter(e => texto(e[1]))), s: Object.fromEntries(Object.entries(c.s || {}).filter(e => ["d", "n", ...ids].includes(e[1]))) }]; }));
+const llaveTmdb = t => /^([0-9a-f]{32}|eyJ[\w.-]{60,})$/i.test(t.trim()) ? t.trim() : "";
 function normal(d) { // acepta la lista simple que exporta la app y el formato del panel
   const l = Array.isArray(d) ? d : Array.isArray(d && d.servidores) ? d.servidores : [];
   const secciones = (Array.isArray(d && d.secciones) ? d.secciones : []).filter(x => x && texto(x.id) && texto(x.nombre)).map(x => ({ id: x.id, nombre: x.nombre, icono: x.icono in ICONOS ? x.icono : "estrella" }));
@@ -112,7 +113,7 @@ function normal(d) { // acepta la lista simple que exporta la app y el formato d
   // Los colores de fábrica de antes pasan a los nuevos, igual que hace la app.
   const viejo = Array.isArray(d && d.tema) && d.tema.join().toUpperCase() === "#0B1026,#151C3D,#222B57,#1FD8C5,#FF6F61";
   const tema = !viejo && Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Puerto Rico"];
-  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones };
+  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones, tmdb: llaveTmdb(texto(d && d.tmdb)) };
 }
 function desdeM3u(t) {
   try {
@@ -230,7 +231,7 @@ $("f-entrar").onsubmit = async e => {
     const a = t ? await desempaquetar(t, c) : { datos: null, viejo: false };
     llave = k; codigo = c; sha = f.sha; datos = normal(a.datos); guardado = JSON.stringify(datos); codigoCambio = !t;
     if (!$("zona-llave").hidden) escribirGuardada($("recordar").checked ? await cerrar(k, c) : null);
-    $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
+    $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
     if (a.viejo) { // el código que ya tiene la gente sigue sirviendo, pero deja de abrir el panel
       if (!datos.personas.length) datos.personas.push({ id: id(), nombre: "Todos", codigo: c, vence: "", activo: true, servidores: null });
       estrenar("Desde ahora cada persona tiene su código y el panel tiene el tuyo. El código que ya repartiste sigue sirviendo en la app, con el nombre \"Todos\". Para que el cambio quede hecho, toca Guardar cambios.");
@@ -471,7 +472,7 @@ function diferencia(a) {
   if (c.length) r.push("Vuelve el código anterior de: " + n(c));
   return `${a.servidores.length} servidores y ${a.personas.length} personas. ` + (r.length ? r.join(". ") + "." : JSON.stringify(a) === JSON.stringify(datos) ? "Es igual a lo que tienes." : "Tiene lo mismo, con otros ajustes.");
 }
-function volver(a) { datos = a; $("aviso").value = datos.aviso; $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
+function volver(a) { datos = a; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
 
 // versión mínima
 let nueva = null;
@@ -531,6 +532,7 @@ $("p-borrar").onclick = () => { const p = persona; $("d-persona").close(); pregu
 
 // aviso y código
 $("aviso").oninput = () => { datos.aviso = $("aviso").value.trim(); barra(); };
+$("tmdb").oninput = () => { const v = $("tmdb").value.trim(); datos.tmdb = llaveTmdb(v); $("error-tmdb").textContent = v && !datos.tmdb ? "Esa no parece una llave de TMDB. Tiene 32 letras y números." : ""; barra(); };
 $("mostrar").onclick = () => { const v = $("mostrar").textContent === "Mostrar"; $("ver-codigo").textContent = v ? codigo : "••••-••••-••••"; $("mostrar").textContent = v ? "Ocultar" : "Mostrar"; };
 $("copiar").onclick = () => copiarEn($("copiar"), codigo, () => { $("ver-codigo").textContent = codigo; $("mostrar").textContent = "Ocultar"; });
 $("cambiar").onclick = () => preguntar("¿Cambiar tu código?", "Es el que abre este panel. A tu gente no le cambia nada.", "Cambiar", () => estrenar("Empieza a servir cuando toques Guardar cambios."));

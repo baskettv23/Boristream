@@ -22,6 +22,16 @@ VIVO = [dict(num=i, name=f"Canal Prueba {i}", stream_type="live", stream_id=i, s
 VIVO[2499]["name"] = "NBA TV"; VIVO[2498]["name"] = "ESPN PR"  # uno en Deportes y otro en Noticias
 PELI = [dict(name=f"Película {i}", stream_id=i, stream_icon=img(i), rating=7.5, category_id=str(i % 3 + 1), added=str(1700000000 + i), container_extension="wmv" if i == 119 else "mp4") for i in range(1, 121)]
 SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category_id="1", last_modified="1700000000") for i in range(1, 21)]
+import base64
+B64 = lambda t: base64.b64encode(t.encode()).decode()
+VIDEO = "aqz-KE-bpKQ"  # Big Buck Bunny, de la Fundación Blender
+def tmdb(ruta, q):
+    if q.get("api_key") != ["ab" * 16]: return {}
+    if ruta.startswith("trending/movie"): return dict(results=[dict(title=f"Película {i}") for i in (9, 6, 3, 12, 15, 18, 21)])
+    if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n)] if n[-1].isdigit() else [])
+    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, vote_average=6.9,
+        videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=VIDEO)]))
+    return {}
 def api(q):
     a = q.get("action", [""])[0]
     if q.get("username") != ["prueba"] or q.get("password") != ["clave123"]: return {"user_info": {"auth": 0}}
@@ -29,6 +39,7 @@ def api(q):
         "get_live_categories": cat("Noticias", "Deportes", "Adultos XXX"), "get_live_streams": VIVO,
         "get_vod_categories": cat("Acción", "Comedia", "Adultos +18"), "get_vod_streams": PELI,
         "get_series_categories": cat("Drama"), "get_series": SERIE,
+        "get_short_epg": {"epg_listings": [dict(title=B64("Caso cerrado"), start_timestamp=str(int(time.time()) - 1500), stop_timestamp=str(int(time.time()) + 1800)), dict(title=B64("Las noticias"), start_timestamp=str(int(time.time()) + 1800), stop_timestamp=str(int(time.time()) + 5400))]},
         "get_vod_info": {"info": {"plot": "Una historia inventada para probar la ficha.", "genre": "Acción", "releasedate": "2026-01-02", "rating": "7.5", "cast": "Actriz Uno, Actor Dos", "backdrop_path": [img(5)]}},
         "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 5)] for t in (1, 2)}},
     }.get(a, [])
@@ -46,7 +57,7 @@ def repo(n):
     def d(k, x): iv = os.urandom(12); return base64.b64encode(iv + AESGCM(k).encrypt(iv, json.dumps(x).encode(), None)).decode()
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
     vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
-    persona = dict(nombre="Ana", vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
+    persona = dict(nombre="Ana", tmdb="ab" * 16, vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
         eventos=[dict(id="e1", titulo="Pelea de prueba", detalle="Desde San Juan", inicio=int(time.time() * 1000) - 600000, fin=int(time.time() * 1000) + 9000000, canal="NBA TV"),
             dict(id="e2", titulo="Juego de mañana", detalle="", inicio=int(time.time() * 1000) + 95400000, fin=int(time.time() * 1000) + 99900000, canal="Canal Prueba 4")] if len(QUITADO) == 1 else [],
         secciones=[dict(id="sec1", nombre="Mi mezcla", icono="novelas")] if len(QUITADO) == 1 else [],
@@ -60,6 +71,7 @@ class S(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/player_api.php": return self.dar(json.dumps(api(parse_qs(u.query))).encode(), "application/json")
+        if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
         if u.path == "/quitar": QUITADO.append(1); return self.dar(b"ok", "text/plain")
         if u.path.startswith("/repo/"): return self.dar(repo(u.path[6:]).encode(), "text/plain")
         if u.path in ("/mundo.m3u", "/es.m3u", "/mx.m3u", "/us.m3u", "/pr.m3u"): return self.dar(lista(u.path[1:-4].upper(), 1500 if "mundo" in u.path else 25).encode(), "text/plain")

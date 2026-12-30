@@ -24,11 +24,16 @@ import java.security.MessageDigest
 data class Integrado(val aviso: String?, val paquete: Paquete?)
 data class Estado(val bien: Boolean, val texto: String)
 data class Servidor(val nombre: String, val tipo: String, val url: String, val region: String = "", val abierto: Boolean = false)
-data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "")
+data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "",
+    /** Id de YouTube. */ val trailer: String = "", /** Imagen con el título dibujado. */ val titulo: String = "", val duracion: Int = 0, val tmdb: String = "")
+/** Lo que dan en un canal; momentos en milisegundos. */
+data class Programa(val titulo: String, val inicio: Long, val fin: Long)
 
 class Repositorio(base: Base, private val http: OkHttpClient) {
     val datos = base.datos()
     private val turno = Mutex()
+    /** Llave de TMDB que mandó el panel; vacía si no hay. */
+    @Volatile var llaveTmdb = ""
 
     fun acceso(c: Cuenta): Acceso = try {
         JsonParser.parseString(Cifrado.abrir(c.secreto)).asJsonObject.let { Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")) }
@@ -216,16 +221,53 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
 
     suspend fun ficha(i: Item): Ficha = withContext(Dispatchers.IO) {
         val c = datos.cuenta(i.cuenta)
-        if (c == null || !c.xtream) return@withContext Ficha(nota = i.nota)
+        if (c == null || !c.xtream) return@withContext completar(Ficha(nota = i.nota), i, null)
         val info = pedir(Xtream.api(acceso(c), "get_vod_info", "vod_id" to i.ext)).use { Xtream.leer(it.body!!.charStream()) }
-        aFicha(info?.get("info").obj(), i)
+        info?.get("info").obj().let { completar(aFicha(it, i), i, it) }
     }
 
     suspend fun serie(i: Item): Pair<Ficha, List<Episodio>> = withContext(Dispatchers.IO) {
         val c = datos.cuenta(i.cuenta) ?: return@withContext Ficha() to emptyList()
-        if (!c.xtream) return@withContext Ficha() to datos.episodios(i.cuenta, i.ext)
+        if (!c.xtream) return@withContext completar(Ficha(), i, null) to datos.episodios(i.cuenta, i.ext)
         val r = pedir(Xtream.api(acceso(c), "get_series_info", "series_id" to i.ext)).use { Xtream.leer(it.body!!.charStream()) }
-        aFicha(r?.get("info").obj(), i) to Xtream.episodios(r, i.cuenta, i.ext)
+        r?.get("info").obj().let { completar(aFicha(it, i), i, it) } to Xtream.episodios(r, i.cuenta, i.ext)
+    }
+
+    private fun completar(f: Ficha, i: Item, info: JsonObject?): Ficha = if (llaveTmdb.isEmpty()) f else try {
+        Tmdb(http, llaveTmdb).completar(f, i.nombre, i.tipo == Tipo.SERIE, info.txt("tmdb_id").ifEmpty { info.txt("tmdb") })
+    } catch (e: Exception) { f }
+
+    /** Los diez de moda que haya en el servidor o, sin TMDB, los mejor valorados. El título dice cuál de los dos es. */
+    suspend fun diez(cuenta: Long, tipo: String, todo: Boolean): Pair<String, List<Item>> = withContext(Dispatchers.IO) {
+        if (llaveTmdb.isNotEmpty()) try {
+            val l = Tmdb(http, llaveTmdb).deModa(tipo == Tipo.SERIE).mapNotNull { t ->
+                val q = t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                datos.buscar(cuenta, tipo, q, todo).firstOrNull { Tmdb.simple(Tmdb.titulo(it.nombre).first) == Tmdb.simple(t) }
+            }.distinctBy { it.ext }.take(10)
+            if (l.size >= 5) return@withContext "De moda esta semana" to l
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { /* sin internet o sin permiso */ }
+        "Mejor valoradas" to datos.valoradas(cuenta, tipo, todo)
+    }
+
+    /** Lo que dan ahora y después. Solo en cuentas Xtream que tengan guía. */
+    suspend fun guia(i: Item): List<Programa> = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(i.cuenta)
+        if (c == null || !c.xtream) return@withContext emptyList()
+        val r = pedir(Xtream.api(acceso(c), "get_short_epg", "stream_id" to i.ext, "limit" to "4")).use { Xtream.leer(it.body!!.charStream()) }
+        Xtream.guia(r, System.currentTimeMillis())
+    }
+
+    private val libres = HashMap<Long, Pair<Long, Boolean>>()
+    /** Una vista previa ocupa una pantalla de la cuenta: solo se abre si sobra alguna. */
+    suspend fun sobraPantalla(cuenta: Long): Boolean = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(cuenta) ?: return@withContext false
+        if (!c.xtream) return@withContext true
+        val ahora = System.currentTimeMillis()
+        // Mientras se pasa de un canal a otro, la pantalla que cuenta el servidor es la nuestra.
+        libres[cuenta]?.let { (t, si) -> if (ahora - t < 45_000) { if (si) libres[cuenta] = ahora to true; return@withContext si } }
+        val si = try { val (usa, hay) = pantallas(autorizar(acceso(c))); hay == 0 || usa < hay } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+        libres[cuenta] = ahora to si
+        si
     }
 
     private fun aFicha(o: JsonObject?, i: Item): Ficha {
@@ -237,6 +279,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             sinopsis = o.txt("plot").ifEmpty { o.txt("description") }, genero = o.txt("genre"),
             anio = (o.txt("releasedate") + o.txt("releaseDate") + o.txt("release_date")).take(4),
             nota = o.txt("rating").ifEmpty { i.nota }, reparto = o.txt("cast").ifEmpty { o.txt("actors") }, fondo = fondo,
+            trailer = Tmdb.video(o.txt("youtube_trailer").ifEmpty { o.txt("trailer") }), duracion = (o.txt("duration_secs").toIntOrNull() ?: 0) / 60,
         )
     }
 

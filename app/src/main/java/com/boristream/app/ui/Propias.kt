@@ -44,11 +44,7 @@ fun iconoPropio(k: String): ImageVector = when (k) {
 }
 
 @Composable
-fun FiltroChip(t: String, n: Int, si: Boolean, alPulsar: () -> Unit) =
-    Row(Modifier.heightIn(min = 44.dp).pulsable(CircleShape) { alPulsar() }.background(if (si) BanderaRojo else Superficie).padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(t, color = if (si) Color.White else Claro, fontWeight = FontWeight.Medium, maxLines = 1); Spacer(Modifier.width(8.dp))
-        Text("%,d".format(n), color = if (si) Color.White else Suave, style = MaterialTheme.typography.labelMedium)
-    }
+fun FiltroChip(t: String, n: Int, si: Boolean, alPulsar: () -> Unit) = Pildora("$t  ${"%,d".format(n)}", si, alPulsar = alPulsar)
 
 /** Eventos del panel, con cuenta regresiva hasta que empiezan. Al terminar se quitan solos. */
 @Composable
@@ -153,6 +149,7 @@ fun PantallaPropia(m: Modelo, ancha: Boolean) {
             }
         }
         if (items.itemCount == 0) Vacio(iconoPropio(extras.secciones.firstOrNull { it.id == corte.seccion }?.icono.orEmpty()), "Todavía no hay nada aquí. Si acabas de entrar, espera a que carguen tus servidores.")
+        else if (canal) key(corte) { Canales(m, items.itemCount, items.peek(0), ancha, "propia", rejilla) { items[it] } }
         else LazyVerticalGrid(
             GridCells.Adaptive(if (canal) (if (ancha) 170.dp else 150.dp) else if (ancha) 135.dp else 105.dp), Modifier.fillMaxSize(), rejilla,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),

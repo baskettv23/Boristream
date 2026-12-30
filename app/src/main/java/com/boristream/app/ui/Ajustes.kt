@@ -81,6 +81,11 @@ fun PantallaAjustes(m: Modelo) {
         item { Opcion("Canales en formato TS", formato == "ts", icono = Icons.Default.LiveTv, detalle = "Solo cuentas Xtream") { m.ajustes.ponerFormato("ts") } }
         item { Opcion("Canales en formato HLS", formato == "m3u8", icono = Icons.Default.LiveTv, detalle = "Prueba este si los canales se cortan") { m.ajustes.ponerFormato("m3u8") } }
 
+        item { Titulo("Vistas previas") }
+        val previas = listOf(Triple(1, "Sin sonido", "Canales y tráilers en movimiento, callados"), Triple(2, "Con sonido", "Suenan al quedarte en uno"), Triple(0, "Apagadas", "Gasta menos internet y no ocupa pantallas de tu cuenta"))
+        items(previas, { "previa${it.first}" }) { (n, t, d2) -> Opcion(t, m.ajustes.previas.collectAsStateWithLifecycle().value == n, icono = Icons.Default.Theaters, detalle = d2) { m.ajustes.ponerPrevias(n) } }
+        if (m.usaTmdb) item { Text("Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.", Modifier.padding(14.dp, 6.dp), color = Suave, style = MaterialTheme.typography.bodySmall) }
+
         item { Titulo("Aplicación") }
         val v = m.version
         if (v != null) item { Opcion(m.avance?.let { "Descargando ${(it * 100).toInt()} %" } ?: "Instalar la versión ${v.nombre}", true, icono = Icons.Default.SystemUpdate, detalle = v.notas.take(200)) { m.instalar(v) } }

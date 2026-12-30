@@ -44,6 +44,15 @@ class Ajustes(c: Context) {
         get() = try { p.getString("codigo", null)?.let { com.boristream.app.datos.Cifrado.abrir(it) }.orEmpty() } catch (e: Exception) { "" }
         set(v) { p.edit().apply { if (v.isEmpty()) remove("codigo") else putString("codigo", com.boristream.app.datos.Cifrado.cifrar(v)) }.apply() }
 
+    /** Llave de TMDB del panel, cifrada. */
+    var tmdb: String
+        get() = try { p.getString("tmdb", null)?.let { com.boristream.app.datos.Cifrado.abrir(it) }.orEmpty() } catch (e: Exception) { "" }
+        set(v) { p.edit().apply { if (v.isEmpty()) remove("tmdb") else putString("tmdb", com.boristream.app.datos.Cifrado.cifrar(v)) }.apply() }
+
+    /** Vistas previas de canales y tráilers: 0 apagadas, 1 sin sonido, 2 con sonido. */
+    val previas = MutableStateFlow(p.getInt("previas", 1))
+    fun ponerPrevias(n: Int) { previas.value = n; p.edit().putInt("previas", n).apply() }
+
     fun activar(id: Long) { activa.value = id; p.edit().putLong("activa", id).apply() }
     fun ponerFormato(f: String) { formatoVivo.value = f; p.edit().putString("vivo", f).apply() }
     fun ponerVlc(si: Boolean) { primeroVlc.value = si; p.edit().putBoolean("vlc", si).apply() }

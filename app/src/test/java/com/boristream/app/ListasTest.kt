@@ -119,6 +119,26 @@ class ListasTest {
         for (r in listOf("", "roto", "[]", "{}", """{"eventos":3,"secciones":[1,{"id":"a"}]}""", """{"eventos":[{"titulo":"x","inicio":5,"fin":2}]}""")) assertEquals(r, Extras(), Extras.leer(r))
     }
 
+    @Test fun peliculasYTrailers() {
+        assertEquals("ab".repeat(16), abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!.tmdb); assertEquals("", abrir(recurso("panel.txt"), "CCCC-3333-DDDD")!!.tmdb)
+        assertEquals("Mi Peli" to "2018", Tmdb.titulo("ES - Mi Peli (2018) 4K")); assertEquals("Mi Peli" to "2018", Tmdb.titulo("Mi Peli 2018")); assertEquals("1917" to "", Tmdb.titulo("1917"))
+        assertEquals("Blade Runner 2049" to "2017", Tmdb.titulo("Blade Runner 2049 (2017) [LATINO]")); assertEquals("Up" to "", Tmdb.titulo("Up"))
+        for (x in listOf("aqz-KE-bpKQ", "https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3", "https://youtu.be/aqz-KE-bpKQ")) assertEquals("aqz-KE-bpKQ", Tmdb.video(x))
+        for (x in listOf("", "no", "https://vimeo.com/123", "');alert(1)//")) assertEquals("", Tmdb.video(x))
+    }
+
+    @Test fun paises() {
+        assertEquals("PR", Paises.codigo("PR | Wapa")); assertEquals("PR", Paises.codigo("|PR| WAPA")); assertEquals("US", Paises.codigo("USA: ESPN")); assertEquals("MX", Paises.codigo("mx - Azteca")); assertEquals("DO", Paises.codigo("RD | Color Visión"))
+        for (x in listOf("Wapa", "HD | Uno", "Es-Tv", "PRTV", "")) assertEquals(x, "", Paises.codigo(x))
+    }
+
+    @Test fun guiaDelCanal() {
+        fun b(t: String) = java.util.Base64.getEncoder().encodeToString(t.toByteArray())
+        val o = Xtream.leer("""{"epg_listings":[{"title":"${b("Después ñ")}","start_timestamp":"200","stop_timestamp":"300"},{"title":"${b("Caso")}","start_timestamp":"100","stop_timestamp":"200"},{"title":"${b("Viejo")}","start_timestamp":"1","stop_timestamp":"100"},{"title":"x"}]}""".reader())
+        assertEquals(listOf(Programa("Caso", 100_000, 200_000), Programa("Después ñ", 200_000, 300_000)), Xtream.guia(o, 150_000))
+        assertTrue(Xtream.guia(null, 0).isEmpty()); assertTrue(Xtream.guia(Xtream.leer("""{"epg_listings":{}}""".reader()), 0).isEmpty())
+    }
+
     @Test fun cuentaRegresiva() {
         fun f(s: Long) = Extras.falta(s * 1000).joinToString(" ") { "${it.first} ${it.second}" }
         assertEquals("2 días 3 h", f(2 * 86_400 + 3 * 3600 + 4 * 60 + 9)); assertEquals("1 día 0 h", f(86_400)); assertEquals("23 h 59 min", f(86_399))

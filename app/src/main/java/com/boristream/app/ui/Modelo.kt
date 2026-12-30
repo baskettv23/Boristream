@@ -38,6 +38,9 @@ data class Filtro(val vista: Vista, val tipo: String, val cat: String?)
 /** Filtro de Deportes para las categorías deportivas de películas: eventos y repeticiones. */
 const val REPETICIONES = "rep"
 const val FAVORITOS = "\u0000fav"
+/** Todo en una sola cuadrícula; en películas y series, sin elegir nada salen las filas. */
+const val TODAS = "\u0000todas"
+const val PAIS = "\u0000pais:"
 
 @OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class Modelo(a: Application) : AndroidViewModel(a) {
@@ -83,10 +86,51 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     fun items(tipo: String) = paginas.getOrPut(tipo) {
         combine(vista, elegida(tipo)) { v, c -> Filtro(v, tipo, c) }.distinctUntilChanged().flatMapLatest { f ->
             Pager(PagingConfig(60, enablePlaceholders = true, jumpThreshold = 300)) {
-                if (f.cat == null) d.todos(f.vista.cuenta, tipo, f.vista.todo) else d.deCategoria(f.vista.cuenta, tipo, f.cat, f.vista.todo)
+                if (f.cat == null || f.cat == TODAS) d.todos(f.vista.cuenta, tipo, f.vista.todo)
+                else if (f.cat.startsWith(PAIS)) f.cat.removePrefix(PAIS).let { p -> d.dePais(f.vista.cuenta, p, categorias(Tipo.VIVO).value.filter { Paises.codigo(it.nombre) == p }.map { it.cat }.take(900), f.vista.todo) }
+                else d.deCategoria(f.vista.cuenta, tipo, f.cat, f.vista.todo)
             }.flow
         }.cachedIn(viewModelScope)
     }
+
+    /** Países que hay en el servidor: Puerto Rico primero y luego los que más canales tienen. */
+    val paises: StateFlow<List<String>> = combine(lista { d.paises(it.cuenta, it.todo) }, categorias(Tipo.VIVO)) { l, c ->
+        val n = HashMap<String, Int>()
+        l.forEach { if (it.codigo in Paises.nombres) n.merge(it.codigo, it.total, Int::plus) }
+        c.forEach { x -> Paises.codigo(x.nombre).takeIf { it.isNotEmpty() }?.let { n.merge(it, 30, Int::plus) } }
+        n.entries.sortedWith(compareBy({ it.key != "PR" }, { -it.value })).map { it.key }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // ---- filas de películas y series ----
+    private val vistos = mapOf(Tipo.PELI to Tipo.PELI, Tipo.SERIE to Tipo.EPISODIO).mapValues { (t, o) -> lista { d.vistos(it.cuenta, t, o, it.todo) } }
+    fun vistos(tipo: String) = vistos.getValue(tipo)
+    private val filas = HashMap<String, List<Item>>()
+    private fun claveFila(c: Categoria) = "${c.cuenta}|${c.tipo}|${c.cat}|${vista.value.todo}|${cuenta.value?.sincronizada}"
+    fun filaLista(c: Categoria): List<Item>? = filas[claveFila(c)]
+    suspend fun fila(c: Categoria): List<Item> = claveFila(c).let { k -> filas[k] ?: d.primeros(c.cuenta, c.tipo, c.cat, vista.value.todo).also { filas[k] = it } }
+    private val dieces = HashMap<String, Pair<String, List<Item>>>()
+    suspend fun diez(tipo: String, v: Vista): Pair<String, List<Item>> = "$tipo|$v|${cuenta.value?.sincronizada}|${repo.llaveTmdb.isNotEmpty()}".let { k ->
+        dieces[k] ?: try { repo.diez(v.cuenta, tipo, v.todo).also { dieces[k] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { "" to emptyList() }
+    }
+
+    // ---- vistas previas ----
+    private val fichasListas = HashMap<Long, Ficha>()
+    fun fichaLista(i: Item) = fichasListas[i.id]
+    suspend fun fichaRapida(i: Item): Ficha? = fichasListas[i.id] ?: try {
+        (if (i.tipo == Tipo.SERIE) repo.serie(i).first else repo.ficha(i)).also { if (fichasListas.size > 300) fichasListas.clear(); fichasListas[i.id] = it }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    private val guias = HashMap<Long, Pair<Long, List<Programa>>>()
+    suspend fun guia(i: Item): List<Programa> {
+        val ahora = System.currentTimeMillis()
+        guias[i.id]?.let { (t, l) -> if (ahora - t < 600_000 && (l.isEmpty() || l[0].fin > ahora)) return l }
+        return try { repo.guia(i).also { guias[i.id] = ahora to it } } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    }
+    val usaTmdb get() = repo.llaveTmdb.isNotEmpty()
+    suspend fun sobraPantalla(cuenta: Long) = repo.sobraPantalla(cuenta)
+    suspend fun enlacesPrevia(i: Item): List<String> = try {
+        val f = app.formatoBueno[i.cuenta] ?: ajustes.formatoVivo.value
+        listOf(f, if (f == "ts") "m3u8" else "ts").map { repo.enlace(i.cuenta, i.tipo, i.ext, i.url, i.formato, it) }.distinct()
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
 
     // ---- deportes ----
     val deporte = MutableStateFlow("")
@@ -180,6 +224,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         if (seccion == Seccion.PROPIA && ajustes.extras.value.secciones.none { it.id == corte.value.seccion }) seccion = Seccion.INICIO
         r.paquete?.let {
             ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema); ajustes.ponerMinima(it.minima)
+            if (repo.llaveTmdb != it.tmdb) { ajustes.tmdb = it.tmdb; repo.llaveTmdb = it.tmdb; fichasListas.clear(); dieces.clear() }
             if (it.minima > BuildConfig.VERSION_CODE && version == null) versionCallada()
         }
     }
@@ -287,7 +332,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     fun desdeCero(i: Item) = viewModelScope.launch { d.quitarProgreso(i.cuenta, i.tipo, i.ext); ver(listOf(pase(i)), 0) }
     fun olvidar(p: Progreso) = viewModelScope.launch { d.quitarProgreso(p.cuenta, p.tipo, p.ext); aviso = "Quitado de Seguir viendo." }
-    suspend fun ficha(i: Item) = try { repo.ficha(i) } catch (e: CancellationException) { throw e } catch (e: Exception) { Ficha(nota = i.nota) }
+    suspend fun ficha(i: Item) = try { fichaLista(i) ?: repo.ficha(i) } catch (e: CancellationException) { throw e } catch (e: Exception) { Ficha(nota = i.nota) }
     suspend fun serie(i: Item) = repo.serie(i)
     suspend fun progreso(i: Item) = d.progreso(i.cuenta, i.tipo, i.ext)
     fun progresoSerie(i: Item) = d.progresoSerie(i.cuenta, i.ext)

@@ -19,6 +19,7 @@ android {
         versionName = "1.0.$numero"
         val emulador = project.hasProperty("emulador")
         buildConfigField("String", "REPO", if (emulador) "\"http://10.0.2.2:8099/repo/\"" else "\"https://raw.githubusercontent.com/baskettv23/Boristream/main/\"")
+        buildConfigField("String", "TMDB", if (emulador) "\"http://10.0.2.2:8099/tmdb/\"" else "\"https://api.themoviedb.org/3/\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             // Solo para probar en el emulador de GitHub Actions.

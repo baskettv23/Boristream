@@ -1,5 +1,6 @@
 package com.boristream.app.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -45,6 +46,32 @@ private val telas = mapOf(
     "Películas" to Tela(false, 0xFF3B1E6BL, 0xFF6A2C91L, 0xFFB03A8EL, 0xFFFF6F61L),
     "Infantil" to Tela(false, 0xFFFF6F61L, AMARILLO, 0xFF1FD8C5L, 0xFF5B7CFFL),
 )
+private const val CELESTE = 0xFF5BA7E0L
+private val otras = mapOf(
+    "Ecuador" to Tela(false, AMARILLO, AMARILLO, AZUL, ROJO), "Cuba" to Tela(false, AZUL, BLANCO, AZUL, BLANCO, AZUL), "Guatemala" to Tela(true, CELESTE, BLANCO, CELESTE),
+    "Honduras" to Tela(false, CELESTE, BLANCO, CELESTE), "El Salvador" to Tela(false, AZUL, BLANCO, AZUL), "Nicaragua" to Tela(false, AZUL, BLANCO, AZUL), "Panamá" to Tela(true, BLANCO, ROJO, AZUL),
+    "Bolivia" to Tela(false, ROJO, AMARILLO, VERDE), "Paraguay" to Tela(false, ROJO, BLANCO, AZUL), "Uruguay" to Tela(false, BLANCO, CELESTE, BLANCO, CELESTE, BLANCO),
+)
+
+/** Bandera redonda y simple del país, para canales y filtros. */
+@androidx.compose.runtime.Composable
+fun Bandera(codigo: String, lado: androidx.compose.ui.unit.Dp) {
+    val nombre = com.boristream.app.datos.Paises.nombres[codigo] ?: return
+    val t = telas[nombre] ?: otras[nombre] ?: return
+    androidx.compose.foundation.Canvas(Modifier.size(lado)) {
+        val r = size.minDimension / 2; val c = Offset(size.width / 2, size.height / 2)
+        clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }) {
+            val n = t.colores.size
+            t.colores.forEachIndexed { k, x -> if (t.vertical) drawRect(Color(x), Offset(size.width * k / n, 0f), Size(size.width / n + 1, size.height)) else drawRect(Color(x), Offset(0f, size.height * k / n), Size(size.width, size.height / n + 1)) }
+            if (codigo == "PR" || codigo == "CU") {
+                drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width * 0.62f, c.y); lineTo(0f, size.height); close() }, Color(if (codigo == "PR") AZUL else ROJO))
+                drawPath(estrella(Offset(size.width * 0.27f, c.y), r * 0.34f), Color(BLANCO))
+            }
+            if (codigo == "US") drawRect(Color(AZUL), Offset.Zero, Size(size.width * 0.52f, size.height * 0.56f))
+        }
+        drawCircle(Color(0x40000000), r - 0.5f, c, style = Stroke(1f))
+    }
+}
 private val propia = Tela(false, 0xFF2E6BE6L, 0xFF1746B0L, 0xFF0E2F7AL, 0xFFD81E34L)
 
 val REGIONES = listOf("Mundo") + telas.keys
@@ -136,6 +163,13 @@ fun Modifier.banderaPr(): Modifier = drawWithCache {
         franjas.forEachIndexed { k, p -> drawPath(p, if (k % 2 == 0) BanderaRojo else Color.White) }
         drawPath(triangulo, BanderaAzul); drawPath(star, Color.White); drawRect(luz)
     }
+}
+
+/** Luz azul de fondo en las pantallas grandes. */
+fun Modifier.resplandor(): Modifier = drawWithCache {
+    val a = Brush.radialGradient(listOf(Alta.copy(alpha = 0.75f), Color.Transparent), Offset(size.width * 0.86f, size.height * 0.2f), size.width * 0.55f)
+    val b = Brush.radialGradient(listOf(Alta.copy(alpha = 0.45f), Color.Transparent), Offset(size.width * 0.1f, size.height), size.width * 0.5f)
+    onDrawBehind { drawRect(a); drawRect(b) }
 }
 
 /** Estrella grande y tenue de fondo. */

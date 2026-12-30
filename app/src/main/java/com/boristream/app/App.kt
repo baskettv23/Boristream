@@ -32,7 +32,9 @@ class App : Application(), ImageLoaderFactory {
     /** Para guardar el progreso aunque se cierre la pantalla. */
     val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val ajustes by lazy { Ajustes(this) }
-    val repo by lazy { Repositorio(Base.crear(this), http) }
+    val repo by lazy { Repositorio(Base.crear(this), http).also { it.llaveTmdb = ajustes.tmdb } }
+    /** Formato que ya funcionó con cada servidor. */
+    val formatoBueno = java.util.concurrent.ConcurrentHashMap<Long, String>()
     val actualizador by lazy { Actualizador(this, http) }
 
     override fun onCreate() {

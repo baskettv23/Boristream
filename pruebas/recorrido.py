@@ -65,6 +65,9 @@ def avanza(motor):
     print("OK   " if a != b else "FALLA", "video en movimiento:", motor, flush=True)
     if a == b: fallos.append("video quieto: " + motor)
 
+def todas():
+    """Películas y series abren en filas; la cuadrícula completa está en la ventana de categorías."""
+    tocar("Todas las categorías"); time.sleep(1); tocar("Todas"); time.sleep(1.5)
 sh("am start -n com.boristream.app/.MainActivity")
 ver("6 servidores", 60, False); ver("España", 30); ver("6 servidores · 5 activos", 40); foto("integrados")
 tocar("España"); ver("ES Canal 1", 30); foto("servidor-espana"); tocar("ES Canal 1"); avanza("canal de servidor integrado"); servido("/live/prueba/clave123/1.ts")
@@ -78,8 +81,8 @@ nohay("+ Lista"); nohay("Añadir")
 tocar("Principal"); ver("2,500 canales", 90, False); nohay("+ Lista"); time.sleep(3); foto("inicio")
 sh("input swipe 500 1500 500 700 400"); time.sleep(2); foto("inicio-abajo"); sh("input swipe 500 700 500 1700 300"); time.sleep(1)
 tocar("TV"); ver("Canal Prueba 3"); nohay("Canal Prueba 1", True); foto("tv")
-tocar("Todas"); ver("Adultos XXX"); nohay("Deportes", True); foto("categorias"); tocar("Noticias"); ver("Canal Prueba 3")
-tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True); foto("deportes"); tocar("Baloncesto"); ver("NBA TV"); nohay("Canal Prueba 4", True); tocar("Cadenas deportivas"); ver("Canal Prueba 4"); tocar("Todo")
+tocar("Todas las categorías"); ver("Adultos XXX"); nohay("Deportes", True); foto("categorias"); tocar("Noticias"); ver("Canal Prueba 3")
+tocar("Deportes"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True); foto("deportes"); tocar("Baloncesto", exacto=False); ver("NBA TV"); nohay("Canal Prueba 4", True); tocar("Cadenas deportivas", exacto=False); ver("Canal Prueba 4"); tocar("Todo ", exacto=False)
 tocar("Canal Prueba 4", largo=True); ver("Añadido a favoritos.", 4)
 tocar("Canal Prueba 4"); avanza("canal con ExoPlayer"); foto("canal"); servido("/live/prueba/clave123/4.ts"); vivo()
 tecla(19); time.sleep(5); servido("/live/prueba/clave123/7.ts"); foto("zapping")
@@ -92,7 +95,7 @@ ver("Esta cuenta permite 1 pantalla a la vez", 45, False); foto("diagnostico")
 for _ in range(3):
     if buscar("Películas"): break
     tecla(4); time.sleep(1.5)
-tocar("Películas"); tocar("Película 1"); ver("Una historia inventada para probar la ficha."); foto("ficha")
+tocar("Películas"); ver("De moda esta semana", 25); foto("peliculas"); servido("/tmdb/trending/movie/week"); time.sleep(12); foto("peliculas-trailer"); todas(); tocar("Película 1"); ver("Después de una larga guerra", 15, False) or ver("Una historia inventada para probar la ficha."); foto("ficha"); tocar("Ver tráiler"); time.sleep(12); foto("ficha-trailer"); vivo(); tecla(4); time.sleep(1)
 tocar("Ver"); avanza("película con ExoPlayer"); time.sleep(9); foto("pelicula"); vivo()
 for _ in range(3):
     if buscar("Seguir en", False): break
@@ -104,7 +107,7 @@ for _ in range(3):
     if buscar("Favorito"): break
     tecla(4); time.sleep(1.5)
 tecla(4)
-tocar("Series"); tocar("Serie 1"); ver("1. Capítulo 1"); foto("serie"); tocar("Temporada 2"); tocar("2. Capítulo 2"); avanza("episodio"); servido("/series/prueba/clave123/202.mp4"); foto("episodio")
+tocar("Series"); todas(); tocar("Serie 1"); ver("1. Capítulo 1"); foto("serie"); tocar("Temporada 2"); tocar("2. Capítulo 2"); avanza("episodio"); servido("/series/prueba/clave123/202.mp4"); foto("episodio")
 time.sleep(6)
 for _ in range(3):
     if buscar("Seguir T2 E2"): break
@@ -117,10 +120,10 @@ for _ in range(3):
     if buscar("Crear PIN"): break
     sh("input swipe 500 1500 500 900 400"); time.sleep(1)
 tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 6)
-tocar("TV"); tocar("Noticias"); tocar("Todas"); ver("Canal Prueba 3"); nohay("Canal Prueba 2", True); foto("oculto")
-tocar("Todas"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
+tocar("TV"); todas(); ver("Canal Prueba 3"); nohay("Canal Prueba 2", True); foto("oculto")
+tocar("Todas las categorías"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
 # enlace M3U
-tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("40 canales", 40, False); foto("m3u"); tocar("Series"); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
+tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("40 canales", 40, False); foto("m3u"); tocar("Series"); todas(); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
 # varios servidores
 for _ in range(4):
     if buscar("Inicio"): break
@@ -143,11 +146,11 @@ for _ in range(4):
 tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); nohay("Privado", True); ver("Segundo"); foto("quitado")
 tocar("Segundo", largo=True); ver("Este servidor se quita desde el panel.", 4)
 # categorías arregladas en el panel, sin volver a cargar la lista
-tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.sleep(2); tocar("Todas"); ver("Para reír"); nohay("Acción", True); nohay("Comedia", True); foto("categorias-panel"); tocar("Para reír"); ver("Película 1"); nohay("Película 3", True)
+tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.sleep(2); tocar("Todas las categorías"); ver("Para reír"); nohay("Acción", True); nohay("Comedia", True); foto("categorias-panel"); tocar("Para reír"); ver("Película 1"); nohay("Película 3", True)
 # secciones propias y corrección de Deportes, sin volver a cargar la lista
 tocar("TV"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
 tocar("Deportes"); ver("ESPN PR"); nohay("NBA TV", True); nohay("Canal Prueba 4", True)
-tocar("Inicio"); ver("Pelea de prueba"); ver("En vivo ahora"); foto("evento"); tocar("Mi mezcla"); ver("Canal Prueba 3"); foto("seccion-propia"); tocar("Series"); ver("La Casa"); tocar("La Casa"); ver("2. La Casa S01E02"); tecla(4); time.sleep(1); ver("La Casa"); tecla(4); ver("Pelea de prueba")
+tocar("Inicio"); ver("Pelea de prueba"); ver("En vivo ahora"); foto("evento"); tocar("Mi mezcla"); ver("Canal Prueba 3"); foto("seccion-propia"); tocar("Series ", exacto=False); ver("La Casa"); tocar("La Casa"); ver("2. La Casa S01E02"); tecla(4); time.sleep(1); ver("La Casa"); tecla(4); ver("Pelea de prueba")
 tocar("Pelea de prueba"); avanza("canal del evento"); servido("/live/prueba/clave123/2500.")
 for _ in range(3):
     if buscar("Pelea de prueba"): break
@@ -159,8 +162,14 @@ for _ in range(3):
 tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ver("Copiadas. Pégalas en el panel, en Categorías.", 4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
-sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")
-tecla(61); tecla(22, 20, 20); time.sleep(1); foto("tv-servidores-foco"); tecla(23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(2); foto("tv-deportes"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
+sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
+# pósters que se abren con el foco y ponen el tráiler
+tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); tecla(20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
+x = esperar("Tráiler en la tarjeta", 25, False); print("AVISO el tráiler de YouTube", "sonó" if x else "no sonó en el emulador", flush=True); foto("tv-trailer"); vivo()
+tecla(22); time.sleep(3); foto("tv-poster-2"); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
+tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
+nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
+tocar("Cambiar servidor"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()
@@ -170,7 +179,7 @@ for _ in range(4):
 ver("TV en vivo"); foto("tv-regreso"); tecla(4); time.sleep(1); tecla(4); time.sleep(1); ver("¿Salir de Boristream?", 8); foto("tv-salir")
 # poner a la persona en pausa le quita todo
 urllib.request.urlopen("http://127.0.0.1:8099/quitar").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("Tu acceso está en pausa", 30, False); foto("tv-pausa"); vivo()
-urllib.request.urlopen("http://127.0.0.1:8099/quitar").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("Actualiza Boristream", 45); nohay("Servidores", True); foto("tv-obligada"); vivo()
+urllib.request.urlopen("http://127.0.0.1:8099/quitar").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("Actualiza Boristream", 45); nohay("TV en vivo", True); foto("tv-obligada"); vivo()
 sh("wm size reset"); sh("wm density reset")
 f = adb("logcat", "-d", "-b", "crash")
 if "com.boristream.app" in f: fallos.append("hubo un cierre inesperado"); print(f[-3000:])

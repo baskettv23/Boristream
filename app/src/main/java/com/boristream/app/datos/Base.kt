@@ -82,6 +82,7 @@ data class Progreso(
 
 data class ConteoDeporte(val tipo: String, val deporte: String, val total: Int)
 data class Trozo(val cuenta: Long, val tipo: String, val cat: String, val titulo: String, val total: Int)
+data class PorPais(val codigo: String, val total: Int)
 data class Conteo(val tipo: String, val total: Int)
 data class Total(val cuenta: Long, val tipo: String, val total: Int)
 
@@ -133,6 +134,21 @@ interface Datos {
     fun primerosDeportes(cuenta: Long, todo: Boolean): Flow<List<Item>>
     @Query("SELECT tipo, deporte, COUNT(*) total FROM Item i WHERE cuenta=:cuenta AND tipo IN ('vivo','peli') AND deporte!='' AND $VISIBLE GROUP BY tipo, deporte")
     fun conteoDeportes(cuenta: Long, todo: Boolean): Flow<List<ConteoDeporte>>
+    // El prefijo del nombre ("PR | …") o la categoría dicen el país.
+    @Query("""SELECT UPPER(SUBSTR(nombre,1,2)) codigo, COUNT(*) total FROM Item i WHERE cuenta=:cuenta AND tipo='vivo'
+        AND (nombre LIKE '__|%' OR nombre LIKE '__ |%' OR nombre LIKE '__:%' OR nombre LIKE '__ :%') AND $VISIBLE GROUP BY 1""")
+    fun paises(cuenta: Long, todo: Boolean): Flow<List<PorPais>>
+    @Query("""SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo='vivo' AND (nombre LIKE :codigo||'|%' OR nombre LIKE :codigo||' |%'
+        OR nombre LIKE :codigo||':%' OR nombre LIKE :codigo||' :%' OR cat IN (:cats)) AND $VISIBLE ORDER BY orden""")
+    fun dePais(cuenta: Long, codigo: String, cats: List<String>, todo: Boolean): PagingSource<Int, Item>
+    @Query("""SELECT i.* FROM Item i JOIN (SELECT CASE tipo WHEN 'episodio' THEN serie ELSE ext END e, MAX(fecha) f FROM Progreso
+        WHERE cuenta=:cuenta AND tipo=:origen GROUP BY 1) p ON p.e=i.ext WHERE i.cuenta=:cuenta AND i.tipo=:tipo AND $VISIBLE ORDER BY p.f DESC LIMIT 20""")
+    fun vistos(cuenta: Long, tipo: String, origen: String, todo: Boolean): Flow<List<Item>>
+    @Query("""SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND CAST(nota AS REAL) BETWEEN 1 AND 9.8 AND logo!='' AND $VISIBLE $SUELTO
+        ORDER BY CAST(nota AS REAL) DESC, agregado DESC LIMIT 10""")
+    suspend fun valoradas(cuenta: Long, tipo: String, todo: Boolean): List<Item>
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat AND $VISIBLE ORDER BY agregado DESC, orden LIMIT 20")
+    suspend fun primeros(cuenta: Long, tipo: String, cat: String, todo: Boolean): List<Item>
     // Las secciones propias juntan todos los servidores; primero el que está en uso.
     @Query("""SELECT c.cuenta, c.tipo, c.cat, CASE c.alias WHEN '' THEN c.nombre ELSE c.alias END titulo, COUNT(*) total FROM Categoria c JOIN Item i ON i.cuenta=c.cuenta AND i.tipo=c.tipo AND i.cat=c.cat
         WHERE c.seccion=:seccion AND c.cuenta>0 AND NOT c.oculta AND (:todo OR NOT c.bloqueada)

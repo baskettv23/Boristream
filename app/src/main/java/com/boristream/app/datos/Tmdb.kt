@@ -1,0 +1,69 @@
+package com.boristream.app.datos
+
+import com.boristream.app.BuildConfig
+import com.boristream.app.datos.Xtream.obj
+import com.boristream.app.datos.Xtream.txt
+import com.google.gson.JsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/** Datos y tráilers de themoviedb.org. Solo se usa si el panel mandó una llave. */
+class Tmdb(private val http: OkHttpClient, private val llave: String) {
+    private fun pedir(ruta: String, vararg q: Pair<String, String>): JsonObject? {
+        val u = (BuildConfig.TMDB + ruta).toHttpUrl().newBuilder().addQueryParameter("language", "es-MX")
+        q.forEach { u.addQueryParameter(it.first, it.second) }
+        val larga = llave.startsWith("eyJ")
+        if (!larga) u.addQueryParameter("api_key", llave)
+        val r = Request.Builder().url(u.build()).apply { if (larga) header("Authorization", "Bearer $llave") }.build()
+        return http.newCall(r).execute().use { if (it.isSuccessful) Xtream.leer(it.body!!.charStream()) else null }
+    }
+
+    private fun JsonObject?.lista(k: String) = this?.get(k)?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { it.obj() }.orEmpty()
+
+    /** Completa lo que el servidor no trajo. [id]: el de TMDB, si el servidor lo dio. */
+    fun completar(f: Ficha, nombre: String, serie: Boolean, id: String): Ficha {
+        val tipo = if (serie) "tv" else "movie"
+        val n = id.takeIf { (it.toLongOrNull() ?: 0L) > 0L } ?: buscar(nombre, tipo) ?: return f
+        val o = pedir("$tipo/$n", "append_to_response" to "videos,images", "include_video_language" to "es,en", "include_image_language" to "es,en,null") ?: return f
+        val video = o.get("videos").obj().lista("results").filter { it.txt("site") == "YouTube" && it.txt("type") in listOf("Trailer", "Teaser") }
+            .sortedWith(compareBy({ it.txt("type") != "Trailer" }, { it.txt("iso_639_1") != "es" })).firstOrNull()?.txt("key").orEmpty()
+        val logo = o.get("images").obj().lista("logos").filter { it.txt("file_path").endsWith(".png") }.sortedBy { it.txt("iso_639_1") != "es" }.firstOrNull()?.txt("file_path").orEmpty()
+        val nota = o.txt("vote_average").toFloatOrNull() ?: 0f
+        return f.copy(
+            sinopsis = o.txt("overview").ifEmpty { f.sinopsis }, genero = o.lista("genres").take(2).joinToString(", ") { it.txt("name") }.ifEmpty { f.genero },
+            anio = (o.txt("release_date") + o.txt("first_air_date")).take(4).ifEmpty { f.anio },
+            fondo = o.txt("backdrop_path").let { if (it.isEmpty()) f.fondo else IMAGEN + "w1280" + it }, titulo = if (logo.isEmpty()) "" else IMAGEN + "w500" + logo,
+            trailer = video.ifEmpty { f.trailer }, duracion = o.txt("runtime").toIntOrNull()?.takeIf { it > 0 } ?: f.duracion,
+            tmdb = if (nota > 0) "%.1f".format(java.util.Locale.US, nota) else "",
+        )
+    }
+
+    private fun buscar(nombre: String, tipo: String): String? {
+        val (t, anio) = titulo(nombre)
+        if (t.length < 2) return null
+        val clave = simple(t)
+        val l = pedir("search/$tipo", "query" to t, (if (tipo == "tv") "first_air_date_year" to anio else "year" to anio)).lista("results")
+        // Mejor sin datos que con los de otra película.
+        return l.firstOrNull { o -> listOf("title", "name", "original_title", "original_name").any { simple(o.txt(it)) == clave } }?.txt("id")
+    }
+
+    /** Títulos de moda esta semana. */
+    fun deModa(serie: Boolean): List<String> = pedir("trending/${if (serie) "tv" else "movie"}/week").lista("results").map { it.txt("title").ifEmpty { it.txt("name") } }.filter { it.isNotEmpty() }
+
+    companion object {
+        private const val IMAGEN = "https://image.tmdb.org/t/p/"
+        private val basura = Regex("""(?i)\b(4k|uhd|fhd|hd|sd|1080p|720p|2160p|latino|castellano|dual|sub(titulad[ao])?|vose?|cam|web-?dl|hdr|multi)\b""")
+        /** "ES - Mi Peli (2018) 4K" → "Mi Peli" y "2018". */
+        fun titulo(n: String): Pair<String, String> {
+            val anio = Regex("""[(\[ ]((?:19|20)\d\d)[)\] ]*$|[(\[]((?:19|20)\d\d)[)\]]""").find(n)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }.orEmpty()
+            val t = n.replace(Regex("""^\s*[A-Z]{2,4}\s*[|:\-]\s*"""), "").replace(Regex("""[\[(].*?[\])]"""), " ").replace(basura, " ")
+                .let { if (anio.isEmpty()) it else it.replace(Regex("""\s+$anio\s*$"""), "") }
+            return t.replace(Regex("""\s+"""), " ").trim(' ', '-', '|', ':') to anio
+        }
+        fun simple(t: String) = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).lowercase().filter { it.isLetterOrDigit() }
+
+        /** Los servidores mandan el id suelto o un enlace de YouTube. */
+        fun video(t: String): String = Regex("""(?:v=|youtu\.be/|embed/|shorts/)([\w-]{11})""").find(t)?.groupValues?.get(1) ?: t.trim().takeIf { it.matches(Regex("""[\w-]{11}""")) }.orEmpty()
+    }
+}

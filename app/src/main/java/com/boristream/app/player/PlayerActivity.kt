@@ -129,7 +129,7 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
 
     /** El de Ajustes, o el que ya funcionó con este servidor; [otroFormato] prueba el contrario. */
     private fun formatoVivo(p: Pase): String {
-        val f = formatoBueno[p.cuenta] ?: app.ajustes.formatoVivo.value
+        val f = app.formatoBueno[p.cuenta] ?: app.ajustes.formatoVivo.value
         return if (!otroFormato) f else if (f == "ts") "m3u8" else "ts"
     }
 
@@ -154,7 +154,7 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     override fun alEstado(cargando: Boolean, sonando: Boolean) {
         this.cargando = cargando; this.sonando = sonando
         val p = pase
-        if (!cargando && sonando && vivo && otroFormato && p != null) { formatoBueno[p.cuenta] = formatoVivo(p); otroFormato = false }
+        if (!cargando && sonando && vivo && otroFormato && p != null) { app.formatoBueno[p.cuenta] = formatoVivo(p); otroFormato = false }
     }
 
     override fun alFallar(codigo: Int?) {
@@ -371,7 +371,6 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
 
     companion object {
         /** Formato que sí abrió en cada servidor, mientras la app siga viva. */
-        private val formatoBueno = HashMap<Long, String>()
         fun abrir(c: Context, pases: List<Pase>, indice: Int) {
             Cola.pases = pases; Cola.indice = indice.coerceAtLeast(0)
             c.startActivity(Intent(c, PlayerActivity::class.java))
