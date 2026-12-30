@@ -1,0 +1,5 @@
+on: {push: {branches: [prueba-video]}}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps: [{uses: actions/checkout@v4},{run: "pip install playwright && python3 yt.py"}]
