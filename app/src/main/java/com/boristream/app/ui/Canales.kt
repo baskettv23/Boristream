@@ -157,7 +157,7 @@ fun Canales(m: Modelo, total: Int, primero: Item?, ancha: Boolean, clave: String
     Column(Modifier.fillMaxSize()) {
         if (ancha) (foco ?: primero)?.let { PanelCanal(m, it) }
         LazyVerticalGrid(
-            GridCells.Adaptive(if (ancha) 100.dp else 98.dp), Modifier.fillMaxSize(), rejilla,
+            GridCells.Adaptive(if (ancha) 100.dp else 98.dp), Modifier.fillMaxSize().sinSalir(), rejilla,
             contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(total) { n ->

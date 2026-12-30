@@ -167,10 +167,10 @@ sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.
 # pósters que se abren con el foco y ponen el tráiler
 tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
 ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler en el póster"); vivo()
-tecla(22); time.sleep(3); foto("tv-poster-2"); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
+tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
-tocar("Cambiar servidor"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
+tocar("Cambiar servidor"); time.sleep(2); sh("input swipe 900 800 900 300 400"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()

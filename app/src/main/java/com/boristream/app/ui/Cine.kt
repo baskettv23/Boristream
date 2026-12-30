@@ -155,7 +155,7 @@ fun FilaCine(m: Modelo, titulo: String, l: List<Item>, numerada: Boolean = false
     Column(Modifier.onFocusChanged { if (!it.hasFocus) cual = -1 }) {
         Titulo(titulo, Modifier.padding(horizontal = 20.dp))
         CompositionLocalProvider(LocalBringIntoViewSpec provides sinMover) {
-            LazyRow(state = estado, contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            LazyRow(Modifier.sinSalir(), estado, contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 itemsIndexed(l, { _, x -> x.id }) { n, x ->
                     Row(verticalAlignment = Alignment.Bottom) {
                         if (numerada) Numero(n + 1, 120)
@@ -192,9 +192,9 @@ private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: M
     val trailer = ficha?.trailer.orEmpty()
     LaunchedEffect(foco, trailer, modo) { poner = false; suena = false; if (foco && trailer.isNotEmpty() && modo > 0) { delay(1100); poner = true } }
     val velo by animateFloatAsState(if (suena) 0f else 1f, tween(450), label = "velo")
-    Box(mod.size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { m.abrir(i) }.background(Superficie)) {
+    Box(mod.then(if (suena) Modifier.semantics { contentDescription = "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { m.abrir(i) }.background(Superficie)) {
         if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }) { poner = false; suena = false }
-        Box(Modifier.fillMaxSize().alpha(velo).background(Superficie).then(if (suena) Modifier.semantics { contentDescription = "Tráiler en la tarjeta" } else Modifier)) {
+        Box(Modifier.fillMaxSize().alpha(velo).background(Superficie)) {
             if (!foco) {
                 Icon(Icons.Default.Movie, null, tint = Color(0x44FFFFFF), modifier = Modifier.align(Alignment.Center).size(36.dp))
                 if (i.logo.isNotBlank()) AsyncImage(i.logo, i.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -230,7 +230,7 @@ fun PantallaCine(m: Modelo, tipo: String, ancha: Boolean) {
         val total = if (fav) favs.size else items.itemCount
         if (total == 0) Vacio(if (fav) Icons.Default.FavoriteBorder else Icons.Default.Inbox, if (fav) "Mantén presionado un póster para añadirlo a favoritos." else "No hay nada en esta categoría.")
         else LazyVerticalGrid(
-            GridCells.Adaptive(if (ancha) 128.dp else 105.dp), Modifier.fillMaxSize(), rejilla,
+            GridCells.Adaptive(if (ancha) 128.dp else 105.dp), Modifier.fillMaxSize().sinSalir(), rejilla,
             contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(total) { n ->

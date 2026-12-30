@@ -73,9 +73,9 @@ class S(BaseHTTPRequestHandler):
         if u.path == "/player_api.php": return self.dar(json.dumps(api(parse_qs(u.query))).encode(), "application/json")
         if u.path == "/iframe_api":  # YouTube no contesta a los servidores de GitHub: se simula su reproductor
             # El emulador tampoco decodifica video en páginas web: bastan esquinas de colores y un centro que cambia.
-            return self.dar(("""window.YT={Player:function(id,o){var d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style='position:fixed;inset:0;background:#234';
+            return self.dar(("""window.YT={Player:function(id,o){var d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style='position:fixed;left:0;top:0;width:100%%;height:100%%;background:#234';
 d.innerHTML='<i style="left:0;top:0;background:red"></i><i style="right:0;top:0;background:lime"></i><i style="left:0;bottom:0;background:blue"></i><i style="right:0;bottom:0;background:yellow"></i><i style="left:40%%;top:35%%"></i>';
-d.querySelectorAll('i').forEach(function(x){x.style.position='absolute';x.style.width='20%%';x.style.height='30%%'});document.getElementById(id).replaceWith(d);
+d.querySelectorAll('i').forEach(function(x){x.style.position='absolute';x.style.width='20%%';x.style.height='30%%'});document.getElementById(id).replaceWith(d);console.log('TAMANO '+innerWidth+'x'+innerHeight+' '+devicePixelRatio+' '+visualViewport.scale);
 if(o.videoId!='%s'){o.events.onError({data:2});return}var k=0;setInterval(function(){d.lastChild.style.background=['white','orange','teal','pink','brown'][k++%%5]},1500);
 this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % VIDEO).encode(), "application/javascript")
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")

@@ -7,6 +7,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
@@ -105,6 +106,10 @@ fun Modifier.pulsable(forma: Shape, escala: Float = 1.05f, largo: (() -> Unit)? 
         .then(if (f) Modifier.border(3.dp, Turquesa, forma) else Modifier)
         .combinedClickable(i, LocalIndication.current, onLongClick = largo, onClick = alPulsar)
 }
+
+/** Con izquierda y derecha no se sale de la fila; para eso están arriba y abajo. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.sinSalir(): Modifier = focusProperties { exit = { if (it == FocusDirection.Left || it == FocusDirection.Right) FocusRequester.Cancel else FocusRequester.Default } }.focusGroup()
 
 /** En TV la barra de tiempo no recibe foco: se usa izquierda/derecha. */
 fun Modifier.sinFocoTv(): Modifier = composed { if (esTv()) focusProperties { canFocus = false } else this }
