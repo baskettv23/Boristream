@@ -37,7 +37,7 @@ data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<P
             val s = (ms + 999) / 1000
             val d = s / 86_400; val h = s % 86_400 / 3600; val m = s % 3600 / 60
             return when {
-                d > 0 -> listOf(d to if (d == 1L) "día" else "días", h to "h", m to "min")
+                d > 0 -> listOf(d to if (d == 1L) "día" else "días", h to "h")
                 h > 0 -> listOf(h to "h", m to "min")
                 else -> listOf(m to "min", s % 60 to "s")
             }

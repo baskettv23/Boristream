@@ -99,7 +99,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
         }
         if (extras.eventos.isNotEmpty()) item { Carteles(m, extras.eventos, ancha) }
         if (conteos.isNotEmpty()) item { Accesos(m, conteos) }
-        if (extras.secciones.isNotEmpty()) item { TusSecciones(m, extras.secciones) }
+        if (!ancha && extras.secciones.isNotEmpty()) item { TusSecciones(m, extras.secciones) }
         if (aviso.isNotEmpty()) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
             item {

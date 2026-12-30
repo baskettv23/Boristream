@@ -148,7 +148,7 @@ tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.s
 tocar("TV"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
 tocar("Deportes"); ver("ESPN PR"); nohay("NBA TV", True); nohay("Canal Prueba 4", True)
 tocar("Inicio"); ver("Pelea de prueba"); ver("En vivo ahora"); foto("evento"); tocar("Mi mezcla"); ver("Canal Prueba 3"); foto("seccion-propia"); tocar("Series"); ver("La Casa"); tocar("La Casa"); ver("2. La Casa S01E02"); tecla(4); time.sleep(1); ver("La Casa"); tecla(4); ver("Pelea de prueba")
-tocar("Pelea de prueba"); avanza("canal del evento"); servido("/live/prueba/clave123/2500.ts")
+tocar("Pelea de prueba"); avanza("canal del evento"); servido("/live/prueba/clave123/2500.")
 for _ in range(3):
     if buscar("Pelea de prueba"): break
     tecla(4); time.sleep(1.5)

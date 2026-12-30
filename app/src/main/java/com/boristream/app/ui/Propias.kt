@@ -57,14 +57,14 @@ fun Carteles(m: Modelo, todos: List<Evento>, ancha: Boolean) {
     val vida = LocalLifecycleOwner.current
     LaunchedEffect(Unit) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { ahora = System.currentTimeMillis(); delay(1000 - ahora % 1000) } } }
     val l = todos.filter { ahora < it.fin }
-    if (l.size == 1) Cartel(m, l[0], ahora, Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().widthIn(max = 760.dp))
+    if (l.size == 1) Cartel(m, l[0], ahora, false, Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().widthIn(max = 760.dp))
     else if (l.isNotEmpty()) LazyRow(contentPadding = PaddingValues(16.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(l, { it.id }) { Cartel(m, it, ahora, if (ancha) Modifier.width(440.dp) else Modifier.fillParentMaxWidth(0.88f)) }
+        items(l, { it.id }) { Cartel(m, it, ahora, true, if (ancha) Modifier.width(440.dp) else Modifier.fillParentMaxWidth(0.88f)) }
     }
 }
 
 @Composable
-private fun Cartel(m: Modelo, e: Evento, ahora: Long, mod: Modifier) {
+private fun Cartel(m: Modelo, e: Evento, ahora: Long, varios: Boolean, mod: Modifier) {
     val vivo = ahora >= e.inicio
     val forma = RoundedCornerShape(26.dp)
     val c = LocalContext.current
@@ -80,14 +80,14 @@ private fun Cartel(m: Modelo, e: Evento, ahora: Long, mod: Modifier) {
         }
         Spacer(Modifier.height(10.dp))
         Text(e.titulo, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (e.detalle.isNotEmpty()) Text(e.detalle, color = Color(0xFFE3E9FA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (e.detalle.isNotEmpty() || varios) Text(e.detalle.ifEmpty { " " }, color = Color(0xFFE3E9FA), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (vivo) Spacer(Modifier.weight(1f)) else Row(Modifier.weight(1f), Arrangement.spacedBy(14.dp)) {
                 Extras.falta(e.inicio - ahora).forEach { (n, t) ->
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$n", Modifier.alignByBaseline(), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text(t, Modifier.padding(start = 4.dp).alignByBaseline(), color = Color(0xFFE3E9FA), style = MaterialTheme.typography.bodyMedium)
+                        Text(t, Modifier.padding(start = 4.dp).alignByBaseline(), softWrap = false, color = Color(0xFFE3E9FA), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

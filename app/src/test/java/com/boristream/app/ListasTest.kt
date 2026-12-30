@@ -121,7 +121,7 @@ class ListasTest {
 
     @Test fun cuentaRegresiva() {
         fun f(s: Long) = Extras.falta(s * 1000).joinToString(" ") { "${it.first} ${it.second}" }
-        assertEquals("2 días 3 h 4 min", f(2 * 86_400 + 3 * 3600 + 4 * 60 + 9)); assertEquals("1 día 0 h 0 min", f(86_400)); assertEquals("23 h 59 min", f(86_399))
+        assertEquals("2 días 3 h", f(2 * 86_400 + 3 * 3600 + 4 * 60 + 9)); assertEquals("1 día 0 h", f(86_400)); assertEquals("23 h 59 min", f(86_399))
         assertEquals("59 min 59 s", f(3599)); assertEquals("0 min 1 s", f(1)); assertEquals(listOf(0L to "min", 1L to "s"), Extras.falta(200))
         val t = java.util.GregorianCalendar(2026, 11, 31, 22, 0).timeInMillis; val h = 3_600_000L
         assertEquals("Hoy", Extras.dia(t, t - 5 * h)); assertEquals("Mañana", Extras.dia(t + 3 * h, t)); assertEquals("Sábado 2 de enero", Extras.dia(t + 26 * h, t))
