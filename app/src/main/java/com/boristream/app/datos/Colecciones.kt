@@ -22,10 +22,10 @@ object Colecciones {
     const val DECADA = "decadas"
 
     private class Dato(val p: Peli) {
-        private val t = Tmdb.titulo(p.nombre)
-        val titulo = t.first
-        val clave = Tmdb.simple(titulo)
-        val anio = t.second.toIntOrNull() ?: 0
+        private val par: Pair<String, String> = Tmdb.titulo(p.nombre)
+        val titulo: String = par.first
+        val clave: String = Tmdb.simple(titulo)
+        val anio: Int = par.second.toIntOrNull() ?: 0
     }
 
     private val subtitulo = Regex("""\s*:\s+|\s+[-–]\s+""")
