@@ -26,6 +26,8 @@ object Colecciones {
         val titulo: String = par.first
         val clave: String = Tmdb.simple(titulo)
         val anio: Int = par.second.toIntOrNull() ?: 0
+        /** Con los números rellenos, la 4 va antes que la 10. */
+        val natural: String = Regex("""\d+""").replace(titulo.lowercase()) { it.value.padStart(5, '0') }
     }
 
     private val subtitulo = Regex("""\s*:\s+|\s+[-–]\s+""")
@@ -51,23 +53,23 @@ object Colecciones {
     fun agrupar(todas: List<Peli>, sagas: List<Saga>): List<Coleccion> {
         val l = todas.map { Dato(it) }.filter { it.clave.isNotEmpty() }
         val porClave = l.groupBy { it.clave }
-        fun hacer(clave: String, nombre: String, grupo: String, fondo: String, d: Collection<Dato>, nuevas: Boolean = false) = Coleccion(
-            clave, nombre, grupo, fondo, d.sortedWith(if (nuevas) compareBy({ -it.anio }, { it.clave }) else compareBy({ if (it.anio == 0) 9999 else it.anio }, { it.clave })).map { it.p },
+        fun hacer(clave: String, nombre: String, grupo: String, fondo: String, d: Collection<Dato>, nuevas: Boolean = false, anios: Map<Long, Int> = emptyMap()) = Coleccion(
+            clave, nombre, grupo, fondo, d.sortedWith(if (nuevas) compareBy({ -it.anio }, { it.natural }) else compareBy({ (if (it.anio == 0) anios[it.p.id] ?: 0 else it.anio).let { a -> if (a == 0) 9999 else a } }, { it.natural })).map { it.p },
             d.distinctBy { it.clave to it.anio }.size,
         )
         val hechas = ArrayList<Coleccion>(); val usadas = HashSet<Long>(); val nombres = HashSet<String>()
         for (s in sagas) {
             var partes = 0
-            val d = LinkedHashMap<Long, Dato>()
+            val d = LinkedHashMap<Long, Dato>(); val anios = HashMap<Long, Int>()
             for (p in s.partes) {
                 val x = p.claves.flatMap { porClave[it].orEmpty() }.filter { q ->
                     // Títulos cortos y comunes ("It", "Up") solo valen si el año coincide.
                     if (q.anio == 0 || p.anio == 0) q.clave.length >= 4 else abs(q.anio - p.anio) <= 1
                 }
-                if (x.isNotEmpty()) { partes++; x.forEach { d[it.p.id] = it } }
+                if (x.isNotEmpty()) { partes++; x.forEach { d[it.p.id] = it; anios[it.p.id] = p.anio } }
             }
             if (partes < 2 || !nombres.add(s.estudio.toString() + Tmdb.simple(s.nombre))) continue
-            hechas += hacer((if (s.estudio) "e:" else "s:") + s.nombre, s.nombre, if (s.estudio) ESTUDIO else SAGA, s.fondo, d.values)
+            hechas += hacer((if (s.estudio) "e:" else "s:") + s.nombre, s.nombre, if (s.estudio) ESTUDIO else SAGA, s.fondo, d.values, anios = anios)
             if (!s.estudio) usadas += d.keys
         }
         // Lo que TMDB no agrupó (o todo, si no hay llave) se junta por el título.

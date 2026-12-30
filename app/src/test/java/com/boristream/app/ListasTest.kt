@@ -144,6 +144,7 @@ class ListasTest {
         assertEquals(listOf("It", "Rápidos y furiosos", "Harry Potter", "Shrek"), l.filter { it.grupo == Colecciones.SAGA }.map { it.nombre })
         assertEquals(2 to listOf("Shrek (2001) LAT", "Shrek 2 (2004) LAT", "Shrek 2 (2004) SUB"), c("Shrek")) // dos copias cuentan una vez, pero salen las dos
         assertEquals(listOf("It (2017)", "It: Capítulo dos (2019)"), c("It").second); assertEquals(3, c("Harry Potter").first)
+        assertEquals(listOf("Saw", "Saw 2", "Saw 10"), Colecciones.agrupar(listOf("Saw 10", "Saw", "Saw 2").mapIndexed { n, t -> Peli(n + 1L, t, "", "") }, emptyList())[0].pelis.map { it.nombre })
         // entre las décadas están todas
         assertEquals(pelis.size, l.filter { it.grupo == Colecciones.DECADA }.sumOf { it.pelis.size }); assertEquals(listOf("Años 2010", "Años 2000", "Años 90", "Años 40", "Sin año"), l.filter { it.grupo == Colecciones.DECADA }.map { it.nombre })
         val muchas = (1..40_000).map { Peli(it.toLong(), "Título ${it % 9000} raro (${1950 + it % 75}) LAT", "", "") }
