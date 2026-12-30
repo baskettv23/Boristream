@@ -53,6 +53,10 @@ class Ajustes(c: Context) {
     val previas = MutableStateFlow(p.getInt("previas", 1))
     fun ponerPrevias(n: Int) { previas.value = n; p.edit().putInt("previas", n).apply() }
 
+    /** Qué se mueve en los pósters: 0 un pedazo de la película con el reproductor de la app, 1 el tráiler de YouTube. */
+    val posters = MutableStateFlow(p.getInt("posters", 0))
+    fun ponerPosters(n: Int) { posters.value = n; p.edit().putInt("posters", n).apply() }
+
     fun activar(id: Long) { activa.value = id; p.edit().putLong("activa", id).apply() }
     fun ponerFormato(f: String) { formatoVivo.value = f; p.edit().putString("vivo", f).apply() }
     fun ponerVlc(si: Boolean) { primeroVlc.value = si; p.edit().putBoolean("vlc", si).apply() }

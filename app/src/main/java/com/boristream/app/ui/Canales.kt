@@ -63,7 +63,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Date
 
 /** Datos del celular: ahí no se reproduce nada que la persona no haya pedido. */
-fun conDatos(c: Context) = (c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+fun conDatos(c: Context) = (c.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).let { r -> r.isActiveNetworkMetered && r.getNetworkCapabilities(r.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) != true }
 
 /** Filtro de borde fino; el elegido se enciende en rojo. */
 @Composable
@@ -217,15 +217,19 @@ fun Previa(m: Modelo, i: Item, mod: Modifier, desde: Long = 0, tope: Long = 0, a
     var activa by remember { mutableStateOf(false) }
     val caja = remember { arrayOfNulls<ExoPlayer>(1) }
     val espera = remember { arrayOfNulls<CompletableDeferred<Boolean>>(1) }
+    val ultimo = remember { arrayOf("") }
     val textura = remember { TextureView(c) }
     val avisa by rememberUpdatedState(alVerse)
     LifecycleResumeEffect(Unit) { activa = true; onPauseOrDispose { activa = false; listo = false; caja[0]?.release(); caja[0] = null } }
     LaunchedEffect(i.id, activa, modo) {
         listo = false; caja[0]?.stop()
         if (!activa || modo == 0) return@LaunchedEffect
-        delay(900)
-        if (!m.sobraPantalla(i.cuenta)) return@LaunchedEffect
+        val vivo = i.tipo == Tipo.VIVO
+        fun anota(t: String) { if (!vivo) { EstadoTrailer.texto = t; android.util.Log.i("Boristream", "Avance: $t") } }
+        delay(if (vivo) 900 else 300)
+        if (!m.sobraPantalla(i.cuenta)) { anota("no sobra ninguna pantalla en la cuenta"); return@LaunchedEffect }
         val urls = m.enlacesPrevia(i)
+        if (urls.isEmpty()) anota("no se encontró el video")
         // Una película se enseña desde el minuto 10; si es más corta o no deja saltar, desde el principio.
         for ((u, t) in if (desde > 0) urls.flatMap { listOf(it to desde, it to 0L) } else urls.map { it to 0L }) {
             if (!vida.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
@@ -233,19 +237,30 @@ fun Previa(m: Modelo, i: Item, mod: Modifier, desde: Long = 0, tope: Long = 0, a
                 caja[0] = x; x.setVideoTextureView(textura)
                 x.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() { espera[0]?.complete(true) }
-                    override fun onPlayerError(e: PlaybackException) { espera[0]?.complete(false) }
-                    override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED) espera[0]?.complete(false) }
+                    override fun onPlayerError(e: PlaybackException) { ultimo[0] = e.errorCodeName; espera[0]?.complete(false) }
+                    override fun onPlaybackStateChanged(s: Int) {
+                        // Más corta de lo que se pensaba: se va a un punto que sí existe.
+                        if (s == Player.STATE_READY && desde > 0 && x.duration > 0 && x.duration < desde * 5 / 4 && x.currentPosition > x.duration * 7 / 10) x.seekTo(x.duration / 5)
+                        if (s == Player.STATE_ENDED) espera[0]?.complete(false)
+                    }
                     override fun onVideoSizeChanged(v: VideoSize) { if (v.width > 0 && v.height > 0) forma = v.width * v.pixelWidthHeightRatio / v.height }
                 })
             }
             val d = CompletableDeferred<Boolean>(); espera[0] = d
+            // Sin sonido ni se prepara el audio: una pista rara no puede tumbar la vista previa.
+            e.trackSelectionParameters = e.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, modo != 2).build()
             e.volume = if (modo == 2) 1f else 0f
             e.setMediaItem(MediaItem.fromUri(u), t); e.prepare(); e.play()
             if (withTimeoutOrNull(12_000) { d.await() } == true) {
-                listo = true; avisa(true)
+                listo = true; avisa(true); anota("se ve")
+                if (!vivo) {
+                    // Si cayó en una escena negra, se adelanta un poco.
+                    for (n in 1..3) { delay(1_800); if (!oscura(textura)) break; anota("escena oscura, se adelantó"); caja[0]?.let { it.seekTo(it.currentPosition + 90_000) } }
+                }
                 if (tope > 0) { delay(tope); listo = false; avisa(false); caja[0]?.stop() }
                 return@LaunchedEffect
             }
+            anota("no abrió: ${ultimo[0].ifEmpty { "tardó demasiado" }}")
             caja[0]?.stop()
         }
     }
@@ -253,6 +268,12 @@ fun Previa(m: Modelo, i: Item, mod: Modifier, desde: Long = 0, tope: Long = 0, a
         // Queda montada desde el principio: sin superficie no llega el primer cuadro.
         AndroidView({ textura.apply { isFocusable = false } }, Modifier.aspectRatio(forma.coerceIn(1f, 2.4f)), update = { it.alpha = if (listo) 1f else 0.01f })
     }
+}
+
+private fun oscura(t: TextureView): Boolean {
+    val b = runCatching { t.getBitmap(24, 14) }.getOrNull() ?: return false
+    val px = IntArray(24 * 14); b.getPixels(px, 0, 24, 0, 0, 24, 14)
+    return px.all { (it shr 16 and 255) < 20 && (it shr 8 and 255) < 20 && (it and 255) < 20 }
 }
 
 @OptIn(UnstableApi::class)

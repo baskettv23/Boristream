@@ -246,15 +246,16 @@ private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: M
     var clip by remember { mutableStateOf(false) }
     val c = androidx.compose.ui.platform.LocalContext.current
     val trailer = ficha?.trailer.orEmpty()
-    LaunchedEffect(foco, trailer, modo, ficha != null) {
+    val posters by m.ajustes.posters.collectAsStateWithLifecycle()
+    LaunchedEffect(foco, trailer, modo, posters, ficha != null) {
         poner = false; suena = false; clip = false
-        // Sin tráiler que se vea, el póster enseña un pedazo de la propia película.
-        if (foco && modo > 0 && ficha != null) { delay(1100); if (trailer.isNotEmpty() && !EstadoTrailer.negro) poner = true else clip = i.tipo == Tipo.PELI && !conDatos(c) }
+        // Con el reproductor de la app se ve en cualquier equipo; YouTube queda como opción.
+        if (foco && modo > 0 && ficha != null) { delay(700); if (posters == 1 && trailer.isNotEmpty() && !EstadoTrailer.negro) poner = true else clip = !conDatos(c) }
     }
     val velo by animateFloatAsState(if (suena) 0f else 1f, tween(450), label = "velo")
-    Box(mod.then(if (suena) Modifier.semantics { contentDescription = if (clip) "Pedazo de la película" else "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { if (foco) m.abrir(i) else abrirse() }.background(Superficie)) {
-        if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }, { poner = false; suena = false; clip = i.tipo == Tipo.PELI && !conDatos(c) }) { poner = false; suena = false }
-        if (clip) Previa(m, i, Modifier.fillMaxSize(), if ((ficha?.duracion ?: 0) > 25) 600_000 else 0, 60_000) { suena = it }
+    Box(mod.then(if (suena) Modifier.semantics { contentDescription = if (clip) "Avance en el póster" else "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { if (foco) m.abrir(i) else abrirse() }.background(Superficie)) {
+        if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }, { poner = false; suena = false; clip = !conDatos(c) }) { poner = false; suena = false }
+        if (clip) Previa(m, i, Modifier.fillMaxSize(), if (i.tipo == Tipo.SERIE) 300_000 else 600_000, 60_000) { suena = it }
         Box(Modifier.fillMaxSize().alpha(velo).background(Superficie)) {
             if (!foco) {
                 Icon(Icons.Default.Movie, null, tint = Color(0x44FFFFFF), modifier = Modifier.align(Alignment.Center).size(36.dp))

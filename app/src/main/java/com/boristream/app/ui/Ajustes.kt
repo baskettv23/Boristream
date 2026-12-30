@@ -84,11 +84,14 @@ fun PantallaAjustes(m: Modelo) {
         item { Titulo("Vistas previas") }
         val previas = listOf(Triple(1, "Sin sonido", "Canales y tráilers en movimiento, callados"), Triple(2, "Con sonido", "Suenan al quedarte en uno"), Triple(0, "Apagadas", "Gasta menos internet y no ocupa pantallas de tu cuenta"))
         items(previas, { "previa${it.first}" }) { (n, t, d2) -> Opcion(t, m.ajustes.previas.collectAsStateWithLifecycle().value == n, icono = Icons.Default.Theaters, detalle = d2) { m.ajustes.ponerPrevias(n) } }
+        item { Titulo("En los pósters") }
+        val posters = listOf(Triple(0, "La película o serie", "Un pedazo, con el reproductor de la app. Usa una pantalla de tu cuenta"), Triple(1, "Tráiler de YouTube", "En algunos equipos sale negro"))
+        items(posters, { "poster${it.first}" }) { (n, t, d2) -> Opcion(t, m.ajustes.posters.collectAsStateWithLifecycle().value == n, icono = Icons.Default.LocalMovies, detalle = d2) { m.ajustes.ponerPosters(n) } }
         item {
             val estado by produceState("Comprobando…", m.usaTmdb) { value = m.estadoTmdb() }
             Column(Modifier.padding(14.dp, 8.dp, 14.dp, 0.dp), Arrangement.spacedBy(4.dp)) {
             Text("TMDB: $estado", style = MaterialTheme.typography.bodyMedium)
-            if (EstadoTrailer.texto.isNotEmpty()) Text("Último tráiler: ${EstadoTrailer.texto}", color = Suave, style = MaterialTheme.typography.bodySmall)
+            if (EstadoTrailer.texto.isNotEmpty()) Text("Última vista previa: ${EstadoTrailer.texto}", color = Suave, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (m.usaTmdb) item { Text("Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.", Modifier.padding(14.dp, 6.dp), color = Suave, style = MaterialTheme.typography.bodySmall) }
