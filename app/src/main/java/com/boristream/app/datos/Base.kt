@@ -40,6 +40,8 @@ data class Categoria(
     @ColumnInfo(defaultValue = "1000000") val lugar: Int = 1_000_000,
     /** Va en la sección Deportes en vez de en la suya. */
     @ColumnInfo(defaultValue = "0") val deporte: Boolean = false,
+    /** Id de la sección propia a la que se movió en el panel. */
+    @ColumnInfo(defaultValue = "") val seccion: String = "",
 ) {
     val titulo: String get() = alias.ifEmpty { nombre }
 }
@@ -79,6 +81,7 @@ data class Progreso(
 )
 
 data class ConteoDeporte(val tipo: String, val deporte: String, val total: Int)
+data class Trozo(val cuenta: Long, val tipo: String, val cat: String, val titulo: String, val total: Int)
 data class Conteo(val tipo: String, val total: Int)
 data class Total(val cuenta: Long, val tipo: String, val total: Int)
 
@@ -86,7 +89,8 @@ data class Total(val cuenta: Long, val tipo: String, val total: Int)
 private const val VISIBLE = """NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta
     AND c.tipo=i.tipo AND c.cat=i.cat AND (c.oculta OR (c.bloqueada AND NOT :todo)))"""
 
-private const val SIN_DEPORTES = "AND NOT EXISTS(SELECT 1 FROM Categoria d WHERE d.cuenta=i.cuenta AND d.tipo=i.tipo AND d.cat=i.cat AND d.deporte)"
+/** Lo que se movió a Deportes o a una sección propia no se repite en la suya. */
+private const val SUELTO = "AND NOT EXISTS(SELECT 1 FROM Categoria d WHERE d.cuenta=i.cuenta AND d.tipo=i.tipo AND d.cat=i.cat AND (d.deporte OR d.seccion!=''))"
 
 @Dao
 interface Datos {
@@ -111,7 +115,7 @@ interface Datos {
     @Query("UPDATE Categoria SET bloqueada=:si WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat") suspend fun bloquearCat(cuenta: Long, tipo: String, cat: String, si: Boolean)
     @Transaction suspend fun bloquear(b: Bloqueo) { ponerBloqueo(b); bloquearCat(b.cuenta, b.tipo, b.cat, b.bloqueada) }
 
-    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE $SIN_DEPORTES ORDER BY orden")
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE $SUELTO ORDER BY orden")
     fun todos(cuenta: Long, tipo: String, todo: Boolean): PagingSource<Int, Item>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat AND $VISIBLE ORDER BY orden")
     fun deCategoria(cuenta: Long, tipo: String, cat: String, todo: Boolean): PagingSource<Int, Item>
@@ -119,7 +123,7 @@ interface Datos {
     fun favoritos(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND nombre LIKE '%'||:texto||'%' ESCAPE '\\' AND $VISIBLE ORDER BY LENGTH(nombre), orden LIMIT 60")
     suspend fun buscar(cuenta: Long, tipo: String, texto: String, todo: Boolean): List<Item>
-    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE $SIN_DEPORTES ORDER BY agregado DESC, orden LIMIT 30")
+    @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo=:tipo AND $VISIBLE $SUELTO ORDER BY agregado DESC, orden LIMIT 30")
     fun recientes(cuenta: Long, tipo: String, todo: Boolean): Flow<List<Item>>
     @Query("SELECT i.* FROM Item i WHERE cuenta=:cuenta AND tipo='vivo' AND cat=:cat ORDER BY orden LIMIT 3000")
     suspend fun canales(cuenta: Long, cat: String): List<Item>
@@ -129,6 +133,17 @@ interface Datos {
     fun primerosDeportes(cuenta: Long, todo: Boolean): Flow<List<Item>>
     @Query("SELECT tipo, deporte, COUNT(*) total FROM Item i WHERE cuenta=:cuenta AND tipo IN ('vivo','peli') AND deporte!='' AND $VISIBLE GROUP BY tipo, deporte")
     fun conteoDeportes(cuenta: Long, todo: Boolean): Flow<List<ConteoDeporte>>
+    // Las secciones propias juntan todos los servidores; primero el que está en uso.
+    @Query("""SELECT c.cuenta, c.tipo, c.cat, CASE c.alias WHEN '' THEN c.nombre ELSE c.alias END titulo, COUNT(*) total FROM Categoria c JOIN Item i ON i.cuenta=c.cuenta AND i.tipo=c.tipo AND i.cat=c.cat
+        WHERE c.seccion=:seccion AND c.cuenta>0 AND NOT c.oculta AND (:todo OR NOT c.bloqueada)
+        GROUP BY c.cuenta, c.tipo, c.cat ORDER BY c.cuenta=:activa DESC, c.cuenta, c.lugar, c.orden""")
+    fun trozos(seccion: String, activa: Long, todo: Boolean): Flow<List<Trozo>>
+    @Query("""SELECT i.* FROM Categoria c JOIN Item i ON i.cuenta=c.cuenta AND i.tipo=c.tipo AND i.cat=c.cat
+        WHERE c.seccion=:seccion AND c.cuenta>0 AND NOT c.oculta AND (:todo OR NOT c.bloqueada) AND c.tipo=:tipo
+        AND (:cuenta=0 OR (c.cuenta=:cuenta AND c.cat=:cat)) ORDER BY c.cuenta=:activa DESC, c.cuenta, c.lugar, c.orden, i.orden""")
+    fun deSeccion(seccion: String, tipo: String, cuenta: Long, cat: String, activa: Long, todo: Boolean): PagingSource<Int, Item>
+    @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat") suspend fun itemsDe(cuenta: Long, tipo: String, cat: String): List<Item>
+    @Update suspend fun cambiarItems(l: List<Item>)
     @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun item(cuenta: Long, tipo: String, ext: String): Item?
     @Query("SELECT * FROM Episodio WHERE cuenta=:cuenta AND serie=:serie ORDER BY temporada, numero") suspend fun episodios(cuenta: Long, serie: String): List<Episodio>
     @Query("SELECT cuenta, tipo, COUNT(*) total FROM Item i WHERE cuenta>0 AND NOT EXISTS(SELECT 1 FROM Categoria c WHERE c.cuenta=i.cuenta AND c.tipo=i.tipo AND c.cat=i.cat AND c.oculta) GROUP BY cuenta, tipo") fun totales(): Flow<List<Total>>
@@ -180,7 +195,7 @@ interface Datos {
 
 @Database(
     entities = [Cuenta::class, Categoria::class, Bloqueo::class, Item::class, Episodio::class, Favorito::class, Progreso::class],
-    version = 4, exportSchema = false,
+    version = 5, exportSchema = false,
 )
 abstract class Base : RoomDatabase() {
     abstract fun datos(): Datos
@@ -206,6 +221,12 @@ abstract class Base : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_Item_cuenta_tipo_deporte ON Item (cuenta, tipo, deporte)")
                 // Se vuelven a cargar las listas para reconocer los deportes; mientras tanto sigue lo que había.
                 db.execSQL("UPDATE Cuenta SET sincronizada=0")
+            }
+        }, object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Categoria ADD COLUMN seccion TEXT NOT NULL DEFAULT ''")
+                // La versión anterior guardaba estos cambios sin entender las secciones: así se vuelven a aplicar.
+                db.execSQL("UPDATE Cuenta SET cats=cats||' '")
             }
         }).build()
     }

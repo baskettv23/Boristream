@@ -42,20 +42,27 @@
 </main>
 
 <main id="panel" hidden>
-  <div class="titulo"><div><h1>Servidores</h1><p id="resumen"></p></div><button id="anadir" class="principal">Añadir servidor</button></div>
+  <nav id="saltos" aria-label="Partes del panel"><a href="#s-servidores">Servidores</a><a href="#s-personas">Personas</a><a href="#s-eventos">Eventos</a><a href="#s-secciones">Secciones</a><a href="#s-aviso">Aviso</a><a href="#s-app">App</a><a href="#s-deshacer">Deshacer</a></nav>
+  <div class="titulo"><div><h1 id="s-servidores">Servidores</h1><p id="resumen"></p></div><button id="anadir" class="principal">Añadir servidor</button></div>
   <div id="pronto" hidden><b>Vencimientos</b><ul></ul></div>
   <ul id="lista"></ul>
   <div id="vacio" hidden><p>Todavía no hay servidores. Añade el primero o importa los que ya tienes en la app.</p></div>
   <button id="importar" class="suave ancho">Importar texto cifrado de la app</button>
 
-  <section><div class="titulo"><div><h2>Personas</h2><p class="nota">Cada una entra a la app con su propio código.</p></div><button id="nueva" class="principal">Añadir persona</button></div>
+  <section id="s-personas"><div class="titulo"><div><h2>Personas</h2><p class="nota">Cada una entra a la app con su propio código.</p></div><button id="nueva" class="principal">Añadir persona</button></div>
     <ul id="personas"></ul><p id="sin-personas" class="nota" hidden>Añade a la primera persona para darle un código.</p></section>
 
-  <section><h2>Aviso para todos</h2>
+  <section id="s-eventos"><div class="titulo"><div><h2>Eventos</h2><p class="nota">Un cartel en Inicio con cuenta regresiva. Al terminar se quita solo.</p></div><button id="nuevo-evento" class="principal">Añadir evento</button></div>
+    <ul id="eventos" class="fichas"></ul></section>
+
+  <section id="s-secciones"><div class="titulo"><div><h2>Tus secciones</h2><p class="nota">Salen en el menú de la app, igual que Deportes. Lo que pongas en una se quita de TV, Películas o Series.</p></div><button id="nueva-seccion" class="principal">Añadir sección</button></div>
+    <ul id="secciones" class="fichas"></ul></section>
+
+  <section id="s-aviso"><h2>Aviso para todos</h2>
     <label for="aviso">Sale arriba en la app. Déjalo vacío para quitarlo.</label>
     <textarea id="aviso" maxlength="200" rows="2" placeholder="Servidor 2 en mantenimiento hasta las 8"></textarea></section>
 
-  <section><h2>Versión de la app</h2>
+  <section id="s-app"><h2>Versión de la app</h2>
     <p id="version" class="nota">Buscando la versión más nueva…</p>
     <div class="botones"><button id="obligar" class="suave" hidden></button><button id="no-obligar" class="suave" hidden>Dejar de obligar</button></div></section>
 
@@ -65,6 +72,10 @@
     <div class="propios"><div><label for="c-principal">Botones</label><input type="color" id="c-principal"></div><div><label for="c-acento">Detalles</label><input type="color" id="c-acento"></div></div>
     <p id="error-color" class="error" role="alert"></p>
     <div id="muestra" aria-hidden="true"><div class="m-barra"><b>Inicio</b><span>TV</span><span>Series</span></div><div class="m-caja"><b>Deportes</b><small>1,200 canales</small><i></i></div><div class="m-boton">Ver</div></div></section>
+
+  <section id="s-deshacer"><h2>Deshacer</h2>
+    <p class="nota">Cada vez que guardas queda una copia. Puedes volver a cualquiera de las últimas 20.</p>
+    <button id="ver-copias" class="suave">Ver copias anteriores</button></section>
 
   <section><h2>Código de administrador</h2>
     <p class="nota">Abre este panel. No se lo des a nadie: con él se ven las claves de todos tus servidores.</p>
@@ -115,6 +126,40 @@
   <p id="error-persona" class="error" role="alert"></p>
   <div class="botones fin"><button type="button" class="enlace borrar" id="p-borrar">Borrar persona</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
 </form></dialog>
+
+<dialog id="d-evento"><form id="f-evento" method="dialog" autocomplete="off">
+  <h2 id="t-evento"></h2>
+  <label for="e-titulo">Título</label><input id="e-titulo" maxlength="60" placeholder="Pelea de campeonato">
+  <label for="e-detalle">Detalle (opcional)</label><input id="e-detalle" maxlength="80" placeholder="Desde San Juan">
+  <label for="e-inicio">Empieza</label><input type="datetime-local" id="e-inicio">
+  <p class="nota">Pon la hora de aquí. Cada persona la ve en la hora de donde esté.</p>
+  <label for="e-dura">Dura</label><select id="e-dura"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="6">6 horas</option><option value="12">12 horas</option></select>
+  <label for="e-canal">Canal</label><input id="e-canal" maxlength="120" spellcheck="false" placeholder="ESPN">
+  <p class="nota">Escríbelo como sale en la app. Puedes poner varios separados por coma y la persona escoge.</p>
+  <p id="error-evento" class="error" role="alert"></p>
+  <div class="botones fin"><button type="button" class="enlace borrar" id="e-borrar">Borrar evento</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div>
+</form></dialog>
+
+<dialog id="d-seccion" class="grande"><form id="f-seccion" method="dialog" autocomplete="off">
+  <h2 id="t-seccion"></h2>
+  <label for="x-nombre">Nombre</label><input id="x-nombre" maxlength="24" placeholder="Novelas">
+  <label for="x-icono">Icono</label><select id="x-icono"></select>
+  <h3>Qué va en esta sección</h3>
+  <div id="x-servidor-zona"><label for="x-servidor">Servidor</label><select id="x-servidor"></select></div>
+  <div id="x-vacio"><p class="nota">Este servidor todavía no tiene categorías en el panel.</p><button type="button" class="suave" id="x-traer">Traerlas de la app</button></div>
+  <div id="x-lleno"><div class="tipos tres" role="radiogroup" aria-label="Tipo">
+      <label><input type="radio" name="xcat" value="vivo" checked><span>TV</span></label><label><input type="radio" name="xcat" value="peli"><span>Películas</span></label><label><input type="radio" name="xcat" value="serie"><span>Series</span></label></div>
+    <label for="x-buscar">Buscar</label><input id="x-buscar" type="search" autocapitalize="off" spellcheck="false" placeholder="Por ejemplo: PR, Novelas, Kids">
+    <p id="x-cuenta" class="nota" role="status"></p>
+    <div class="botones chicos"><button type="button" class="suave" id="x-todas"></button><button type="button" class="suave" id="x-ninguna">Desmarcar</button></div>
+    <ul id="x-lista"></ul></div>
+  <div class="pegado"><p id="error-seccion" class="error" role="alert"></p>
+    <div class="botones"><button type="button" class="enlace borrar" id="x-borrar">Borrar sección</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div></div>
+</form></dialog>
+
+<dialog id="d-copias"><h2>Copias anteriores</h2>
+  <p id="copias-estado" class="nota" role="status"></p><ul id="copias" class="fichas"></ul>
+  <div class="botones fin"><button type="button" class="principal" data-cerrar>Cerrar</button></div></dialog>
 
 <dialog id="d-nuevo"><h2>Tu código de administrador</h2>
   <p id="n-texto"></p><p class="codigo" id="n-codigo"></p>

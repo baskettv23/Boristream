@@ -144,11 +144,23 @@ tocar("Inicio"); tocar("Cambiar servidor"); ver("8 servidores", 20, False); noha
 tocar("Segundo", largo=True); ver("Este servidor se quita desde el panel.", 4)
 # categorías arregladas en el panel, sin volver a cargar la lista
 tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.sleep(2); tocar("Todas"); ver("Para reír"); nohay("Acción", True); nohay("Comedia", True); foto("categorias-panel"); tocar("Para reír"); ver("Película 1"); nohay("Película 3", True)
+# secciones propias y corrección de Deportes, sin volver a cargar la lista
+tocar("TV"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
+tocar("Deportes"); ver("ESPN PR"); nohay("NBA TV", True); nohay("Canal Prueba 4", True)
+tocar("Inicio"); ver("Pelea de prueba"); ver("En vivo ahora"); foto("evento"); tocar("Mi mezcla"); ver("Canal Prueba 3"); foto("seccion-propia"); tocar("Series"); ver("La Casa"); tocar("La Casa"); ver("2. La Casa S01E02"); tecla(4); time.sleep(1); ver("La Casa"); tecla(4); ver("Pelea de prueba")
+tocar("Pelea de prueba"); avanza("canal del evento"); servido("/live/prueba/clave123/2500.ts")
+for _ in range(3):
+    if buscar("Pelea de prueba"): break
+    tecla(4); time.sleep(1.5)
+y = ver("Pelea de prueba")[2][1]; sh(f"input swipe 900 {y} 150 {y} 300"); time.sleep(1.5); ver("Mañana", 5, False) or ver("de ", 3, False); foto("evento-futuro"); tocar("Juego de mañana"); ver("Escoge dónde verlo. Si uno falla, prueba otro."); foto("evento-opciones"); tocar("PR: Canal Prueba 4 HD"); avanza("evento en otro servidor")
+for _ in range(3):
+    if buscar("Juego de mañana"): break
+    tecla(4); time.sleep(1.5)
 tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ver("Copiadas. Pégalas en el panel, en Categorías.", 4)
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("Servidores", 40); time.sleep(3); tocar("Servidores"); time.sleep(3); foto("tv-servidores")
-tecla(61); tecla(22, 20, 20); time.sleep(1); foto("tv-servidores-foco"); tecla(23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("Deportes"); time.sleep(2); foto("tv-deportes"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
+tecla(61); tecla(22, 20, 20); time.sleep(1); foto("tv-servidores-foco"); tecla(23); time.sleep(2); print("en pantalla", [x[0] for x in nodos() if x[0]][:14], flush=True); foto("tv-inicio"); tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(2); foto("tv-deportes"); tocar("TV en vivo"); tecla(20, 19); time.sleep(3); foto("tv-lista"); tecla(22, 22, 22); time.sleep(1); foto("tv-rejilla")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()

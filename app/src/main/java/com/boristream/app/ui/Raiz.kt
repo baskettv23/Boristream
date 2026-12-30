@@ -41,7 +41,7 @@ import kotlinx.coroutines.delay
 
 private fun icono(s: Seccion): ImageVector = when (s) {
     Seccion.INICIO -> Icons.Default.Home; Seccion.SERVIDORES -> Icons.Default.Dns; Seccion.TV -> Icons.Default.LiveTv; Seccion.DEPORTES -> Icons.Default.SportsBasketball; Seccion.PELIS -> Icons.Default.Movie
-    Seccion.SERIES -> Icons.Default.VideoLibrary; Seccion.BUSCAR -> Icons.Default.Search; Seccion.AJUSTES -> Icons.Default.Settings
+    Seccion.SERIES -> Icons.Default.VideoLibrary; Seccion.BUSCAR -> Icons.Default.Search; Seccion.AJUSTES -> Icons.Default.Settings; Seccion.PROPIA -> Icons.Default.Star
 }
 
 @Composable
@@ -74,7 +74,8 @@ fun Raiz(m: Modelo = viewModel()) {
                     val entrada = remember(m.seccion) { Animatable(0f) }
                     LaunchedEffect(m.seccion) { entrada.animateTo(1f, tween(240)) }
                     Box(mod.graphicsLayer { alpha = entrada.value; translationY = (1 - entrada.value) * 18.dp.toPx() }) {
-                        guardado.SaveableStateProvider(m.seccion.name) {
+                        val propia = if (m.seccion == Seccion.PROPIA) m.corte.collectAsStateWithLifecycle().value.seccion else ""
+                        guardado.SaveableStateProvider(m.seccion.name + propia) {
                             when (m.seccion) {
                                 Seccion.INICIO -> PantallaInicio(m, ancha)
                                 Seccion.SERVIDORES -> PantallaServidores(m)
@@ -84,6 +85,7 @@ fun Raiz(m: Modelo = viewModel()) {
                                 Seccion.SERIES -> PantallaLista(m, com.boristream.app.datos.Tipo.SERIE, ancha)
                                 Seccion.BUSCAR -> PantallaBuscar(m)
                                 Seccion.AJUSTES -> PantallaAjustes(m)
+                                Seccion.PROPIA -> PantallaPropia(m, ancha)
                             }
                         }
                     }
@@ -97,6 +99,7 @@ fun Raiz(m: Modelo = viewModel()) {
         }
         Avisos(m)
     }
+    m.opciones?.let { (e, l) -> ElegirCanal(m, e, l) }
     m.pidiendoPin?.let { (motivo, _) -> TecladoPin(motivo, m.errorPin, { m.pidiendoPin = null }, m::escribirPin) }
 }
 
@@ -126,7 +129,7 @@ private fun BarraInferior(m: Modelo) {
             .estrellaDeFondo(0.08f).border(1.dp, Color(0x33FFFFFF), forma).padding(6.dp),
     ) {
         // En el celular solo caben seis: Servidores y Ajustes se abren desde Inicio.
-        Seccion.entries.filter { it != Seccion.SERVIDORES && it != Seccion.AJUSTES }.forEach { s ->
+        Seccion.entries.filter { it != Seccion.SERVIDORES && it != Seccion.AJUSTES && it != Seccion.PROPIA }.forEach { s ->
             val si = s == m.seccion
             val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
             Column(Modifier.weight(1f).pulsable(RoundedCornerShape(22.dp), 1f) { m.seccion = s }.background(fondo).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -141,22 +144,26 @@ private fun BarraInferior(m: Modelo) {
 @Composable
 private fun Barra(m: Modelo) {
     val tv = esTv()
+    val extras by m.ajustes.extras.collectAsStateWithLifecycle()
+    val corte by m.corte.collectAsStateWithLifecycle()
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (tv && m.ultimoFoco == null) { delay(100); runCatching { foco.requestFocus() } } }
     Column(Modifier.padding(12.dp).fillMaxHeight().width(196.dp).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(BanderaAzul, BanderaAzulHondo))).estrellaDeFondo(0.75f)) {
         Box(Modifier.fillMaxWidth().height(66.dp).banderaPr())
         Text("Boristream", Modifier.padding(20.dp, 8.dp, 12.dp, 2.dp), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(2.dp)) {
-            Seccion.entries.forEach { s ->
-                val si = s == m.seccion
+            // Las secciones propias van entre Deportes y Películas.
+            val menu = Seccion.entries.filter { it != Seccion.PROPIA }.flatMap { s -> listOf(s to null) + if (s == Seccion.DEPORTES) extras.secciones.map { Seccion.PROPIA to it } else emptyList() }
+            menu.forEach { (s, propia) ->
+                val si = s == m.seccion && (propia == null || propia.id == corte.seccion)
                 val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
                 Row(
                     (if (si) Modifier.focusRequester(foco) else Modifier).fillMaxWidth().heightIn(min = 44.dp)
-                        .pulsable(CircleShape, 1.03f) { m.ultimoFoco = null; m.seccion = s }
+                        .pulsable(CircleShape, 1.03f) { if (propia != null) m.irA(propia) else { m.ultimoFoco = null; m.seccion = s } }
                         .background(fondo).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(icono(s), null, tint = Color.White, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
-                    Text(s.titulo, color = Color.White, fontWeight = if (si) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(propia?.let { iconoPropio(it.icono) } ?: icono(s), null, tint = Color.White, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(12.dp))
+                    Text(propia?.nombre ?: s.titulo, color = Color.White, fontWeight = if (si) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

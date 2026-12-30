@@ -26,7 +26,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), DEPORTES("Deportes"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes") }
+enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), DEPORTES("Deportes"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes"), PROPIA("") }
+
+/** Lo que se ve dentro de una sección propia; con cuenta 0 salen todas sus categorías. */
+data class Corte(val seccion: String, val tipo: String, val cuenta: Long = 0, val cat: String = "")
 
 /** Cuenta activa y si se puede enseñar todo (no hay PIN, o ya se escribió). */
 data class Vista(val cuenta: Long, val todo: Boolean)
@@ -95,6 +98,26 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         }.flow
     }.cachedIn(viewModelScope)
 
+    // ---- secciones propias ----
+    val corte = MutableStateFlow(Corte("", Tipo.VIVO))
+    val trozos: StateFlow<List<Trozo>> = combine(vista, corte.map { it.seccion }.distinctUntilChanged()) { v, s -> v to s }.flatMapLatest { (v, s) -> d.trozos(s, v.cuenta, v.todo) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val itemsPropios: Flow<PagingData<Item>> = combine(vista, corte) { v, c -> v to c }.distinctUntilChanged().flatMapLatest { (v, c) ->
+        Pager(PagingConfig(60, enablePlaceholders = true, jumpThreshold = 300)) { d.deSeccion(c.seccion, c.tipo, c.cuenta, c.cat, v.cuenta, v.todo) }.flow
+    }.cachedIn(viewModelScope)
+    fun irA(p: Propia) { ultimoFoco = null; if (corte.value.seccion != p.id) corte.value = Corte(p.id, Tipo.VIVO); seccion = Seccion.PROPIA }
+
+    // ---- eventos ----
+    var opciones by mutableStateOf<Pair<Evento, List<Pair<Cuenta, Item>>>?>(null)
+    fun verEvento(e: Evento) = viewModelScope.launch {
+        val l = repo.deEvento(e, vista.value.cuenta, vista.value.todo)
+        when (l.size) {
+            0 -> { aviso = "No encontré ese canal en tus servidores. Búscalo aquí."; texto.value = e.canales.firstOrNull().orEmpty(); seccion = Seccion.BUSCAR }
+            1 -> abrir(l[0].second)
+            else -> opciones = e to l
+        }
+    }
+
     val texto = MutableStateFlow("")
     /** Por tipo; dentro de cada uno, primero el servidor en uso y luego los demás. */
     val resultados: StateFlow<Map<String, List<Item>>> = combine(texto.debounce(350), vista) { t, v -> t.trim() to v }.mapLatest { (t, v) ->
@@ -153,6 +176,8 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     private fun recibir(r: Integrado) {
         r.aviso?.let { ajustes.ponerAviso(it) }
+        if (r.paquete != null || r.aviso != null) ajustes.ponerExtras(r.paquete?.extras.orEmpty())
+        if (seccion == Seccion.PROPIA && ajustes.extras.value.secciones.none { it.id == corte.value.seccion }) seccion = Seccion.INICIO
         r.paquete?.let {
             ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema); ajustes.ponerMinima(it.minima)
             if (it.minima > BuildConfig.VERSION_CODE && version == null) versionCallada()

@@ -54,3 +54,11 @@ fieldset .fila{color:var(--claro);margin:10px 0}#p-servidores{padding-left:30px}
 #cats-lista .mas{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}#cats-lista .mas button{min-height:40px;padding:6px 14px;font-size:.9rem}#cats-lista .interruptor{display:flex;align-items:center;min-height:44px;padding:8px 12px}
 #cats-lista .arriba{background:#10224f}#cats-lista li.arriba{padding-inline:12px;border-radius:12px;border:0;margin-bottom:6px}
 .pegado{position:sticky;bottom:-22px;background:var(--noche);padding:14px 0 22px;margin:14px 0 -22px}#cats-renovar{margin-right:auto}
+.fichas{list-style:none;padding:0;margin:0;display:grid;gap:10px}.fichas li{margin:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--sup);border-radius:16px;padding:14px 16px}
+.fichas li>div:first-child{flex:1 1 170px;min-width:0}.fichas strong{overflow-wrap:anywhere}.fichas p{margin:2px 0 0;color:var(--suave);font-size:.92rem;overflow-wrap:anywhere}.fichas p.mal{color:var(--coral)}.fichas .chicos{margin:0}.fichas button{min-height:44px;padding:8px 14px;font-size:.92rem}
+h3{font-size:1rem;margin:22px 0 0}#x-lista{list-style:none;padding:0;margin:12px 0 0}#x-lista li{margin:0;border-top:1px solid var(--alta);content-visibility:auto;contain-intrinsic-size:auto 52px}#x-lista label{margin:0;padding:12px 0;color:var(--claro);min-height:48px}#x-lista span{overflow-wrap:anywhere;min-width:0}#x-lista small{display:block;color:var(--suave)}
+#f-seccion .tipos{margin-top:14px}select.destino{width:auto;min-height:40px;padding:6px 10px;border-radius:99px;font-size:.9rem;max-width:100%}
+.pegado .error{margin:0 0 8px;min-height:0}#f-seccion .pegado .botones{justify-content:flex-end}
+#saltos{position:sticky;top:0;z-index:2;display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:10px 16px;background:var(--noche);scrollbar-width:none}#saltos::-webkit-scrollbar{display:none}
+#saltos a{flex:none;padding:10px 16px;border-radius:99px;background:var(--sup);color:var(--claro);text-decoration:none;font-weight:500;font-size:.95rem}h1,section{scroll-margin-top:70px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}

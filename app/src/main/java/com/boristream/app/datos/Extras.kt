@@ -1,0 +1,52 @@
+package com.boristream.app.datos
+
+import com.boristream.app.datos.Xtream.obj
+import com.boristream.app.datos.Xtream.txt
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/** Cartel con cuenta regresiva. Los momentos son milisegundos, así cada quien ve su propia hora. */
+data class Evento(val id: String, val titulo: String, val detalle: String, val inicio: Long, val fin: Long, val canales: List<String>)
+/** Sección del menú creada en el panel; sus categorías llevan este id en [Categoria.seccion]. */
+data class Propia(val id: String, val nombre: String, val icono: String)
+
+/** Eventos y secciones que mandó el panel. */
+data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<Propia> = emptyList()) {
+    companion object {
+        fun leer(json: String): Extras = try {
+            if (json.isEmpty()) Extras() else JsonParser.parseString(json).asJsonObject.let { o ->
+                Extras(
+                    lista(o, "eventos").mapNotNull { e ->
+                        val inicio = e.txt("inicio").toLongOrNull() ?: return@mapNotNull null
+                        val fin = e.txt("fin").toLongOrNull() ?: return@mapNotNull null
+                        Evento(e.txt("id"), e.txt("titulo").take(60), e.txt("detalle").take(80), inicio, fin, e.txt("canal").split(",").map { it.trim() }.filter { it.isNotEmpty() })
+                    }.filter { it.titulo.isNotEmpty() && it.fin > it.inicio }.sortedBy { it.inicio },
+                    lista(o, "secciones").map { Propia(it.txt("id"), it.txt("nombre").take(24), it.txt("icono")) }.filter { it.id.isNotEmpty() && it.nombre.isNotEmpty() }.distinctBy { it.id },
+                )
+            }
+        } catch (e: Exception) { Extras() }
+
+        private fun lista(o: JsonObject, k: String) = o.get(k)?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { it.obj() }.orEmpty()
+
+        /** Lo que falta en trozos: días y horas, horas y minutos, o minutos y segundos en la última hora. */
+        fun falta(ms: Long): List<Pair<Long, String>> {
+            val s = (ms + 999) / 1000
+            val d = s / 86_400; val h = s % 86_400 / 3600; val m = s % 3600 / 60
+            return when {
+                d > 0 -> listOf(d to if (d == 1L) "día" else "días", h to "h", m to "min")
+                h > 0 -> listOf(h to "h", m to "min")
+                else -> listOf(m to "min", s % 60 to "s")
+            }
+        }
+
+        fun dia(cuando: Long, ahora: Long): String {
+            val c = Calendar.getInstance().apply { timeInMillis = cuando }
+            fun es(mas: Int) = Calendar.getInstance().apply { timeInMillis = ahora; add(Calendar.DAY_OF_YEAR, mas) }.let { it.get(Calendar.YEAR) == c.get(Calendar.YEAR) && it.get(Calendar.DAY_OF_YEAR) == c.get(Calendar.DAY_OF_YEAR) }
+            return if (es(0)) "Hoy" else if (es(1)) "Mañana" else SimpleDateFormat("EEEE d 'de' MMMM", Locale("es")).format(Date(cuando)).replaceFirstChar { it.uppercase() }
+        }
+    }
+}

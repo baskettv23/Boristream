@@ -96,19 +96,19 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                     Xtream.recorrer(r.body!!.charStream()) { m ->
                         val cat = m["category_id"] ?: return@recorrer
                         val n = m["category_name"].orEmpty().ifBlank { "Sin nombre" }
-                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n), deporte = tipo != Tipo.SERIE && Deportes.categoria(n)))
+                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n)))
                     }
                 }
                 datos.ponerCategorias(cl)
                 val nombres = cl.associate { it.cat to it.nombre }
-                val deportivas = cl.filter { it.deporte }.associate { it.cat to Deportes.canal("", it.nombre) }
+                val deportivas = if (tipo == Tipo.PELI) cl.associate { it.cat to Deportes.de(tipo, "", it.nombre, arreglo.destino(tipo, it.cat)) } else emptyMap()
                 val lote = ArrayList<Item>(500)
                 var n = 0
                 pedir(Xtream.api(a, lista)).use { r ->
                     Xtream.recorrer(r.body!!.charStream()) { m ->
                         val ext = m["stream_id"] ?: m["series_id"] ?: return@recorrer
                         val cat = m["category_id"].orEmpty()
-                        val deporte = when (tipo) { Tipo.VIVO -> Deportes.canal(m["name"].orEmpty(), nombres[cat].orEmpty()); Tipo.PELI -> deportivas[cat].orEmpty(); else -> "" }
+                        val deporte = when (tipo) { Tipo.VIVO -> Deportes.de(tipo, m["name"].orEmpty(), nombres[cat].orEmpty(), arreglo.destino(tipo, cat)); Tipo.PELI -> deportivas[cat].orEmpty(); else -> "" }
                         lote += Item(
                             cuenta = -id, tipo = tipo, ext = ext, nombre = m["name"].orEmpty().ifBlank { "Sin nombre" },
                             logo = m["stream_icon"] ?: m["cover"].orEmpty(), cat = cat, orden = n++,
@@ -153,7 +153,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                 val grupo = e.grupo.ifBlank { "Sin categoría" }
                 if (cats[tipo to grupo] == null) {
                     cats[tipo to grupo] = cats.size
-                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo), deporte = tipo != Tipo.SERIE && Deportes.categoria(grupo)))))
+                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo)))))
                 }
                 val guardada = ocultar(e.url, u, p)
                 fun unico(clave: String): String {
@@ -176,7 +176,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                     lote += Item(
                         cuenta = -id, tipo = tipo, ext = unico("$tipo|$grupo|${e.nombre}"), nombre = e.nombre,
                         logo = e.logo, cat = grupo, orden = n, url = guardada, formato = M3u.formato(e.url),
-                        deporte = if (tipo == Tipo.VIVO) Deportes.canal(e.nombre, grupo) else if (Deportes.categoria(grupo)) Deportes.canal("", grupo) else "",
+                        deporte = Deportes.de(tipo, e.nombre, grupo, arreglo.destino(tipo, grupo)),
                     )
                 }
                 n++
@@ -273,13 +273,20 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
     }
 
     /** El mismo canal en los otros servidores de la persona. */
-    suspend fun enOtros(cuenta: Long, nombre: String, todo: Boolean): List<Pair<Cuenta, Item>> = withContext(Dispatchers.IO) {
+    suspend fun enOtros(cuenta: Long, nombre: String, todo: Boolean): List<Pair<Cuenta, Item>> = parecidos(cuenta, nombre, todo) { a, b -> a == b }
+
+    /** Canales de un evento en todos los servidores: el mismo nombre o, si no hay, los que lo contienen. */
+    suspend fun deEvento(e: Evento, activa: Long, todo: Boolean): List<Pair<Cuenta, Item>> = e.canales.flatMap { n ->
+        parecidos(0, n, todo) { a, b -> a == b }.ifEmpty { parecidos(0, n, todo) { a, b -> b in a } }
+    }.distinctBy { it.second.id }.sortedByDescending { it.first.id == activa }
+
+    private suspend fun parecidos(cuenta: Long, nombre: String, todo: Boolean, vale: (String, String) -> Boolean): List<Pair<Cuenta, Item>> = withContext(Dispatchers.IO) {
         val clave = M3u.canal(nombre)
         val palabras = nombre.split(Regex("[^\\p{L}\\p{N}]+")).filter { M3u.canal(it).isNotEmpty() && M3u.canal(it) in clave }.sortedByDescending { it.length }
         if (clave.length < 2 || palabras.isEmpty()) return@withContext emptyList()
         // La más larga y la más corta (suele ser el número) reducen mucho la búsqueda en listas enormes.
-        datos.canalesParecidos(cuenta, palabras.first(), palabras.last(), todo).filter { M3u.canal(it.nombre) == clave }
-            .groupBy { it.cuenta }.mapNotNull { (id, l) -> datos.cuenta(id)?.let { it to l.first() } }
+        datos.canalesParecidos(cuenta, palabras.first(), palabras.last(), todo).filter { vale(M3u.canal(it.nombre), clave) }
+            .groupBy { it.cuenta }.mapNotNull { (id, l) -> datos.cuenta(id)?.let { it to l.minBy { i -> i.nombre.length } } }
     }
 
     /** La API de GitHub da el archivo al momento; la copia "raw" puede tardar 5 minutos y queda de respaldo. */
@@ -322,7 +329,17 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                 datos.ponerCats(c.id, p.cats)
                 // Bajo el mismo turno que la sincronización, para que ninguna pise a la otra.
                 val arreglo = Arreglo(p.cats)
-                turno.withLock { datos.cambiarCategorias(datos.todasLasCategorias(c.id).map(arreglo::aplicar)) }
+                val antes = Arreglo(c.cats)
+                turno.withLock {
+                    val l2 = datos.todasLasCategorias(c.id)
+                    datos.cambiarCategorias(l2.map(arreglo::aplicar))
+                    val forzado = setOf(Deportes.SI, Deportes.NO)
+                    for (k in l2) {
+                        val d = arreglo.destino(k.tipo, k.cat); val d0 = antes.destino(k.tipo, k.cat)
+                        if (d != d0 && (d in forzado || d0 in forzado))
+                            datos.itemsDe(c.id, k.tipo, k.cat).chunked(500).forEach { t -> datos.cambiarItems(t.map { it.copy(deporte = Deportes.de(it.tipo, it.nombre, k.nombre, d)) }) }
+                    }
+                }
             }
         }
         hay.values.forEach { datos.borrarCuenta(it.id) }

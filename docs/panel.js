@@ -41,19 +41,23 @@ function cuando(v) { const d = faltan(v); return d < 0 ? "Venció el " + larga(v
 /** Solo lo que se cambió; sin cambios no se manda nada. */
 function compacto(cats) {
   const o = {};
-  for (const t of TIPOS) { const c = cats[t]; if (c.a.length || c.x.length || Object.keys(c.n).length) o[t] = c; }
+  for (const t of TIPOS) { const c = cats[t]; if (c.a.length || c.x.length || Object.keys(c.n).length || Object.keys(c.s).length) o[t] = c; }
   return Object.keys(o).length ? { cats: o } : {};
 }
+
+const usaSeccion = (s, x) => TIPOS.some(t => Object.entries(s.cats[t].s).some(([k, v]) => v === x && !s.cats[t].x.includes(k)));
 
 /** Archivo completo: el estado del panel para el administrador y, aparte, lo que le toca a cada persona. */
 async function empaquetar(d, codigo) {
   const sal = crypto.getRandomValues(new Uint8Array(16)), ka = await llaveDe(codigo, sal);
   const o = { v: 3, sal: aB64(sal), admin: { id: await huella(ka), d: aB64(await sellar(d, ka)) }, personas: {} };
+  const eventos = d.eventos.filter(e => e.fin > Date.now()).sort((a, b) => a.inicio - b.inicio);
   for (const p of d.personas) {
     const k = await llaveDe(p.codigo, sal), cerrado = !p.activo || vencio(p.vence);
     // Lo vencido, apagado o no asignado no se manda: ni con el código se puede sacar.
     const l = cerrado ? [] : d.servidores.filter(s => s.activo && !vencio(s.vence) && (!p.servidores || p.servidores.includes(s.id)));
-    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima,
+    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima, eventos: cerrado ? [] : eventos,
+      secciones: d.secciones.filter(x => l.some(s => usaSeccion(s, x.id))),
       servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence, cats }) => ({ id, nombre, region, xtream, url, usuario, clave, vence, ...compacto(cats) })) }, k));
   }
   return JSON.stringify(o);
@@ -85,24 +89,30 @@ const TEMAS = {
   "Uva": ["#140B24", "#22143B", "#37225C", "#C084FC", "#F9A8D4"], "Atardecer": ["#1E0D14", "#331722", "#4F2535", "#FF9147", "#FFD166"],
   "Cielo": ["#081521", "#102638", "#1B3C56", "#5CC8FF", "#FFB454"], "Negro puro": ["#000000", "#141414", "#2A2A2A", "#FFFFFF", "#FF4D4D"],
 };
+// mismas claves que iconoPropio en la app
+const ICONOS = { estrella: "Estrella", bandera: "Bandera", noticias: "Noticias", novelas: "Teatro y novelas", ninos: "Niños", musica: "Música", cine: "Cine", mundo: "Mundo", fe: "Iglesia", hogar: "Cocina", naturaleza: "Animales", radio: "Radio" };
 const claridad = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const contraste = (a, b) => { const [x, y] = [claridad(a), claridad(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
 const id = () => aB64(crypto.getRandomValues(new Uint8Array(9))).replace(/[+/]/g, "x");
 const texto = v => typeof v === "string" ? v : "";
 const palabras = l => Array.isArray(l) ? l.filter(x => typeof x === "string") : [];
 const listaCats = d => Object.fromEntries(TIPOS.map(t => [t, (Array.isArray(d && d[t]) ? d[t] : []).filter(c => Array.isArray(c) && typeof c[0] === "string").map(c => [c[0], texto(c[1]) || c[0]])]));
-const arreglo = d => Object.fromEntries(TIPOS.map(t => { const c = d && d[t] || {}; return [t, { a: palabras(c.a), x: palabras(c.x), n: Object.fromEntries(Object.entries(c.n || {}).filter(e => texto(e[1]))) }]; }));
+// a = arriba, x = escondidas, n = nombres, s = a dónde van: "d" a Deportes, "n" nunca a Deportes, o el id de una sección
+const arreglo = (d, ids = []) => Object.fromEntries(TIPOS.map(t => { const c = d && d[t] || {}; return [t, { a: palabras(c.a), x: palabras(c.x), n: Object.fromEntries(Object.entries(c.n || {}).filter(e => texto(e[1]))), s: Object.fromEntries(Object.entries(c.s || {}).filter(e => ["d", "n", ...ids].includes(e[1]))) }]; }));
 function normal(d) { // acepta la lista simple que exporta la app y el formato del panel
   const l = Array.isArray(d) ? d : Array.isArray(d && d.servidores) ? d.servidores : [];
+  const secciones = (Array.isArray(d && d.secciones) ? d.secciones : []).filter(x => x && texto(x.id) && texto(x.nombre)).map(x => ({ id: x.id, nombre: x.nombre, icono: x.icono in ICONOS ? x.icono : "estrella" }));
+  // Lo que terminó hace más de un día ya no se enseña ni aquí.
+  const eventos = (Array.isArray(d && d.eventos) ? d.eventos : []).filter(e => e && texto(e.titulo) && e.inicio > 0 && e.fin > Date.now() - 864e5).map(e => ({ id: texto(e.id) || id(), titulo: e.titulo, detalle: texto(e.detalle), inicio: e.inicio, fin: e.fin, canal: texto(e.canal) }));
   const servidores = l.filter(s => s && texto(s.url)).map(s => ({
     id: texto(s.id) || id(), nombre: texto(s.nombre) || "Servidor", region: s.region in REGIONES ? s.region : "", xtream: s.xtream === true || s.xtream === "true",
-    url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)), lista: listaCats(s.lista), cats: arreglo(s.cats) }));
+    url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)), lista: listaCats(s.lista), cats: arreglo(s.cats, secciones.map(x => x.id)) }));
   const personas = (Array.isArray(d && d.personas) ? d.personas : []).filter(p => p && limpio(texto(p.codigo)).length === 12).map(p => ({
     id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null }));
   // Los colores de fábrica de antes pasan a los nuevos, igual que hace la app.
   const viejo = Array.isArray(d && d.tema) && d.tema.join().toUpperCase() === "#0B1026,#151C3D,#222B57,#1FD8C5,#FF6F61";
   const tema = !viejo && Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Puerto Rico"];
-  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas };
+  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones };
 }
 function desdeM3u(t) {
   try {
@@ -120,10 +130,10 @@ function direccion(t, xtream) {
 const mismo = (a, b) => a.xtream === b.xtream && a.url.replace(/\/$/, "") === b.url.replace(/\/$/, "") && a.usuario === b.usuario;
 
 // ---- GitHub ----
-async function github(llave, cuerpo) {
+async function github(llave, cuerpo, url) {
   let r;
   try {
-    r = await fetch(REPO + (cuerpo ? "" : "?ref=main"), { method: cuerpo ? "PUT" : "GET", cache: "no-store",
+    r = await fetch(url || REPO + (cuerpo ? "" : "?ref=main"), { method: cuerpo ? "PUT" : "GET", cache: "no-store",
       headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + llave }, body: cuerpo && JSON.stringify(cuerpo) });
   } catch { throw Error("No se pudo conectar con GitHub. Revisa tu internet."); }
   if (r.ok) return r.json();
@@ -159,7 +169,7 @@ function pintar() {
   const n = l.filter(s => s.activo).length;
   $("resumen").textContent = l.length === 1 ? `1 servidor, ${n ? "encendido" : "apagado"}` : `${l.length} servidores, ${n} encendidos`;
   $("vacio").hidden = l.length > 0; $("resumen").hidden = !l.length;
-  pintarPersonas(); pintarPronto(); pintarTema(); pintarVersion(); barra();
+  pintarPersonas(); pintarEventos(); pintarSecciones(); pintarPronto(); pintarTema(); pintarVersion(); barra();
 }
 function pintarPersonas() {
   const ul = $("personas"); ul.textContent = ""; $("sin-personas").hidden = datos.personas.length > 0;
@@ -311,6 +321,7 @@ function pintarCats() {
       const ok = de(() => { const v = e.value.trim(); if (v && v !== n) c.n[k] = v; else delete c.n[k]; });
       e.onkeydown = v => { if (v.key === "Enter") { v.preventDefault(); ok(); } }; mas.replaceChildren(e, boton("Guardar nombre", "principal", ok)); e.focus(); e.select();
     }, "Renombrar " + n));
+    mas.append(destino(sCat, tCat, k, n));
     li.dataset.id = k; li.append(t, sw, mas); return li;
   }));
 }
@@ -328,6 +339,139 @@ $("cats-pegar").onclick = async () => {
   if (!d.servidores.some(x => x && x.id === sCat.id)) return err("La app no mandó las de este servidor. Entra a él en la app, espera a que cargue y cópialas otra vez.");
   tCat = TIPOS.find(x => sCat.lista[x].length) || "vivo"; document.querySelector(`[name=tcat][value=${tCat}]`).checked = true; verCats(true); barra();
 };
+
+// a dónde va cada categoría
+function destino(s, t, k, n) {
+  const c = s.cats[t].s, e = crear("select", "destino"); e.setAttribute("aria-label", "A dónde va " + n);
+  const casa = { vivo: "TV", peli: "Películas", serie: "Series" }[t];
+  const l = t === "serie" ? [["", "Va en Series"]] : [["", "Va en: automático"], ["n", `Va en ${casa}, no es deporte`], ["d", "Va en Deportes"]];
+  for (const [v, x] of [...l, ...datos.secciones.map(x => [x.id, "Va en " + x.nombre])]) { const o = crear("option", "", x); o.value = v; e.append(o); }
+  e.value = c[k] || ""; e.onchange = () => { if (e.value) c[k] = e.value; else delete c[k]; pintarSecciones(); barra(); };
+  return e;
+}
+
+// eventos
+const momento = v => new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true }).format(v);
+const mayuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
+function pintarEventos() {
+  const ahora = Date.now();
+  $("eventos").replaceChildren(...[...datos.eventos].sort((a, b) => a.inicio - b.inicio).map(e => {
+    const li = crear("li", e.fin <= ahora ? "apagado" : ""), q = crear("div");
+    q.append(crear("strong", "", e.titulo), crear("p", "", e.fin <= ahora ? "Terminó" : e.inicio <= ahora ? "En vivo ahora" : mayuscula(momento(e.inicio))), crear("p", "", "Canal: " + e.canal));
+    li.append(q, boton("Editar", "suave", () => editarEvento(e), "Editar " + e.titulo)); return li;
+  }));
+}
+let evento = null;
+const local = v => { const d = new Date(v); return iso(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function editarEvento(e) {
+  evento = e; $("t-evento").textContent = e ? "Editar evento" : "Añadir evento"; $("e-borrar").hidden = !e; $("error-evento").textContent = "";
+  $("e-titulo").value = e ? e.titulo : ""; $("e-detalle").value = e ? e.detalle : ""; $("e-canal").value = e ? e.canal : "";
+  $("e-inicio").value = local(e ? e.inicio : Math.ceil((Date.now() + 6e4) / 36e5) * 36e5); $("e-dura").value = e ? Math.round((e.fin - e.inicio) / 36e5) : 3; $("d-evento").showModal();
+}
+$("nuevo-evento").onclick = () => editarEvento(null);
+$("f-evento").onsubmit = x => {
+  x.preventDefault();
+  const err = t => $("error-evento").textContent = t, titulo = $("e-titulo").value.trim(), canal = $("e-canal").value.split(",").map(c => c.trim()).filter(Boolean).join(", "), inicio = Date.parse($("e-inicio").value), fin = inicio + $("e-dura").value * 36e5;
+  if (!titulo) return err("Escribe el título.");
+  if (!inicio) return err("Escoge el día y la hora.");
+  if (fin <= Date.now()) return err("Ese evento ya habría terminado. Revisa el día y la hora.");
+  if (!canal) return err("Escribe en qué canal lo dan.");
+  const e = { id: evento ? evento.id : id(), titulo, detalle: $("e-detalle").value.trim(), inicio, fin, canal };
+  if (evento) Object.assign(evento, e); else datos.eventos.push(e);
+  $("d-evento").close(); pintar();
+};
+$("e-borrar").onclick = () => { datos.eventos.splice(datos.eventos.indexOf(evento), 1); $("d-evento").close(); pintar(); };
+
+// secciones propias
+for (const [k, n] of Object.entries(ICONOS)) { const o = crear("option", "", n); o.value = k; $("x-icono").append(o); }
+let seccion = null, marcas = null, xServidor = null, xTipo = "vivo";
+function pintarSecciones() {
+  $("secciones").replaceChildren(...datos.secciones.map((x, i) => {
+    const li = crear("li"), q = crear("div"), m = crear("div", "botones chicos");
+    const n = datos.servidores.reduce((a, s) => a + TIPOS.reduce((b, t) => b + Object.values(s.cats[t].s).filter(v => v === x.id).length, 0), 0);
+    q.append(crear("strong", "", x.nombre), crear("p", n ? "" : "mal", n === 1 ? "1 categoría" : n ? `${n} categorías` : "Sin categorías: no sale en la app"));
+    const mover = d => { const b = boton(d < 0 ? "↑" : "↓", "suave", () => { datos.secciones.splice(i + d, 0, datos.secciones.splice(i, 1)[0]); pintar(); }, (d < 0 ? "Subir " : "Bajar ") + x.nombre); b.disabled = !datos.secciones[i + d]; return b; };
+    m.append(mover(-1), mover(1), boton("Editar", "suave", () => editarSeccion(x), "Editar " + x.nombre)); li.append(q, m); return li;
+  }));
+  $("nueva-seccion").hidden = datos.secciones.length >= 8;
+}
+function editarSeccion(x) {
+  seccion = x; xTipo = "vivo"; $("t-seccion").textContent = x ? "Editar sección" : "Añadir sección"; $("x-borrar").hidden = !x; $("error-seccion").textContent = $("x-buscar").value = "";
+  $("x-nombre").value = x ? x.nombre : ""; $("x-icono").value = x ? x.icono : "estrella";
+  marcas = new Map(datos.servidores.map(s => [s, Object.fromEntries(TIPOS.map(t => [t, new Set(x ? Object.keys(s.cats[t].s).filter(k => s.cats[t].s[k] === x.id) : [])]))]));
+  $("x-servidor").replaceChildren(...datos.servidores.map((s, i) => { const o = crear("option", "", s.nombre + (s.region ? " · " + s.region : "")); o.value = i; return o; }));
+  $("x-servidor-zona").hidden = datos.servidores.length < 2; verServidor(datos.servidores.find(s => TIPOS.some(t => s.lista[t].length)) || datos.servidores[0]); $("d-seccion").showModal();
+}
+function verServidor(s) {
+  xServidor = s; const hay = !!s && TIPOS.some(t => s.lista[t].length); $("x-vacio").hidden = hay; $("x-lleno").hidden = !hay; $("x-traer").hidden = !s;
+  if (!hay) return; $("x-servidor").value = datos.servidores.indexOf(s);
+  if (!s.lista[xTipo].length) xTipo = TIPOS.find(t => s.lista[t].length); document.querySelector(`[name=xcat][value=${xTipo}]`).checked = true; pintarX();
+}
+const xVisibles = () => { const q = $("x-buscar").value.trim().toLowerCase(), n = xServidor.cats[xTipo].n; return xServidor.lista[xTipo].filter(c => !q || c[1].toLowerCase().includes(q) || (n[c[0]] || "").toLowerCase().includes(q)); };
+function pintarX() {
+  const l = xVisibles(), m = marcas.get(xServidor)[xTipo], c = xServidor.cats[xTipo];
+  const cuenta = () => { $("x-cuenta").textContent = `${l.length === 1 ? "1 categoría" : l.length + " categorías"} a la vista. En la sección: ${[...marcas.values()].reduce((a, o) => a + TIPOS.reduce((b, t) => b + o[t].size, 0), 0)}`; }; cuenta();
+  $("x-todas").textContent = l.length === 1 ? "Marcar esta" : `Marcar estas ${l.length}`; $("x-todas").disabled = $("x-ninguna").disabled = !l.length;
+  $("x-lista").replaceChildren(...l.map(([k, n]) => {
+    const li = crear("li"), f = crear("label", "fila"), i = crear("input"), t = crear("span", "", c.n[k] || n), otra = datos.secciones.find(x => x !== seccion && x.id === c.s[k]);
+    i.type = "checkbox"; i.checked = m.has(k); i.onchange = () => { i.checked ? m.add(k) : m.delete(k); cuenta(); };
+    if (otra) t.append(crear("small", "", "Ahora en " + otra.nombre)); f.append(i, t); li.append(f); return li;
+  }));
+}
+$("x-servidor").onchange = () => verServidor(datos.servidores[+$("x-servidor").value]);
+document.querySelectorAll("[name=xcat]").forEach(r => r.onchange = () => { xTipo = r.value; pintarX(); });
+$("x-buscar").oninput = pintarX;
+$("x-buscar").onkeydown = $("x-nombre").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); }; // Enter no cierra la ventana a medias
+$("x-todas").onclick = () => { for (const [k] of xVisibles()) marcas.get(xServidor)[xTipo].add(k); pintarX(); };
+$("x-ninguna").onclick = () => { for (const [k] of xVisibles()) marcas.get(xServidor)[xTipo].delete(k); pintarX(); };
+$("x-traer").onclick = () => { const s = xServidor; categorias(s); $("d-cats").addEventListener("close", () => verServidor(s), { once: true }); };
+$("nueva-seccion").onclick = () => editarSeccion(null);
+$("f-seccion").onsubmit = e => {
+  e.preventDefault();
+  const err = t => $("error-seccion").textContent = t, nombre = $("x-nombre").value.trim(), icono = $("x-icono").value;
+  if (!nombre) return err("Ponle un nombre.");
+  if (["inicio", "servidores", "deportes", "películas", "series", "buscar", "ajustes"].includes(nombre.toLowerCase()) || datos.secciones.some(x => x !== seccion && x.nombre.toLowerCase() === nombre.toLowerCase())) return err("Ya hay una sección con ese nombre.");
+  if (![...marcas.values()].some(o => TIPOS.some(t => o[t].size))) return err("Marca al menos una categoría.");
+  const x = seccion || { id: id() }; Object.assign(x, { nombre, icono }); if (!seccion) datos.secciones.push(x);
+  for (const [s, o] of marcas) for (const t of TIPOS) { const c = s.cats[t].s; for (const k in c) if (c[k] === x.id && !o[t].has(k)) delete c[k]; for (const k of o[t]) c[k] = x.id; }
+  $("d-seccion").close(); pintar();
+};
+$("x-borrar").onclick = () => {
+  for (const s of datos.servidores) for (const t of TIPOS) for (const k in s.cats[t].s) if (s.cats[t].s[k] === seccion.id) delete s.cats[t].s[k];
+  datos.secciones.splice(datos.secciones.indexOf(seccion), 1); $("d-seccion").close(); pintar();
+};
+
+// copias anteriores: cada guardado es un cambio en GitHub
+$("ver-copias").onclick = async () => {
+  const e = t => $("copias-estado").textContent = t; $("copias").textContent = ""; e("Buscando copias…"); $("d-copias").showModal();
+  try {
+    const l = (await github(llave, null, REPO.replace("contents/grupo.txt", "commits?sha=main&path=grupo.txt&per_page=21"))).slice(1);
+    e(l.length ? "La de arriba es la más reciente antes de la que tienes ahora." : "Todavía no hay copias anteriores.");
+    $("copias").replaceChildren(...l.map(c => {
+      const li = crear("li"), q = crear("div"); q.append(crear("strong", "", mayuscula(momento(Date.parse(c.commit.committer.date)))));
+      const v = boton("Ver", "suave", async () => {
+        v.disabled = true; v.textContent = "Abriendo…";
+        try {
+          const f = await github(llave, null, REPO + "?ref=" + encodeURIComponent(c.sha)), t = atob(f.content.replace(/\s/g, "")).trim();
+          let a; try { a = normal((await desempaquetar(t, codigo)).datos); } catch { throw Error("No se puede abrir: se guardó con otro código de administrador."); }
+          q.append(crear("p", "", diferencia(a))); v.replaceWith(boton("Volver a esta", "principal", () => volver(a)));
+        } catch (x) { q.append(crear("p", "mal", x.message)); v.remove(); }
+      }); li.append(q, v); return li;
+    }));
+  } catch (x) { e(x.message); }
+};
+function diferencia(a) {
+  const n = l => l.map(x => x.nombre || x.titulo).join(", "), r = [], vuelven = [], salen = [];
+  for (const k of ["servidores", "personas", "secciones", "eventos"]) {
+    const vuelve = a[k].filter(x => !datos[k].some(y => y.id === x.id)), sale = datos[k].filter(x => !a[k].some(y => y.id === x.id));
+    vuelven.push(...vuelve); salen.push(...sale);
+  }
+  if (vuelven.length) r.push("Vuelve: " + n(vuelven)); if (salen.length) r.push("Se quita: " + n(salen));
+  const c = a.personas.filter(x => datos.personas.some(y => y.id === x.id && y.codigo !== x.codigo));
+  if (c.length) r.push("Vuelve el código anterior de: " + n(c));
+  return `${a.servidores.length} servidores y ${a.personas.length} personas. ` + (r.length ? r.join(". ") + "." : JSON.stringify(a) === JSON.stringify(datos) ? "Es igual a lo que tienes." : "Tiene lo mismo, con otros ajustes.");
+}
+function volver(a) { datos = a; $("aviso").value = datos.aviso; $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
 
 // versión mínima
 let nueva = null;

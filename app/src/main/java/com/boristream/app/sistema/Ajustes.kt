@@ -30,6 +30,10 @@ class Ajustes(c: Context) {
     val minima = MutableStateFlow(p.getInt("minima", 0))
     fun ponerMinima(n: Int) { minima.value = n; p.edit().putInt("minima", n).apply() }
 
+    /** Eventos y secciones propias del panel. */
+    val extras = MutableStateFlow(com.boristream.app.datos.Extras.leer(p.getString("extras", "")!!))
+    fun ponerExtras(t: String) { extras.value = com.boristream.app.datos.Extras.leer(t); p.edit().putString("extras", t).apply() }
+
     fun ponerPersona(nombre: String, fecha: String, colores: List<String>) {
         persona.value = nombre; vence.value = fecha; tema.value = colores
         p.edit().putString("persona", nombre).putString("vence", fecha).putString("tema", colores.joinToString(",")).apply()

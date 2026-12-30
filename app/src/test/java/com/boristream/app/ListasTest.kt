@@ -105,6 +105,34 @@ class ListasTest {
         assertEquals("""{"boristream":"categorias","servidores":[{"id":"s1","nombre":"S","vivo":[["1","A"],["2","B"]]}]}""", t)
     }
 
+    @Test fun eventosYSecciones() {
+        val ana = abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!
+        val x = Extras.leer(ana.extras)
+        assertEquals(1, x.eventos.size) // el que ya terminó no se manda
+        assertEquals("Pelea ñ", x.eventos[0].titulo); assertEquals(4070995200000, x.eventos[0].inicio); assertEquals(listOf("NBA TV", "ESPN PR"), x.eventos[0].canales)
+        assertEquals(listOf("Para niños" to "ninos"), x.secciones.map { it.nombre to it.icono })
+        val a = Arreglo(ana.servidores[0].cats)
+        fun c(id: String, t: String, n: String) = a.aplicar(Categoria(1, t, id, n, 0, false))
+        assertEquals(x.secciones[0].id, c("3", Tipo.VIVO, "Kids").seccion); assertEquals(x.secciones[0].id, c("2", Tipo.PELI, "Acción").seccion)
+        assertFalse(c("2", Tipo.VIVO, "Sports").deporte); assertEquals("", c("2", Tipo.VIVO, "Sports").seccion); assertTrue(c("50", Tipo.VIVO, "Sports").deporte)
+        assertEquals("", abrir(recurso("panel.txt"), "CCCC-3333-DDDD")!!.extras)
+        for (r in listOf("", "roto", "[]", "{}", """{"eventos":3,"secciones":[1,{"id":"a"}]}""", """{"eventos":[{"titulo":"x","inicio":5,"fin":2}]}""")) assertEquals(r, Extras(), Extras.leer(r))
+    }
+
+    @Test fun cuentaRegresiva() {
+        fun f(s: Long) = Extras.falta(s * 1000).joinToString(" ") { "${it.first} ${it.second}" }
+        assertEquals("2 días 3 h 4 min", f(2 * 86_400 + 3 * 3600 + 4 * 60 + 9)); assertEquals("1 día 0 h 0 min", f(86_400)); assertEquals("23 h 59 min", f(86_399))
+        assertEquals("59 min 59 s", f(3599)); assertEquals("0 min 1 s", f(1)); assertEquals(listOf(0L to "min", 1L to "s"), Extras.falta(200))
+        val t = java.util.GregorianCalendar(2026, 11, 31, 22, 0).timeInMillis; val h = 3_600_000L
+        assertEquals("Hoy", Extras.dia(t, t - 5 * h)); assertEquals("Mañana", Extras.dia(t + 3 * h, t)); assertEquals("Sábado 2 de enero", Extras.dia(t + 26 * h, t))
+    }
+
+    @Test fun deportesDelPanel() {
+        assertEquals("cadenas", Deportes.de(Tipo.VIVO, "Canal 5", "Locales", "d")); assertEquals("", Deportes.de(Tipo.VIVO, "ESPN", "Sports", "n"))
+        assertEquals("otros", Deportes.de(Tipo.PELI, "x", "Eventos", "d")); assertEquals("nfl", Deportes.de(Tipo.PELI, "x", "NFL Replay", "")); assertEquals("", Deportes.de(Tipo.PELI, "x", "NFL Replay", "algo"))
+        assertEquals("", Deportes.de(Tipo.SERIE, "x", "Sports", "d")); assertEquals("basket", Deportes.de(Tipo.VIVO, "NBA TV", "PR", "algo"))
+    }
+
     @Test fun vencimientos() {
         fun m(v: String) = Grupo.mensajes(Paquete(emptyList(), "Hola", vence = v), "2026-12-30")
         assertEquals("Hola", m("")); assertEquals("Hola", m("2027-03-01"))

@@ -47,7 +47,10 @@ def repo(n):
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
     vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
     persona = dict(nombre="Ana", vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
-        servidores=[] if len(QUITADO) > 1 else ([] if QUITADO else [dict(c, id="a1", nombre="Privado", vence="")]) + [dict(c, id="b1", nombre="Principal", region="", cats=dict(peli=dict(a=["2"], x=["1"], n={"2": "Para reír"})) if len(QUITADO) == 1 else {}), dict(id="b2", nombre="Segundo", region="", xtream=False, url=H + "/lista.m3u"), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
+        eventos=[dict(id="e1", titulo="Pelea de prueba", detalle="Desde San Juan", inicio=int(time.time() * 1000) - 600000, fin=int(time.time() * 1000) + 9000000, canal="NBA TV"),
+            dict(id="e2", titulo="Juego de mañana", detalle="", inicio=int(time.time() * 1000) + 95400000, fin=int(time.time() * 1000) + 99900000, canal="Canal Prueba 4")] if len(QUITADO) == 1 else [],
+        secciones=[dict(id="sec1", nombre="Mi mezcla", icono="novelas")] if len(QUITADO) == 1 else [],
+        servidores=[] if len(QUITADO) > 1 else ([] if QUITADO else [dict(c, id="a1", nombre="Privado", vence="")]) + [dict(c, id="b1", nombre="Principal", region="", cats=dict(peli=dict(a=["2"], x=["1"], n={"2": "Para reír"}), vivo=dict(s={"1": "sec1", "2": "n"})) if len(QUITADO) == 1 else {}), dict(id="b2", nombre="Segundo", region="", xtream=False, url=H + "/lista.m3u", cats=dict(serie=dict(s={"Novelas": "sec1"})) if len(QUITADO) == 1 else {}), dict(c, id="a2", nombre="Viejo", vence="2026-01-01")])
     a, k = llave("PPPP-9999-QQQQ"), llave("ABCD-2345-WXYZ")
     return json.dumps(dict(v=3, sal=base64.b64encode(sal).decode(), admin=dict(id=h(a), d=d(a, {})), personas={h(k): d(k, persona)}))
 

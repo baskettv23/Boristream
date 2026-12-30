@@ -36,6 +36,19 @@ object Deportes {
 
     fun categoria(nombre: String) = !Adultos.es(nombre) && tipo(nombre).isNotEmpty()
 
+    /** Lo que se puede forzar desde el panel para una categoría. */
+    const val SI = "d"
+    const val NO = "n"
+
+    fun categoria(tipo: String, nombre: String, destino: String) = tipo != Tipo.SERIE && (destino == SI || (destino.isEmpty() && categoria(nombre)))
+
+    /** Deporte de un canal o película según su categoría y lo que diga el panel. */
+    fun de(tipo: String, nombre: String, categoria: String, destino: String): String = when {
+        tipo == Tipo.SERIE || destino == NO -> ""
+        tipo == Tipo.VIVO -> canal(nombre, categoria).ifEmpty { if (destino == SI) "cadenas" else "" }
+        else -> if (categoria(tipo, categoria, destino)) canal("", categoria).ifEmpty { "otros" } else ""
+    }
+
     /** Deporte de un canal; vacío si no es deportivo. En una categoría deportiva todo cuenta. */
     fun canal(nombre: String, categoria: String): String {
         if (Adultos.es(categoria)) return ""

@@ -23,6 +23,8 @@ data class Privado(val nombre: String, val region: String, val xtream: Boolean, 
 data class Paquete(
     val servidores: List<Privado>, val aviso: String = "", val nombre: String = "", val vence: String = "",
     val pausa: Boolean = false, val tema: List<String> = emptyList(), val minima: Int = 0,
+    /** Eventos y secciones propias, en JSON: ver [Extras]. */
+    val extras: String = "",
 )
 
 sealed interface Lectura {
@@ -108,6 +110,7 @@ object Grupo {
             o?.get("tema")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }
                 ?.takeIf { l2 -> l2.size == 5 && l2.all { it.matches(Regex("#[0-9A-Fa-f]{6}")) } }.orEmpty(),
             o.txt("minima").toIntOrNull() ?: 0,
+            if (cerrado || o == null) "" else JsonObject().apply { for (k in listOf("eventos", "secciones")) o.get(k)?.let { add(k, it) } }.toString(),
         )
     }
 

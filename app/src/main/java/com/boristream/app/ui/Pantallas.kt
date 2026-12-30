@@ -80,6 +80,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val seguir by m.seguir.collectAsStateWithLifecycle()
     val ultimos by m.ultimos.collectAsStateWithLifecycle()
     val aviso by m.ajustes.aviso.collectAsStateWithLifecycle()
+    val extras by m.ajustes.extras.collectAsStateWithLifecycle()
     val deportes by m.primerosDeportes.collectAsStateWithLifecycle()
     val canales by m.canales.collectAsStateWithLifecycle()
     val pelis by m.pelisNuevas.collectAsStateWithLifecycle()
@@ -96,7 +97,9 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 if (!ancha) BotonIcono(Icons.Default.Settings, "Ajustes") { m.seccion = Seccion.AJUSTES }
             }
         }
+        if (extras.eventos.isNotEmpty()) item { Carteles(m, extras.eventos, ancha) }
         if (conteos.isNotEmpty()) item { Accesos(m, conteos) }
+        if (extras.secciones.isNotEmpty()) item { TusSecciones(m, extras.secciones) }
         if (aviso.isNotEmpty()) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
             item {
@@ -293,7 +296,7 @@ private fun TarjetaServidor(nombre: String, region: String, trae: String, estado
 @Composable
 fun PantallaLista(m: Modelo, tipo: String, ancha: Boolean) {
     val todas by m.categorias(tipo).collectAsStateWithLifecycle()
-    val cats = remember(todas) { todas.filter { !it.deporte } } // las deportivas van en su sección
+    val cats = remember(todas) { todas.filter { !it.deporte && it.seccion.isEmpty() } } // las demás van en su sección
     val elegida by m.elegida(tipo).collectAsStateWithLifecycle()
     val favs by m.favoritos(tipo).collectAsStateWithLifecycle()
     val vista by m.vista.collectAsStateWithLifecycle()
@@ -361,13 +364,7 @@ fun PantallaDeportes(m: Modelo, ancha: Boolean) {
     Column(Modifier.fillMaxSize()) {
         Text("Deportes", Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (conteos.isNotEmpty()) LazyRow(contentPadding = PaddingValues(20.dp, 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(filtros, { it.first }) { (k, t, n) ->
-                val si = k == cual
-                Row(Modifier.heightIn(min = 44.dp).pulsable(CircleShape) { m.deporte.value = k }.background(if (si) BanderaRojo else Superficie).padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t, color = if (si) Color.White else Claro, fontWeight = FontWeight.Medium); Spacer(Modifier.width(8.dp))
-                    Text("%,d".format(n), color = if (si) Color.White else Suave, style = MaterialTheme.typography.labelMedium)
-                }
-            }
+            items(filtros, { it.first }) { (k, t, n) -> FiltroChip(t, n, k == cual) { m.deporte.value = k } }
         }
         if (items.itemCount == 0) Vacio(Icons.Default.SportsBasketball, "No encontré deportes en este servidor. Prueba con otro.")
         else LazyVerticalGrid(
