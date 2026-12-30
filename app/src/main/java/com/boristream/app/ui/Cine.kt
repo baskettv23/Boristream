@@ -44,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -77,10 +76,10 @@ private class Puente(val decir: (String) -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alTerminar: () -> Unit) {
+fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alFallar: (() -> Unit)? = null, alTerminar: () -> Unit) {
     var activa by remember { mutableStateOf(true) }
     LifecycleResumeEffect(id) { activa = true; onPauseOrDispose { activa = false; alTerminar() } }
-    val suena by rememberUpdatedState(alSonar); val termina by rememberUpdatedState(alTerminar)
+    val suena by rememberUpdatedState(alSonar); val termina by rememberUpdatedState(alTerminar); val falla by rememberUpdatedState(alFallar ?: alTerminar)
     if (activa) AndroidView(
         { c ->
             // Hay equipos sin WebView: ahí se queda la imagen.
@@ -89,8 +88,12 @@ fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alTer
                     isFocusable = false; isFocusableInTouchMode = false; isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
                     setBackgroundColor(android.graphics.Color.BLACK)
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
-                    webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.isForMainFrame }
-                    addJavascriptInterface(Puente { if (it == "suena") suena() else termina() }, "App")
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.isForMainFrame
+                        // Si se cae el WebView no se lleva a la app: vuelve la imagen.
+                        override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { termina(); return true }
+                    }
+                    addJavascriptInterface(Puente { android.util.Log.i("Boristream", "Tráiler: $it"); if (it == "suena") suena() else if (it.startsWith("error")) falla() else termina() }, "App")
                     val origen = "https://${BuildConfig.APPLICATION_ID}"
                     loadDataWithBaseURL(origen, """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style></head><body><div id="p"></div><script>
@@ -98,7 +101,7 @@ function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'$id',playerVars:{
 onReady:function(e){e.target.playVideo()},onStateChange:function(e){if(e.data==1)App.di('suena');if(e.data==0)App.di('fin')},onError:function(e){App.di('error '+e.data)}}})}
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>""", "text/html", "utf-8", null)
                 }
-            } catch (e: Exception) { termina(); View(c) }
+            } catch (e: Exception) { falla(); View(c) }
         }, m, onRelease = { v -> (v as? WebView)?.run { loadUrl("about:blank"); destroy() } },
         update = { v -> v.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(x: View, o: Outline) = o.setRoundRect(0, 0, x.width, x.height, 16 * x.resources.displayMetrics.density) }; v.clipToOutline = true },
     )
@@ -176,7 +179,7 @@ fun FilaCine(m: Modelo, titulo: String, l: List<Item>, numerada: Boolean = false
 }
 
 @Composable
-fun Numero(n: Int, alto: Int) = Text("$n", Modifier.offset(x = 8.dp), style = TextStyle(fontSize = alto.sp, lineHeight = alto.sp, fontWeight = FontWeight.Bold, letterSpacing = (-8).sp, color = Color(0xFF9DB2EE), drawStyle = Stroke(5f), fontFamily = MaterialTheme.typography.titleLarge.fontFamily))
+fun Numero(n: Int, alto: Int) = Text("$n", Modifier.offset(x = 8.dp), style = TextStyle(fontSize = alto.sp, lineHeight = alto.sp, fontWeight = FontWeight.Bold, letterSpacing = (-8).sp, brush = Brush.verticalGradient(listOf(Color.White, Color(0x405C7FE0))), fontFamily = MaterialTheme.typography.titleLarge.fontFamily))
 
 @Composable
 private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: Modifier) {
