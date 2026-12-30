@@ -33,7 +33,7 @@ def tmdb(ruta, q):
     if ruta.startswith("trending/movie"): return dict(results=[dict(title=f"Película {i}") for i in (9, 6, 3, 12, 15, 18, 21)])
     if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n)] if n[-1].isdigit() else [])
     if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, vote_average=6.9,
-        videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=NEGRO if ruta == "movie/112" else VIDEO)]))
+        videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=NEGRO if LIBRE else VIDEO)]))
     return {}
 def api(q):
     a = q.get("action", [""])[0]

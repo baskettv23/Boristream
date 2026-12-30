@@ -169,7 +169,7 @@ tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-
 ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler en el póster"); vivo()
 tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 # con los dedos (tableta): el primer toque abre el póster, el segundo la película
-tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Tráiler en la tarjeta", 8, False); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
+tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Tráiler en la tarjeta", 8, False); time.sleep(6); foto("tableta-6s"); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("se ve bien", 5, False)
 # si el tráiler corre pero sale negro, el póster pone un pedazo de la película
 urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46)
