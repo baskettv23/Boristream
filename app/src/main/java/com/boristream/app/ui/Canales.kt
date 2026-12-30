@@ -6,6 +6,8 @@ import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -117,13 +120,18 @@ private fun esClaro(d: android.graphics.drawable.Drawable): Boolean {
 }
 
 /** Canal en un cuadro blanco con su logo y la bandera de su país. */
+@kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun CanalCuadro(i: Item?, m: Modifier = Modifier, largo: (() -> Unit)? = null, alPulsar: () -> Unit) {
-    Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+    // Se toca también en el nombre, pero el foco se marca solo en el cuadro.
+    val toque = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val foco by toque.collectIsFocusedAsState()
+    val escala by androidx.compose.animation.core.animateFloatAsState(if (foco) 1.07f else 1f, label = "foco")
+    Column(m.combinedClickable(toque, null, onLongClick = largo, onClick = alPulsar), horizontalAlignment = Alignment.CenterHorizontally) {
         var hay by remember(i?.logo) { mutableStateOf(false) }
         var claro by remember(i?.logo) { mutableStateOf(false) }
         val forma = RoundedCornerShape(16.dp)
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).pulsable(forma, 1.06f, largo, alPulsar).background(if (hay && !claro) Color(0xFFF4F6FC) else Alta), Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).scale(escala).clip(forma).then(if (foco) Modifier.border(3.dp, Color(0xFFFF4D5E), forma) else Modifier).background(if (hay && !claro) Color(0xFFF4F6FC) else Alta), Alignment.Center) {
             if (i != null) {
                 if (!hay) Text(siglas(i.nombre), color = Color(0xB3FFFFFF), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 if (i.logo.isNotBlank()) AsyncImage(
