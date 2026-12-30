@@ -33,6 +33,12 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape" />
+        <activity
+            android:name=".player.TrailerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="sensorLandscape" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.archivos"

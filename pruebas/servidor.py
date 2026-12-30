@@ -26,7 +26,7 @@ SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category
 import base64
 B64 = lambda t: base64.b64encode(t.encode()).decode()
 VIDEO = "aqz-KE-bpKQ"  # Big Buck Bunny, de la Fundación Blender
-LIBRE = []  # sobra una pantalla en la cuenta y, de paso, el tráiler corre sin dibujarse
+LIBRE = []  # si sobra una pantalla en la cuenta
 def tmdb(ruta, q):
     if q.get("api_key") != ["ab" * 16]: return {}
     if ruta.startswith("trending/movie"): return dict(results=[dict(title=f"Película {i}") for i in (9, 6, 3, 12, 15, 18, 21)])
@@ -81,7 +81,7 @@ if(negro){d.style.background='#000';document.getElementById(id).replaceWith(d);v
 d.innerHTML='<video muted autoplay loop playsinline src="/v.webm" style="position:absolute;width:100%%;height:100%%"></video><i style="left:0;top:0;background:red"></i><i style="right:0;top:0;background:lime"></i><i style="left:0;bottom:0;background:blue"></i><i style="right:0;bottom:0;background:yellow"></i><i style="left:40%%;top:35%%"></i>';
 d.querySelectorAll('i').forEach(function(x){x.style.position='absolute';x.style.width='20%%';x.style.height='30%%'});document.getElementById(id).replaceWith(d);console.log('TAMANO '+innerWidth+'x'+innerHeight+' '+devicePixelRatio+' '+visualViewport.scale);
 if(o.videoId!='%s'){o.events.onError({data:2});return}var k=0;setInterval(function(){d.lastChild.style.background=['white','orange','teal','pink','brown'][k++%%5]},1500);
-this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstChild.src='%s/v.webm';d.firstChild.play();setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % (1 if LIBRE else 0, VIDEO, H)).encode(), "application/javascript")
+this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstChild.src='%s/v.webm';d.firstChild.play();setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % (0, VIDEO, H)).encode(), "application/javascript")
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
         if u.path == "/v.webm": return self.archivo("v.webm", "video/webm")
         if u.path in ("/libre", "/ocupar"): LIBRE[:] = [1] if u.path == "/libre" else []; return self.dar(b"ok", "text/plain")

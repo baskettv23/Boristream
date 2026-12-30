@@ -115,9 +115,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
 
     // ---- vistas previas ----
     private val fichasListas = HashMap<Long, Ficha>()
+    /** Primer capítulo de cada serie, para enseñar un pedazo en su póster. */
+    private val capitulos = HashMap<Long, Episodio>()
     fun fichaLista(i: Item) = fichasListas[i.id]
     suspend fun fichaRapida(i: Item): Ficha? = fichasListas[i.id] ?: try {
-        (if (i.tipo == Tipo.SERIE) repo.serie(i).first else repo.ficha(i)).also { if (fichasListas.size > 300) fichasListas.clear(); fichasListas[i.id] = it }
+        (if (i.tipo == Tipo.SERIE) repo.serie(i).let { (f, e) -> e.firstOrNull()?.let { capitulos[i.id] = it }; f } else repo.ficha(i)).also { if (fichasListas.size > 300) fichasListas.clear(); fichasListas[i.id] = it }
     } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     private val guias = HashMap<Long, Pair<Long, List<Programa>>>()
     suspend fun guia(i: Item): List<Programa> {
@@ -132,7 +134,8 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     suspend fun sobraPantalla(cuenta: Long) = repo.sobraPantalla(cuenta)
     suspend fun enlacesPrevia(i: Item): List<String> = try {
         val f = app.formatoBueno[i.cuenta] ?: ajustes.formatoVivo.value
-        listOf(f, if (f == "ts") "m3u8" else "ts").map { repo.enlace(i.cuenta, i.tipo, i.ext, i.url, i.formato, it) }.distinct()
+        if (i.tipo == Tipo.SERIE) capitulos[i.id]?.let { e -> listOf(repo.enlace(i.cuenta, Tipo.EPISODIO, e.ext, e.url, e.formato, f)) }.orEmpty()
+        else listOf(f, if (f == "ts") "m3u8" else "ts").map { repo.enlace(i.cuenta, i.tipo, i.ext, i.url, i.formato, it) }.distinct()
     } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
 
     // ---- deportes ----

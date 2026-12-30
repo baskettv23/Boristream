@@ -168,9 +168,10 @@ fun Portada(m: Modelo, l: List<Item>) {
     val modo by m.ajustes.previas.collectAsStateWithLifecycle()
     val c = androidx.compose.ui.platform.LocalContext.current
     var trailer by remember { mutableStateOf("") }
+    var clip by remember { mutableStateOf(false) }
     var suena by remember { mutableStateOf(false) }
     LaunchedEffect(l.size, toque) { vida.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(8_000); if (!suena) n++ } } }
-    LaunchedEffect(i.id, modo) { trailer = ""; suena = false; if (modo > 0 && !conDatos(c)) { delay(1500); trailer = m.fichaRapida(i)?.trailer.orEmpty() } }
+    LaunchedEffect(i.id, modo) { trailer = ""; clip = false; suena = false; if (modo > 0 && !conDatos(c)) { delay(1500); val f = m.fichaRapida(i); if (m.ajustes.posters.value == 0) clip = f != null else trailer = f?.trailer.orEmpty() } }
     val forma = RoundedCornerShape(28.dp)
     var arrastre by remember { mutableFloatStateOf(0f) }
     Box(
@@ -183,6 +184,7 @@ fun Portada(m: Modelo, l: List<Item>) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), 0.45f to Color(0x66000000), 1f to Noche)))
                 Column(Modifier.fillMaxSize().padding(20.dp, 20.dp, 20.dp, 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f), Alignment.Center) {
+                        if (x.id == i.id && clip) key(x.id) { Previa(m, x, Modifier.fillMaxWidth().aspectRatio(16f / 9), 600_000, 45_000) { suena = it } }
                         if (x.id == i.id && trailer.isNotEmpty()) Trailer(trailer, modo == 2, Modifier.fillMaxWidth().aspectRatio(16f / 9), { suena = true }) { trailer = ""; suena = false }
                         val velo by androidx.compose.animation.core.animateFloatAsState(if (x.id == i.id && suena) 0f else 1f, tween(450), label = "velo")
                         AsyncImage(x.logo, null, Modifier.fillMaxHeight().aspectRatio(2f / 3).graphicsLayer { alpha = velo }.clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop)
@@ -433,31 +435,8 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
 /** El tráiler en grande y con sonido. */
 @Composable
 private fun BotonTrailer(f: Ficha) {
-    var ver by remember { mutableStateOf(false) }
-    if (f.trailer.isNotEmpty()) Boton("Ver tráiler", icono = Icons.Default.Theaters, principal = false) { ver = true }
-    if (ver) androidx.compose.ui.window.Dialog({ ver = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        var fallo by remember { mutableStateOf(false) }
-        val web = androidx.compose.ui.platform.LocalUriHandler.current
-        val foco = remember { FocusRequester() }
-        var suena by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { foco.requestFocus() } }
-        val abrir = { ver = false; runCatching { web.openUri("https://www.youtube.com/watch?v=${f.trailer}") }; Unit }
-        if (!fallo) Column(Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9), Alignment.Center) {
-                Trailer(f.trailer, true, Modifier.fillMaxSize(), { suena = true }, { fallo = true }) { ver = false }
-                if (!suena) CircularProgressIndicator(color = Color.White)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Boton("Cerrar", Modifier.focusRequester(foco), principal = false) { ver = false }
-                Boton("Abrir en YouTube", icono = Icons.Default.PlayArrow, principal = false) { abrir() }
-            }
-        }
-        else Column(Modifier.padding(24.dp).widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(Superficie).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            Text("Este tráiler no se pudo ver dentro de la app.", color = Claro, textAlign = TextAlign.Center)
-            Boton("Abrir en YouTube", icono = Icons.Default.PlayArrow) { abrir() }
-            Boton("Cerrar", principal = false) { ver = false }
-        }
-    }
+    val c = androidx.compose.ui.platform.LocalContext.current
+    if (f.trailer.isNotEmpty()) Boton("Ver tráiler", icono = Icons.Default.Theaters, principal = false) { com.boristream.app.player.TrailerActivity.abrir(c, f.trailer) }
 }
 
 @Composable

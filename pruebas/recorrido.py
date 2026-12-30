@@ -96,7 +96,7 @@ ver("Esta cuenta permite 1 pantalla a la vez", 45, False); foto("diagnostico")
 for _ in range(3):
     if buscar("Películas"): break
     tecla(4); time.sleep(1.5)
-tocar("Películas"); ver("De moda esta semana", 25); foto("peliculas"); servido("/tmdb/trending/movie/week"); time.sleep(12); foto("peliculas-trailer"); todas(); tocar("Película 1"); ver("Después de una larga guerra", 15, False) or ver("Una historia inventada para probar la ficha."); foto("ficha"); tocar("Ver tráiler"); time.sleep(3); foto("ficha-trailer"); avanza("tráiler en grande"); vivo(); tecla(4); time.sleep(1)
+tocar("Películas"); ver("De moda esta semana", 25); foto("peliculas"); servido("/tmdb/trending/movie/week"); time.sleep(12); foto("peliculas-trailer"); todas(); tocar("Película 1"); ver("Después de una larga guerra", 15, False) or ver("Una historia inventada para probar la ficha."); foto("ficha"); tocar("Ver tráiler"); ver("Abrir en YouTube", 10); time.sleep(3); foto("ficha-trailer"); avanza("tráiler en grande"); vivo(); tecla(4); time.sleep(1)
 tocar("Ver"); avanza("película con ExoPlayer"); time.sleep(9); foto("pelicula"); vivo()
 for _ in range(3):
     if buscar("Seguir en", False): break
@@ -165,16 +165,15 @@ tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ve
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
 # pósters que se abren con el foco y ponen el tráiler
-tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
-ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler en el póster"); vivo()
+urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46); tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
+ver("Avance en el póster", 25, False); foto("tv-trailer"); avanza("avance en el póster"); vivo()
 tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 # con los dedos (tableta): el primer toque abre el póster, el segundo la película
-tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Tráiler en la tarjeta", 8, False); time.sleep(6); foto("tableta-6s"); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("se ve bien", 5, False)
-# si el tráiler corre pero sale negro, el póster pone un pedazo de la película
-urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46)
-tocar("Películas"); time.sleep(3); tecla(20, 20, 20); time.sleep(2); tecla(20); time.sleep(2); tecla(22, 22); ver("Pedazo de la película", 40, False); foto("tv-pedazo"); avanza("pedazo de la película")
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("corre pero se ve negro", 8, False)
+tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Avance en el póster", 12, False); time.sleep(6); foto("tableta-6s"); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("Última vista previa: se ve", 5, False)
+# la otra opción: el tráiler de YouTube dentro del póster
+tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; tocar("La película o serie")
 urllib.request.urlopen("http://127.0.0.1:8099/ocupar").read(); time.sleep(46)
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
