@@ -74,13 +74,58 @@ private class Puente(val decir: (String) -> Unit) {
     @JavascriptInterface fun di(t: String) { mano.post { decir(t) } }
 }
 
+/** Qué pasó con el último tráiler, para poder verlo en Ajustes, y si en este equipo salen negros. */
+object EstadoTrailer {
+    var texto by mutableStateOf("")
+    var negro by mutableStateOf(false)
+    internal fun version() = if (android.os.Build.VERSION.SDK_INT >= 26) runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull().orEmpty().substringBefore('.') else ""
+}
+
+private tailrec fun ventana(v: Any?): android.view.Window? = when (v) {
+    is androidx.compose.ui.window.DialogWindowProvider -> v.window
+    is View -> ventana(v.parent ?: actividad(v.context))
+    is android.app.Activity -> v.window
+    is android.view.ViewParent -> ventana(v.parent)
+    else -> null
+}
+private tailrec fun actividad(c: Context?): android.app.Activity? = when (c) { is android.app.Activity -> c; is android.content.ContextWrapper -> actividad(c.baseContext); else -> null }
+
+/** Mira lo que de verdad se está dibujando: hay equipos donde el video corre pero la página queda negra. */
+private suspend fun seVeNegro(v: View): Boolean {
+    if (android.os.Build.VERSION.SDK_INT < 26 || !v.isAttachedToWindow) return false
+    val w = (ventana(v) ?: actividad(v.context)?.window) ?: return false
+    val xy = IntArray(2); v.getLocationInWindow(xy)
+    val dx = v.width / 8; val dy = v.height / 8
+    val r = android.graphics.Rect(xy[0] + dx, xy[1] + dy, xy[0] + v.width - dx, xy[1] + v.height - dy)
+    if (!r.intersect(0, 0, w.decorView.width, w.decorView.height) || r.width() < 40 || r.height() < 40) return false
+    val b = android.graphics.Bitmap.createBitmap(32, 18, android.graphics.Bitmap.Config.ARGB_8888)
+    val bien = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { k ->
+        try { android.view.PixelCopy.request(w, r, b, { if (k.isActive) k.resumeWith(Result.success(it == android.view.PixelCopy.SUCCESS)) }, Handler(Looper.getMainLooper())) }
+        catch (e: IllegalArgumentException) { if (k.isActive) k.resumeWith(Result.success(false)) }
+    }
+    val px = IntArray(32 * 18); b.getPixels(px, 0, 32, 0, 0, 32, 18)
+    return bien && px.all { (it shr 16 and 255) < 12 && (it shr 8 and 255) < 12 && (it and 255) < 12 }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alFallar: (() -> Unit)? = null, alTerminar: () -> Unit) {
     var activa by remember { mutableStateOf(true) }
     var pausada by remember { mutableStateOf(false) }
+    var corre by remember(id) { mutableStateOf(false) }
+    val vista = remember { arrayOfNulls<View>(1) }
     val suena by rememberUpdatedState(alSonar); val termina by rememberUpdatedState(alTerminar); val falla by rememberUpdatedState(alFallar ?: alTerminar)
+    fun anota(t: String) { EstadoTrailer.texto = "$t · WebView ${EstadoTrailer.version()}"; android.util.Log.i("Boristream", "Tráiler: $t") }
     LifecycleResumeEffect(Unit) { activa = true; if (pausada) { pausada = false; termina() }; onPauseOrDispose { activa = false; pausada = true } }
+    LaunchedEffect(id, corre) {
+        if (!corre) { delay(12_000); anota("no arrancó en 12 s (${EstadoTrailer.texto.substringBefore(" ·")})"); falla(); return@LaunchedEffect }
+        delay(4_500)
+        // Muchos tráilers empiezan en negro: tiene que seguir así en las dos miradas.
+        if (vista[0]?.let { seVeNegro(it) } == true) {
+            delay(3_500)
+            if (vista[0]?.let { seVeNegro(it) } == true) { anota("corre pero se ve negro"); EstadoTrailer.negro = true; falla() }
+        } else anota("se ve bien")
+    }
     if (activa) key(id) { AndroidView(
         { c ->
             // Hay equipos sin WebView: ahí se queda la imagen.
@@ -88,22 +133,28 @@ fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alFal
                 Pantallita(c).apply {
                     isFocusable = false; isFocusableInTouchMode = false; isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
                     setBackgroundColor(android.graphics.Color.BLACK)
+                    // Dibujado en su propia capa, el video no se manda a una superficie aparte que las esquinas redondas y los velos dejan en negro.
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
+                    webChromeClient = object : android.webkit.WebChromeClient() { override fun getDefaultVideoPoster() = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888) }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.isForMainFrame
                         // Si se cae el WebView no se lleva a la app: vuelve la imagen.
-                        override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { termina(); return true }
+                        override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { anota("se cayó el WebView"); falla(); return true }
                     }
-                    addJavascriptInterface(Puente { android.util.Log.i("Boristream", "Tráiler: $it"); if (it == "suena") suena() else if (it.startsWith("error")) falla() else termina() }, "App")
+                    addJavascriptInterface(Puente { if (it != "fin") anota(it); if (it == "suena") { corre = true; suena() } else if (it.startsWith("error")) falla() else if (it == "fin") termina() }, "App")
                     val origen = BuildConfig.YOUTUBE.substringBefore("//") + "//" + BuildConfig.APPLICATION_ID
                     loadDataWithBaseURL(origen, """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style></head><body><div id="p"></div><script>
-function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'$id',playerVars:{autoplay:1,mute:${if (sonido) 0 else 1},controls:0,playsinline:1,rel:0,disablekb:1,fs:0,iv_load_policy:3,hl:'es',origin:'$origen',widget_referrer:'$origen'},events:{
-onReady:function(e){e.target.playVideo()},onStateChange:function(e){if(e.data==1)App.di('suena');if(e.data==0)App.di('fin')},onError:function(e){App.di('error '+e.data)}}})}
+var p,ya=0,n=0;
+function ver(){n++;var s=p.getPlayerState(),t=p.getCurrentTime()||0;if(!ya&&s==1&&t>0.3){ya=1;App.di('suena')}
+if(!ya&&n==7){p.mute();p.playVideo()}if(!ya&&n%4==0)App.di('estado '+s+' en '+t.toFixed(1)+' s')}
+function onYouTubeIframeAPIReady(){p=new YT.Player('p',{width:'100%',height:'100%',videoId:'$id',playerVars:{autoplay:1,mute:${if (sonido) 0 else 1},controls:0,playsinline:1,rel:0,disablekb:1,fs:0,iv_load_policy:3,hl:'es',origin:'$origen',widget_referrer:'$origen'},events:{
+onReady:function(e){e.target.playVideo();setInterval(ver,500)},onStateChange:function(e){if(e.data==0)App.di('fin')},onError:function(e){App.di('error '+e.data)}}})}
 </script><script src="${BuildConfig.YOUTUBE}/iframe_api"></script></body></html>""", "text/html", "utf-8", null)
-                }
-            } catch (e: Exception) { falla(); View(c) }
-        }, m, onRelease = { v -> (v as? WebView)?.run { loadUrl("about:blank"); destroy() } },
+                }.also { vista[0] = it }
+            } catch (e: Exception) { anota("sin WebView"); falla(); View(c) }
+        }, m, onRelease = { v -> vista[0] = null; (v as? WebView)?.run { loadUrl("about:blank"); destroy() } },
         update = { v -> v.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(x: View, o: Outline) = o.setRoundRect(0, 0, x.width, x.height, 16 * x.resources.displayMetrics.density) }; v.clipToOutline = true },
     ) }
 }
@@ -191,11 +242,18 @@ private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: M
     val modo by m.ajustes.previas.collectAsStateWithLifecycle()
     var poner by remember { mutableStateOf(false) }
     var suena by remember { mutableStateOf(false) }
+    var clip by remember { mutableStateOf(false) }
+    val c = androidx.compose.ui.platform.LocalContext.current
     val trailer = ficha?.trailer.orEmpty()
-    LaunchedEffect(foco, trailer, modo) { poner = false; suena = false; if (foco && trailer.isNotEmpty() && modo > 0) { delay(1100); poner = true } }
+    LaunchedEffect(foco, trailer, modo, ficha != null) {
+        poner = false; suena = false; clip = false
+        // Sin tráiler que se vea, el póster enseña un pedazo de la propia película.
+        if (foco && modo > 0 && ficha != null) { delay(1100); if (trailer.isNotEmpty() && !EstadoTrailer.negro) poner = true else clip = i.tipo == Tipo.PELI && !conDatos(c) }
+    }
     val velo by animateFloatAsState(if (suena) 0f else 1f, tween(450), label = "velo")
-    Box(mod.then(if (suena) Modifier.semantics { contentDescription = "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { if (foco) m.abrir(i) else abrirse() }.background(Superficie)) {
-        if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }) { poner = false; suena = false }
+    Box(mod.then(if (suena) Modifier.semantics { contentDescription = if (clip) "Pedazo de la película" else "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { if (foco) m.abrir(i) else abrirse() }.background(Superficie)) {
+        if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }, { poner = false; suena = false; clip = i.tipo == Tipo.PELI && !conDatos(c) }) { poner = false; suena = false }
+        if (clip) Previa(m, i, Modifier.fillMaxSize(), if ((ficha?.duracion ?: 0) > 25) 600_000 else 0, 60_000) { suena = it }
         Box(Modifier.fillMaxSize().alpha(velo).background(Superficie)) {
             if (!foco) {
                 Icon(Icons.Default.Movie, null, tint = Color(0x44FFFFFF), modifier = Modifier.align(Alignment.Center).size(36.dp))

@@ -178,7 +178,7 @@ private fun PanelCanal(m: Modelo, i: Item) {
     Row(Modifier.fillMaxWidth().padding(20.dp, 4.dp, 20.dp, 4.dp).height(140.dp), Arrangement.spacedBy(18.dp)) {
         Box(Modifier.fillMaxHeight().aspectRatio(16f / 9).clip(RoundedCornerShape(16.dp)).background(Color(0xFF02040C))) {
             if (i.logo.isNotBlank()) AsyncImage(i.logo, null, Modifier.fillMaxSize().padding(34.dp), contentScale = ContentScale.Fit, alpha = 0.55f)
-            PreviaCanal(m, i, Modifier.fillMaxSize())
+            Previa(m, i, Modifier.fillMaxSize())
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Text(i.nombre, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -208,7 +208,7 @@ private fun Pista(icono: ImageVector, t: String) = Row(Modifier.background(Color
 /** El canal en chiquito. Espera a que el foco se quede quieto, y se suelta antes de abrir el canal completo. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun PreviaCanal(m: Modelo, i: Item, mod: Modifier) {
+fun Previa(m: Modelo, i: Item, mod: Modifier, desde: Long = 0, tope: Long = 0, alVerse: (Boolean) -> Unit = {}) {
     val modo by m.ajustes.previas.collectAsStateWithLifecycle()
     val c = LocalContext.current
     val vida = LocalLifecycleOwner.current.lifecycle
@@ -218,30 +218,38 @@ private fun PreviaCanal(m: Modelo, i: Item, mod: Modifier) {
     val caja = remember { arrayOfNulls<ExoPlayer>(1) }
     val espera = remember { arrayOfNulls<CompletableDeferred<Boolean>>(1) }
     val textura = remember { TextureView(c) }
+    val avisa by rememberUpdatedState(alVerse)
     LifecycleResumeEffect(Unit) { activa = true; onPauseOrDispose { activa = false; listo = false; caja[0]?.release(); caja[0] = null } }
     LaunchedEffect(i.id, activa, modo) {
         listo = false; caja[0]?.stop()
         if (!activa || modo == 0) return@LaunchedEffect
         delay(900)
         if (!m.sobraPantalla(i.cuenta)) return@LaunchedEffect
-        for (u in m.enlacesPrevia(i)) {
+        val urls = m.enlacesPrevia(i)
+        // Una película se enseña desde el minuto 10; si es más corta o no deja saltar, desde el principio.
+        for ((u, t) in if (desde > 0) urls.flatMap { listOf(it to desde, it to 0L) } else urls.map { it to 0L }) {
             if (!vida.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
             val e = caja[0] ?: crearPrevia(c).also { x ->
                 caja[0] = x; x.setVideoTextureView(textura)
                 x.addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() { espera[0]?.complete(true) }
                     override fun onPlayerError(e: PlaybackException) { espera[0]?.complete(false) }
+                    override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED) espera[0]?.complete(false) }
                     override fun onVideoSizeChanged(v: VideoSize) { if (v.width > 0 && v.height > 0) forma = v.width * v.pixelWidthHeightRatio / v.height }
                 })
             }
             val d = CompletableDeferred<Boolean>(); espera[0] = d
             e.volume = if (modo == 2) 1f else 0f
-            e.setMediaItem(MediaItem.fromUri(u)); e.prepare(); e.play()
-            if (withTimeoutOrNull(12_000) { d.await() } == true) { listo = true; return@LaunchedEffect }
+            e.setMediaItem(MediaItem.fromUri(u), t); e.prepare(); e.play()
+            if (withTimeoutOrNull(12_000) { d.await() } == true) {
+                listo = true; avisa(true)
+                if (tope > 0) { delay(tope); listo = false; avisa(false); caja[0]?.stop() }
+                return@LaunchedEffect
+            }
             caja[0]?.stop()
         }
     }
-    Box(mod.then(if (listo) Modifier.background(Color.Black).semantics { contentDescription = "Vista previa en vivo" } else Modifier), Alignment.Center) {
+    Box(mod.then(if (listo) Modifier.background(Color.Black).semantics { if (desde == 0L && i.tipo == Tipo.VIVO) contentDescription = "Vista previa en vivo" } else Modifier), Alignment.Center) {
         // Queda montada desde el principio: sin superficie no llega el primer cuadro.
         AndroidView({ textura.apply { isFocusable = false } }, Modifier.aspectRatio(forma.coerceIn(1f, 2.4f)), update = { it.alpha = if (listo) 1f else 0.01f })
     }

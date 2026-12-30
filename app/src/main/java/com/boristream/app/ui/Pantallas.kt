@@ -438,10 +438,23 @@ private fun BotonTrailer(f: Ficha) {
     if (ver) androidx.compose.ui.window.Dialog({ ver = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         var fallo by remember { mutableStateOf(false) }
         val web = androidx.compose.ui.platform.LocalUriHandler.current
-        if (!fallo) Trailer(f.trailer, true, Modifier.fillMaxWidth(0.94f).widthIn(max = 860.dp).aspectRatio(16f / 9), {}, { fallo = true }) { ver = false }
+        val foco = remember { FocusRequester() }
+        var suena by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { foco.requestFocus() } }
+        val abrir = { ver = false; runCatching { web.openUri("https://www.youtube.com/watch?v=${f.trailer}") }; Unit }
+        if (!fallo) Column(Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9), Alignment.Center) {
+                Trailer(f.trailer, true, Modifier.fillMaxSize(), { suena = true }, { fallo = true }) { ver = false }
+                if (!suena) CircularProgressIndicator(color = Color.White)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Boton("Cerrar", Modifier.focusRequester(foco), principal = false) { ver = false }
+                Boton("Abrir en YouTube", icono = Icons.Default.PlayArrow, principal = false) { abrir() }
+            }
+        }
         else Column(Modifier.padding(24.dp).widthIn(max = 420.dp).clip(RoundedCornerShape(28.dp)).background(Superficie).padding(24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            Text("YouTube no deja ver este tráiler dentro de la app.", color = Claro, textAlign = TextAlign.Center)
-            Boton("Abrir en YouTube", icono = Icons.Default.PlayArrow) { ver = false; runCatching { web.openUri("https://www.youtube.com/watch?v=${f.trailer}") } }
+            Text("Este tráiler no se pudo ver dentro de la app.", color = Claro, textAlign = TextAlign.Center)
+            Boton("Abrir en YouTube", icono = Icons.Default.PlayArrow) { abrir() }
             Boton("Cerrar", principal = false) { ver = false }
         }
     }

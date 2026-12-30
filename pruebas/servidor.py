@@ -11,6 +11,7 @@ def preparar():
     h = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "50", "-c:a", "aac"]
     ff(*e, *h, f"{D}/a.ts"); ff(*e, *h, "-movflags", "+faststart", f"{D}/a.mp4")
     ff("-i", f"{D}/a.ts", "-c", "copy", "-hls_time", "4", "-hls_list_size", "0", "-hls_segment_filename", f"{D}/h%d.ts", f"{D}/h.m3u8")
+    ff("-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=30", "-c:v", "libvpx", "-b:v", "800k", "-deadline", "realtime", "-cpu-used", "8", f"{D}/v.webm")
     ff(*e, "-c:v", "wmv2", "-c:a", "wmav2", f"{D}/b.wmv")
     for i, c in enumerate(["teal", "coral", "purple", "orange", "green", "navy"]):
         ff("-f", "lavfi", "-i", f"color={c}:s=300x450:d=1", "-frames:v", "1", f"{D}/{i}.png")
@@ -25,17 +26,19 @@ SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category
 import base64
 B64 = lambda t: base64.b64encode(t.encode()).decode()
 VIDEO = "aqz-KE-bpKQ"  # Big Buck Bunny, de la Fundación Blender
+LIBRE = []
+NEGRO = "negronegro1"  # simula un equipo donde el video corre sin dibujarse
 def tmdb(ruta, q):
     if q.get("api_key") != ["ab" * 16]: return {}
     if ruta.startswith("trending/movie"): return dict(results=[dict(title=f"Película {i}") for i in (9, 6, 3, 12, 15, 18, 21)])
     if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n)] if n[-1].isdigit() else [])
     if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, vote_average=6.9,
-        videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=VIDEO)]))
+        videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=NEGRO if ruta == "movie/112" else VIDEO)]))
     return {}
 def api(q):
     a = q.get("action", [""])[0]
     if q.get("username") != ["prueba"] or q.get("password") != ["clave123"]: return {"user_info": {"auth": 0}}
-    return {"": {"user_info": {"auth": 1, "status": "Active", "exp_date": "1893456000", "active_cons": "1", "max_connections": "1"}, "server_info": {}},
+    return {"": {"user_info": {"auth": 1, "status": "Active", "exp_date": "1893456000", "active_cons": "0" if LIBRE else "1", "max_connections": "1"}, "server_info": {}},
         "get_live_categories": cat("Noticias", "Deportes", "Adultos XXX"), "get_live_streams": VIVO,
         "get_vod_categories": cat("Acción", "Comedia", "Adultos +18"), "get_vod_streams": PELI,
         "get_series_categories": cat("Drama"), "get_series": SERIE,
@@ -74,11 +77,15 @@ class S(BaseHTTPRequestHandler):
         if u.path == "/iframe_api":  # YouTube no contesta a los servidores de GitHub: se simula su reproductor
             # El emulador tampoco decodifica video en páginas web: bastan esquinas de colores y un centro que cambia.
             return self.dar(("""window.YT={Player:function(id,o){var d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style='position:fixed;left:0;top:0;width:100%%;height:100%%;background:#234';
-d.innerHTML='<i style="left:0;top:0;background:red"></i><i style="right:0;top:0;background:lime"></i><i style="left:0;bottom:0;background:blue"></i><i style="right:0;bottom:0;background:yellow"></i><i style="left:40%%;top:35%%"></i>';
+var negro=o.videoId=='negronegro1',t0=Date.now();this.getPlayerState=function(){return 1};this.getCurrentTime=function(){return (Date.now()-t0)/1000};this.mute=function(){};
+if(negro){d.style.background='#000';document.getElementById(id).replaceWith(d);var z=this;setTimeout(function(){o.events.onReady({target:z})},50);this.playVideo=function(){};return}
+d.innerHTML='<video muted autoplay loop playsinline src="/v.webm" style="position:absolute;width:100%%;height:100%%"></video><i style="left:0;top:0;background:red"></i><i style="right:0;top:0;background:lime"></i><i style="left:0;bottom:0;background:blue"></i><i style="right:0;bottom:0;background:yellow"></i><i style="left:40%%;top:35%%"></i>';
 d.querySelectorAll('i').forEach(function(x){x.style.position='absolute';x.style.width='20%%';x.style.height='30%%'});document.getElementById(id).replaceWith(d);console.log('TAMANO '+innerWidth+'x'+innerHeight+' '+devicePixelRatio+' '+visualViewport.scale);
 if(o.videoId!='%s'){o.events.onError({data:2});return}var k=0;setInterval(function(){d.lastChild.style.background=['white','orange','teal','pink','brown'][k++%%5]},1500);
-this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % VIDEO).encode(), "application/javascript")
+this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstChild.src='%s/v.webm';d.firstChild.play();setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % (VIDEO, H)).encode(), "application/javascript")
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
+        if u.path == "/v.webm": return self.archivo("v.webm", "video/webm")
+        if u.path in ("/libre", "/ocupar"): LIBRE[:] = [1] if u.path == "/libre" else []; return self.dar(b"ok", "text/plain")
         if u.path == "/quitar": QUITADO.append(1); return self.dar(b"ok", "text/plain")
         if u.path.startswith("/repo/"): return self.dar(repo(u.path[6:]).encode(), "text/plain")
         if u.path in ("/mundo.m3u", "/es.m3u", "/mx.m3u", "/us.m3u", "/pr.m3u"): return self.dar(lista(u.path[1:-4].upper(), 1500 if "mundo" in u.path else 25).encode(), "text/plain")

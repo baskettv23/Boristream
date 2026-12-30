@@ -170,7 +170,12 @@ ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler e
 tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 # con los dedos (tableta): el primer toque abre el póster, el segundo la película
 tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Tráiler en la tarjeta", 8, False); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes")
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("se ve bien", 5, False)
+# si el tráiler corre pero sale negro, el póster pone un pedazo de la película
+urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46)
+tocar("Películas"); time.sleep(3); tecla(20, 20, 20); time.sleep(2); tecla(20); time.sleep(2); tecla(22, 22); ver("Pedazo de la película", 40, False); foto("tv-pedazo"); avanza("pedazo de la película")
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("corre pero se ve negro", 8, False)
+urllib.request.urlopen("http://127.0.0.1:8099/ocupar").read(); time.sleep(46)
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
 tocar("Cambiar servidor"); time.sleep(2); sh("input swipe 900 800 900 300 400"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
