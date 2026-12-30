@@ -99,6 +99,7 @@ fun Filtros(m: Modelo, tipo: String, cats: List<Categoria>, elegida: String?) {
     BotonIcono(Icons.Default.GridView, "Todas las categorías") { menu = true }
     LazyRow(state = lista, contentPadding = PaddingValues(10.dp, 8.dp, 20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         items(fijas, { it.second }) { (c, t, i) -> Pildora(t, c == elegida, icono = i) { elegir(c, false) } }
+        if (tipo == Tipo.PELI) item("colecciones") { Pildora("Colecciones", false, icono = Icons.Default.CollectionsBookmark) { m.irAColecciones() } }
         items(p, { PAIS + it }) { x -> Pildora(Paises.nombres.getValue(x), PAIS + x == elegida, pais = x) { elegir(PAIS + x, false) } }
         items(cats, { "c" + it.cat }) { c -> Pildora(c.titulo, c.cat == elegida, icono = if (c.bloqueada && !vista.todo) Icons.Default.Lock else null) { elegir(c.cat, c.bloqueada) } }
     }

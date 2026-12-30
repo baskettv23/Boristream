@@ -6,6 +6,7 @@ import com.boristream.app.datos.Xtream.txt
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -242,6 +243,19 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         if (llaveTmdb.isEmpty()) "Sin llave. Se pone en el panel."
         else try { when (val c = Tmdb(http, llaveTmdb).probar()) { 200 -> "Conectado"; 401 -> "TMDB no acepta la llave. Revísala en el panel."; else -> "TMDB respondió con el error $c. Prueba más tarde." } }
         catch (e: CancellationException) { throw e } catch (e: Exception) { "No se pudo conectar con TMDB." }
+    }
+
+    suspend fun coleccionesDe(cuenta: Long, sagas: List<Saga>): List<Coleccion> = withContext(Dispatchers.Default) { Colecciones.agrupar(datos.pelis(cuenta, false), sagas) }
+
+    /** Baja las sagas conocidas. Son unas mil consultas pequeñas: se hace una vez por semana, de pocas en pocas. */
+    suspend fun bajarSagas(): List<Saga> = withContext(Dispatchers.IO) {
+        val t = Tmdb(http, llaveTmdb); val turnos = kotlinx.coroutines.sync.Semaphore(5); val fallas = java.util.concurrent.atomic.AtomicInteger()
+        suspend fun una(f: () -> Saga?): Saga? { turnos.acquire(); return try { if (fallas.get() > 25) null else f() } catch (e: Exception) { fallas.incrementAndGet(); null } finally { turnos.release() } }
+        val l = kotlinx.coroutines.coroutineScope {
+            (Colecciones.conocidas.map { n -> async { una { t.saga(n) } } } + Colecciones.estudios.map { (id, s, n) -> async { una { t.estudio(id, s, n) } } }).map { it.await() }
+        }.filterNotNull()
+        if (fallas.get() > 25) throw ErrorLista("TMDB no contestó bien.")
+        l
     }
 
     /** Los diez de moda que haya en el servidor o, sin TMDB, los mejor valorados. El título dice cuál de los dos es. */

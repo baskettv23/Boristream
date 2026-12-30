@@ -44,7 +44,7 @@ import com.boristream.app.datos.Propia
 
 private fun icono(s: Seccion): ImageVector = when (s) {
     Seccion.INICIO -> Icons.Default.Home; Seccion.SERVIDORES -> Icons.Default.Dns; Seccion.TV -> Icons.Default.LiveTv; Seccion.DEPORTES -> Icons.Default.SportsBasketball; Seccion.PELIS -> Icons.Default.Movie
-    Seccion.SERIES -> Icons.Default.VideoLibrary; Seccion.BUSCAR -> Icons.Default.Search; Seccion.AJUSTES -> Icons.Default.Settings; Seccion.PROPIA -> Icons.Default.Star
+    Seccion.SERIES -> Icons.Default.VideoLibrary; Seccion.BUSCAR -> Icons.Default.Search; Seccion.AJUSTES -> Icons.Default.Settings; Seccion.COLECCIONES -> Icons.Default.CollectionsBookmark; Seccion.PROPIA -> Icons.Default.Star
 }
 
 @Composable
@@ -89,6 +89,7 @@ fun Raiz(m: Modelo = viewModel()) {
                                 Seccion.BUSCAR -> PantallaBuscar(m)
                                 Seccion.AJUSTES -> PantallaAjustes(m)
                                 Seccion.PROPIA -> PantallaPropia(m, ancha)
+                                Seccion.COLECCIONES -> PantallaColecciones(m, ancha)
                             }
                         }
                     }
@@ -131,8 +132,8 @@ private fun BarraInferior(m: Modelo) {
         Modifier.padding(10.dp, 4.dp, 10.dp, 10.dp).fillMaxWidth().clip(forma).background(Brush.horizontalGradient(listOf(BanderaAzul, BanderaAzulHondo)))
             .estrellaDeFondo(0.08f).border(1.dp, Color(0x33FFFFFF), forma).padding(6.dp),
     ) {
-        // En el celular solo caben seis: Servidores y Ajustes se abren desde Inicio.
-        Seccion.entries.filter { it != Seccion.SERVIDORES && it != Seccion.AJUSTES && it != Seccion.PROPIA }.forEach { s ->
+        // En el celular solo caben seis: Servidores y Ajustes se abren desde Inicio, y Colecciones desde Inicio y Películas.
+        Seccion.entries.filter { it != Seccion.SERVIDORES && it != Seccion.AJUSTES && it != Seccion.PROPIA && it != Seccion.COLECCIONES }.forEach { s ->
             val si = s == m.seccion
             val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
             Column(Modifier.weight(1f).pulsable(RoundedCornerShape(22.dp), 1f) { m.seccion = s }.background(fondo).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -153,7 +154,7 @@ private fun Barra(m: Modelo) {
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (tv && m.ultimoFoco == null) { delay(100); runCatching { foco.requestFocus() } } }
     // Las secciones propias van después de Deportes.
-    val menu = listOf(Seccion.INICIO, Seccion.TV, Seccion.DEPORTES).map { it to null as Propia? } + extras.secciones.map { Seccion.PROPIA to it } + listOf(Seccion.PELIS, Seccion.SERIES).map { it to null as Propia? }
+    val menu = listOf(Seccion.INICIO, Seccion.TV, Seccion.DEPORTES).map { it to null as Propia? } + extras.secciones.map { Seccion.PROPIA to it } + listOf(Seccion.PELIS, Seccion.SERIES, Seccion.COLECCIONES).map { it to null as Propia? }
     val forma = RoundedCornerShape(30.dp)
     Row(
         Modifier.padding(16.dp, 10.dp, 16.dp, 4.dp).fillMaxWidth().height(56.dp).clip(forma).background(Brush.horizontalGradient(listOf(BanderaAzul, BanderaAzulHondo))).border(1.dp, Color(0x33FFFFFF), forma).padding(end = 6.dp),
@@ -173,7 +174,7 @@ private fun Barra(m: Modelo) {
                 val (s, propia) = menu[n]
                 val si = s == m.seccion && (propia == null || propia.id == corte.seccion)
                 val fondo by animateColorAsState(if (si) BanderaRojo else Color.Transparent, tween(220), label = "menu")
-                Box((if (si) Modifier.focusRequester(foco) else Modifier).height(44.dp).pulsable(CircleShape, 1.03f) { if (propia != null) m.irA(propia) else { m.ultimoFoco = null; m.seccion = s } }.background(fondo).padding(horizontal = 15.dp), Alignment.Center) {
+                Box((if (si) Modifier.focusRequester(foco) else Modifier).height(44.dp).pulsable(CircleShape, 1.03f) { if (propia != null) m.irA(propia) else if (s == Seccion.COLECCIONES) m.irAColecciones() else { m.ultimoFoco = null; m.seccion = s } }.background(fondo).padding(horizontal = 12.dp), Alignment.Center) {
                     Text(propia?.nombre ?: s.titulo, color = Color.White, fontWeight = if (si) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                 }
             }
