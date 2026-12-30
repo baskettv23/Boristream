@@ -78,9 +78,10 @@ private class Puente(val decir: (String) -> Unit) {
 @Composable
 fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alFallar: (() -> Unit)? = null, alTerminar: () -> Unit) {
     var activa by remember { mutableStateOf(true) }
-    LifecycleResumeEffect(id) { activa = true; onPauseOrDispose { activa = false; alTerminar() } }
+    var pausada by remember { mutableStateOf(false) }
     val suena by rememberUpdatedState(alSonar); val termina by rememberUpdatedState(alTerminar); val falla by rememberUpdatedState(alFallar ?: alTerminar)
-    if (activa) AndroidView(
+    LifecycleResumeEffect(Unit) { activa = true; if (pausada) { pausada = false; termina() }; onPauseOrDispose { activa = false; pausada = true } }
+    if (activa) key(id) { AndroidView(
         { c ->
             // Hay equipos sin WebView: ahí se queda la imagen.
             try {
@@ -94,17 +95,17 @@ fun Trailer(id: String, sonido: Boolean, m: Modifier, alSonar: () -> Unit, alFal
                         override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { termina(); return true }
                     }
                     addJavascriptInterface(Puente { android.util.Log.i("Boristream", "Tráiler: $it"); if (it == "suena") suena() else if (it.startsWith("error")) falla() else termina() }, "App")
-                    val origen = "https://${BuildConfig.APPLICATION_ID}"
+                    val origen = BuildConfig.YOUTUBE.substringBefore("//") + "//" + BuildConfig.APPLICATION_ID
                     loadDataWithBaseURL(origen, """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style></head><body><div id="p"></div><script>
 function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'$id',playerVars:{autoplay:1,mute:${if (sonido) 0 else 1},controls:0,playsinline:1,rel:0,disablekb:1,fs:0,iv_load_policy:3,hl:'es',origin:'$origen',widget_referrer:'$origen'},events:{
 onReady:function(e){e.target.playVideo()},onStateChange:function(e){if(e.data==1)App.di('suena');if(e.data==0)App.di('fin')},onError:function(e){App.di('error '+e.data)}}})}
-</script><script src="https://www.youtube.com/iframe_api"></script></body></html>""", "text/html", "utf-8", null)
+</script><script src="${BuildConfig.YOUTUBE}/iframe_api"></script></body></html>""", "text/html", "utf-8", null)
                 }
             } catch (e: Exception) { falla(); View(c) }
         }, m, onRelease = { v -> (v as? WebView)?.run { loadUrl("about:blank"); destroy() } },
         update = { v -> v.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(x: View, o: Outline) = o.setRoundRect(0, 0, x.width, x.height, 16 * x.resources.displayMetrics.density) }; v.clipToOutline = true },
-    )
+    ) }
 }
 
 fun duracion(min: Int) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"

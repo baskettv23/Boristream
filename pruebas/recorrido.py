@@ -95,7 +95,7 @@ ver("Esta cuenta permite 1 pantalla a la vez", 45, False); foto("diagnostico")
 for _ in range(3):
     if buscar("Películas"): break
     tecla(4); time.sleep(1.5)
-tocar("Películas"); ver("De moda esta semana", 25); foto("peliculas"); servido("/tmdb/trending/movie/week"); time.sleep(12); foto("peliculas-trailer"); todas(); tocar("Película 1"); ver("Después de una larga guerra", 15, False) or ver("Una historia inventada para probar la ficha."); foto("ficha"); tocar("Ver tráiler"); time.sleep(12); foto("ficha-trailer"); vivo(); tecla(4); time.sleep(1)
+tocar("Películas"); ver("De moda esta semana", 25); foto("peliculas"); servido("/tmdb/trending/movie/week"); time.sleep(12); foto("peliculas-trailer"); todas(); tocar("Película 1"); ver("Después de una larga guerra", 15, False) or ver("Una historia inventada para probar la ficha."); foto("ficha"); tocar("Ver tráiler"); time.sleep(3); foto("ficha-trailer"); avanza("tráiler en grande"); vivo(); tecla(4); time.sleep(1)
 tocar("Ver"); avanza("película con ExoPlayer"); time.sleep(9); foto("pelicula"); vivo()
 for _ in range(3):
     if buscar("Seguir en", False): break
@@ -165,7 +165,7 @@ sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
 # pósters que se abren con el foco y ponen el tráiler
 tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); tecla(20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
-x = esperar("Tráiler en la tarjeta", 25, False); print("AVISO el tráiler de YouTube", "sonó" if x else "no sonó en el emulador", flush=True); foto("tv-trailer"); vivo()
+ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler en el póster"); vivo()
 tecla(22); time.sleep(3); foto("tv-poster-2"); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
