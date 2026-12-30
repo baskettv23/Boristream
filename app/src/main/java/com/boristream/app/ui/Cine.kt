@@ -104,7 +104,8 @@ private suspend fun seVeNegro(v: View): Boolean {
         catch (e: IllegalArgumentException) { if (k.isActive) k.resumeWith(Result.success(false)) }
     }
     val px = IntArray(32 * 18); b.getPixels(px, 0, 32, 0, 0, 32, 18)
-    return bien && px.all { (it shr 16 and 255) < 12 && (it shr 8 and 255) < 12 && (it and 255) < 12 }
+    // El brillo del foco aclara el negro: cuenta como negro cualquier oscuro completamente liso.
+    return bien && listOf(16, 8, 0).all { c -> px.maxOf { it shr c and 255 }.let { max -> max < 48 && max - px.minOf { it shr c and 255 } <= 6 } }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
