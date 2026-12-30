@@ -129,6 +129,27 @@ class ListasTest {
         for (x in listOf("", "no", "https://vimeo.com/123", "');alert(1)//")) assertEquals("", Tmdb.video(x))
     }
 
+    @Test fun colecciones() {
+        assertEquals("Shrek", Colecciones.raiz("Shrek 2")); assertEquals("Shrek", Colecciones.raiz("Shrek: Felices para siempre")); assertEquals("Rocky", Colecciones.raiz("Rocky III")); assertEquals("Kill Bill", Colecciones.raiz("Kill Bill Vol. 2"))
+        for (x in listOf("Apolo 13", "Shrek", "Malcolm X", "It", "1917", "El 2")) assertNull(x, Colecciones.raiz(x))
+        assertEquals("Toy Story", Colecciones.limpio("Toy Story - Colección")); assertEquals("Harry Potter", Colecciones.limpio("Colección de Harry Potter")); assertEquals("Alien", Colecciones.limpio("Alien Collection")); assertEquals("El Padrino", Colecciones.limpio("El Padrino (Colección)"))
+        val nombres = listOf("Shrek (2001) LAT", "Shrek 2 (2004) LAT", "Shrek 2 (2004) SUB", "Dumbo (1941)", "Dumbo (2019)", "Harry Potter y la piedra filosofal (2001)", "Harry Potter y la cámara secreta (2002)", "Harry Potter y el cáliz de fuego (2005)",
+            "Rápidos y furiosos (2001)", "A todo gas 2 (2003)", "It (1990)", "It (2017)", "It: Capítulo dos (2019)", "Una vida (2010)", "Una vida normal hoy (2011)", "Sola")
+        val pelis = nombres.mapIndexed { n, t -> Peli(n + 1L, t, "", "") }
+        val sagas = listOf(Saga("Rápidos y furiosos", "f", false, listOf(Parte(listOf("rapidosyfuriosos", "thefastandthefurious", "atodogas"), 2001), Parte(listOf("masrapidomasfurioso", "atodogas2"), 2003))),
+            Saga("It", "f", false, listOf(Parte(listOf("it"), 2017), Parte(listOf("itcapitulodos", "itchaptertwo"), 2019))), Saga("Alien", "f", false, listOf(Parte(listOf("alien"), 1979))))
+        assertEquals(sagas, Colecciones.leer(Colecciones.guardar(sagas))); assertTrue(Colecciones.leer("roto").isEmpty())
+        val l = Colecciones.agrupar(pelis, sagas)
+        fun c(n: String) = l.first { it.nombre == n }.let { x -> x.total to x.pelis.map { it.nombre } }
+        assertEquals(listOf("It", "Rápidos y furiosos", "Harry Potter", "Shrek"), l.filter { it.grupo == Colecciones.SAGA }.map { it.nombre })
+        assertEquals(2 to listOf("Shrek (2001) LAT", "Shrek 2 (2004) LAT", "Shrek 2 (2004) SUB"), c("Shrek")) // dos copias cuentan una vez, pero salen las dos
+        assertEquals(listOf("It (2017)", "It: Capítulo dos (2019)"), c("It").second); assertEquals(3, c("Harry Potter").first)
+        // entre las décadas están todas
+        assertEquals(pelis.size, l.filter { it.grupo == Colecciones.DECADA }.sumOf { it.pelis.size }); assertEquals(listOf("Años 2010", "Años 2000", "Años 90", "Años 40", "Sin año"), l.filter { it.grupo == Colecciones.DECADA }.map { it.nombre })
+        val muchas = (1..40_000).map { Peli(it.toLong(), "Título ${it % 9000} raro (${1950 + it % 75}) LAT", "", "") }
+        val t = System.currentTimeMillis(); Colecciones.agrupar(muchas, sagas); assertTrue(System.currentTimeMillis() - t < 8000)
+    }
+
     @Test fun paises() {
         assertEquals("PR", Paises.codigo("PR | Wapa")); assertEquals("PR", Paises.codigo("|PR| WAPA")); assertEquals("US", Paises.codigo("USA: ESPN")); assertEquals("MX", Paises.codigo("mx - Azteca")); assertEquals("DO", Paises.codigo("RD | Color Visión"))
         for (x in listOf("Wapa", "HD | Uno", "Es-Tv", "PRTV", "")) assertEquals(x, "", Paises.codigo(x))

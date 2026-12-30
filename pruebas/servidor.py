@@ -30,6 +30,10 @@ LIBRE = []  # si sobra una pantalla en la cuenta
 def tmdb(ruta, q):
     if q.get("api_key") != ["ab" * 16]: return {}
     if ruta.startswith("trending/movie"): return dict(results=[dict(title=f"Película {i}") for i in (9, 6, 3, 12, 15, 18, 21)])
+    if ruta == "search/collection": return dict(results=[dict(id=10194, name="Toy Story Collection")] if q["query"][0] == "Toy Story" else [])
+    if ruta == "collection/10194": return dict(name="Saga de juguetes - Colección", parts=[dict(id=n, title=f"Película {n}", original_title="x", release_date="1995-01-01") for n in (13, 16)])
+    if ruta == "company/3": return dict(name="Pixar")
+    if ruta == "discover/movie": return dict(results=[dict(id=n, title=f"Película {n}", original_title="y") for n in (19, 22, 25)] if q["with_companies"] == ["3"] and q["page"] == ["1"] else [])
     if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n)] if n[-1].isdigit() else [])
     if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, vote_average=6.9,
         videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=VIDEO)]))

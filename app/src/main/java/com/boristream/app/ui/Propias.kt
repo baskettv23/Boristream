@@ -111,6 +111,12 @@ fun ElegirCanal(m: Modelo, e: Evento, l: List<Pair<Cuenta, Item>>) {
 /** Accesos a las secciones creadas en el panel; en el celular no caben en el menú de abajo. */
 @Composable
 fun TusSecciones(m: Modelo, l: List<Propia>) = LazyRow(contentPadding = PaddingValues(20.dp, 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    item("colecciones") {
+        Row(Modifier.recordar(m, "colecciones").heightIn(min = 52.dp).pulsable(CircleShape) { m.irAColecciones() }.background(Alta).padding(18.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.CollectionsBookmark, null, tint = Turquesa, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(10.dp))
+            Text("Colecciones", fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
     items(l, { it.id }) { p ->
         Row(Modifier.recordar(m, "propia${p.id}").heightIn(min = 52.dp).pulsable(CircleShape) { m.irA(p) }.background(Alta).padding(18.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(iconoPropio(p.icono), null, tint = Turquesa, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(10.dp))

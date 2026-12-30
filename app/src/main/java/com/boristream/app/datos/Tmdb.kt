@@ -11,7 +11,8 @@ import okhttp3.Request
 /** Datos y tráilers de themoviedb.org. Solo se usa si el panel mandó una llave. */
 class Tmdb(private val http: OkHttpClient, private val llave: String) {
     private fun pedir(ruta: String, vararg q: Pair<String, String>): JsonObject? {
-        val u = (BuildConfig.TMDB + ruta).toHttpUrl().newBuilder().addQueryParameter("language", "es-MX")
+        val u = (BuildConfig.TMDB + ruta).toHttpUrl().newBuilder()
+        if (q.none { it.first == "language" }) u.addQueryParameter("language", "es-MX")
         q.forEach { u.addQueryParameter(it.first, it.second) }
         val larga = llave.startsWith("eyJ")
         if (!larga) u.addQueryParameter("api_key", llave)
@@ -48,6 +49,28 @@ class Tmdb(private val http: OkHttpClient, private val llave: String) {
         val l = pedir("search/$tipo", "query" to t, (if (tipo == "tv") "first_air_date_year" to anio else "year" to anio)).lista("results")
         // Mejor sin datos que con los de otra película.
         return l.firstOrNull { o -> listOf("title", "name", "original_title", "original_name").any { simple(o.txt(it)) == clave } }?.txt("id")
+    }
+
+    private fun partes(l: List<List<JsonObject>>): List<Parte> = l.flatten().groupBy { it.txt("id") }.values.map { v ->
+        Parte(v.flatMap { listOf(it.txt("title"), it.txt("original_title")) }.map(::simple).filter { it.isNotEmpty() }.distinct(), v.firstNotNullOfOrNull { it.txt("release_date").take(4).toIntOrNull() } ?: 0)
+    }.filter { it.claves.isNotEmpty() }
+
+    /** Una saga por su nombre en inglés, con los títulos de Latinoamérica, de España y el original. */
+    fun saga(nombre: String): Saga? {
+        val clave = simple(nombre).removePrefix("the")
+        val id = pedir("search/collection", "query" to nombre, "language" to "en-US").lista("results").firstOrNull { simple(it.txt("name")).removePrefix("the").removeSuffix("collection") == clave }?.txt("id") ?: return null
+        val o = pedir("collection/$id") ?: return null
+        val es = pedir("collection/$id", "language" to "es-ES")
+        val fondo = o.txt("backdrop_path").ifEmpty { o.txt("poster_path") }
+        return Saga(Colecciones.limpio(o.txt("name")).ifEmpty { nombre }, if (fondo.isEmpty()) "" else IMAGEN + "w780" + fondo, false, partes(listOf(o.lista("parts"), es.lista("parts"))))
+    }
+
+    /** Las películas más vistas de un estudio. */
+    fun estudio(id: Int, seña: String, nombre: String): Saga? {
+        if (seña !in pedir("company/$id").txt("name").lowercase()) return null
+        val paginas = (1..8).map { n -> pedir("discover/movie", "with_companies" to "$id", "sort_by" to "popularity.desc", "page" to "$n").lista("results") }
+        val fondo = paginas.flatten().firstNotNullOfOrNull { it.txt("backdrop_path").ifEmpty { null } }
+        return Saga(nombre, fondo?.let { IMAGEN + "w780" + it }.orEmpty(), true, partes(paginas))
     }
 
     /** Código que contesta TMDB: 200 si acepta la llave, 401 si no. */

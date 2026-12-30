@@ -159,6 +159,10 @@ interface Datos {
         AND (:cuenta=0 OR (c.cuenta=:cuenta AND c.cat=:cat)) ORDER BY c.cuenta=:activa DESC, c.cuenta, c.lugar, c.orden, i.orden""")
     fun deSeccion(seccion: String, tipo: String, cuenta: Long, cat: String, activa: Long, todo: Boolean): PagingSource<Int, Item>
     @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND cat=:cat") suspend fun itemsDe(cuenta: Long, tipo: String, cat: String): List<Item>
+    @Query("SELECT id, nombre, logo, nota FROM Item i WHERE cuenta=:cuenta AND tipo='peli' AND $VISIBLE ORDER BY orden") suspend fun pelis(cuenta: Long, todo: Boolean): List<Peli>
+    /** Avisa cuando se esconde o se bloquea una categoría. */
+    @Query("SELECT COUNT(*)*1000 + SUM(oculta) + SUM(bloqueada) FROM Categoria WHERE tipo='peli' AND cuenta>0") fun cambiosPelis(): Flow<Long?>
+    @Query("SELECT * FROM Item WHERE id IN (:ids)") suspend fun porIds(ids: List<Long>): List<Item>
     @Update suspend fun cambiarItems(l: List<Item>)
     @Query("SELECT * FROM Item WHERE cuenta=:cuenta AND tipo=:tipo AND ext=:ext") suspend fun item(cuenta: Long, tipo: String, ext: String): Item?
     @Query("SELECT * FROM Episodio WHERE cuenta=:cuenta AND serie=:serie ORDER BY temporada, numero") suspend fun episodios(cuenta: Long, serie: String): List<Episodio>

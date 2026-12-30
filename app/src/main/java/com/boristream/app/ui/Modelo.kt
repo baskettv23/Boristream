@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), DEPORTES("Deportes"), PELIS("Películas"), SERIES("Series"), BUSCAR("Buscar"), AJUSTES("Ajustes"), PROPIA("") }
+enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidores"), TV("TV en vivo"), DEPORTES("Deportes"), PELIS("Películas"), SERIES("Series"), COLECCIONES("Colecciones"), BUSCAR("Buscar"), AJUSTES("Ajustes"), PROPIA("") }
 
 /** Lo que se ve dentro de una sección propia; con cuenta 0 salen todas sus categorías. */
 data class Corte(val seccion: String, val tipo: String, val cuenta: Long = 0, val cat: String = "")
@@ -156,6 +156,35 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         Pager(PagingConfig(60, enablePlaceholders = true, jumpThreshold = 300)) { d.deSeccion(c.seccion, c.tipo, c.cuenta, c.cat, v.cuenta, v.todo) }.flow
     }.cachedIn(viewModelScope)
     fun irA(p: Propia) { ultimoFoco = null; if (corte.value.seccion != p.id) corte.value = Corte(p.id, Tipo.VIVO); seccion = Seccion.PROPIA }
+
+    // ---- colecciones ----
+    private val sagas = MutableStateFlow<List<Saga>>(emptyList())
+    var buscandoSagas by mutableStateOf(false)
+    /** Colección abierta; nulo enseña todas. */
+    var coleccion by mutableStateOf<String?>(null)
+    var grupoColeccion by mutableStateOf(Colecciones.SAGA)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val colecciones: StateFlow<List<Coleccion>?> = combine(cuenta.map { (it?.id ?: 0L) to (it?.sincronizada ?: 0L) }.distinctUntilChanged(), sagas, d.cambiosPelis()) { c, s, _ -> c.first to s }
+        .mapLatest { (c, s) -> repo.coleccionesDe(c, s) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), null)
+
+    /** Las sagas de TMDB quedan guardadas una semana; mientras llegan se enseñan las que salen del título. */
+    fun cargarSagas() {
+        if (buscandoSagas) return
+        buscandoSagas = true
+        viewModelScope.launch {
+            try {
+                val f = java.io.File(app.filesDir, "sagas.json")
+                if (repo.llaveTmdb.isEmpty()) return@launch
+                val (guardadas, vieja) = withContext(Dispatchers.IO) { (if (f.exists()) Colecciones.leer(f.readText()) else emptyList()) to (System.currentTimeMillis() - f.lastModified() > 7 * 86_400_000L) }
+                if (guardadas.isNotEmpty() && sagas.value.isEmpty()) sagas.value = guardadas
+                if (guardadas.isEmpty() || vieja) repo.bajarSagas().let { l -> if (l.isNotEmpty()) { withContext(Dispatchers.IO) { f.writeText(Colecciones.guardar(l)) }; sagas.value = l } }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { /* quedan las del título */ } finally { buscandoSagas = false }
+        }
+    }
+    suspend fun pelisDe(c: Coleccion): List<Item> { val l = c.pelis.map { it.id }.chunked(500).flatMap { d.porIds(it) }.associateBy { it.id }; return c.pelis.mapNotNull { l[it.id] } }
+    fun abrirPeli(p: Peli) = viewModelScope.launch { d.porIds(listOf(p.id)).firstOrNull()?.let { abrir(it) } }
+    fun favoritoPeli(p: Peli) = viewModelScope.launch { d.porIds(listOf(p.id)).firstOrNull()?.let { favorito(it) } }
+    fun irAColecciones() { ultimoFoco = null; coleccion = null; seccion = Seccion.COLECCIONES }
 
     // ---- eventos ----
     var opciones by mutableStateOf<Pair<Evento, List<Pair<Cuenta, Item>>>?>(null)
