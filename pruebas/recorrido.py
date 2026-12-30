@@ -34,8 +34,9 @@ def fin(cortar=True):
 def nohay(t, exacto=False):
     x = buscar(t, exacto); print(("FALLA" if x else "OK   "), "escondido:", t, flush=True)
     if x: fallos.append("no debía verse: " + t); foto("falla")
-def tocar(t, s=25, exacto=True, largo=False):
+def tocar(t, s=25, exacto=True, largo=False, abajo=False):
     x = ver(t, s, exacto)
+    if abajo: x = [y for y in nodos() if y[0] == t][-1]  # el del menú, no el filtro
     if x:
         a, b = x[2]; sh(f"input swipe {a} {b} {a} {b} 900" if largo else f"input tap {a} {b}"); time.sleep(1.2)
 def tecla(*k):
@@ -149,7 +150,7 @@ tocar("Segundo", largo=True); ver("Este servidor se quita desde el panel.", 4)
 tocar("Principal"); ver("80 películas", 20, False); tocar("Películas"); time.sleep(2); tocar("Todas las categorías"); ver("Para reír"); nohay("Acción", True); nohay("Comedia", True); foto("categorias-panel"); tocar("Para reír"); ver("Película 1"); nohay("Película 3", True)
 # secciones propias y corrección de Deportes, sin volver a cargar la lista
 tocar("TV"); ver("Canal Prueba 4"); nohay("Canal Prueba 3", True)
-tocar("Deportes"); ver("ESPN PR"); nohay("NBA TV", True); nohay("Canal Prueba 4", True)
+tocar("Deportes", abajo=True); ver("ESPN PR"); nohay("NBA TV", True); nohay("Canal Prueba 4", True)
 tocar("Inicio"); ver("Pelea de prueba"); ver("En vivo ahora"); foto("evento"); tocar("Mi mezcla"); ver("Canal Prueba 3"); foto("seccion-propia"); tocar("Series ", exacto=False); ver("La Casa"); tocar("La Casa"); ver("2. La Casa S01E02"); tecla(4); time.sleep(1); ver("La Casa"); tecla(4); ver("Pelea de prueba")
 tocar("Pelea de prueba"); avanza("canal del evento"); servido("/live/prueba/clave123/2500.")
 for _ in range(3):
@@ -164,12 +165,12 @@ tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ve
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
 # pósters que se abren con el foco y ponen el tráiler
-tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); tecla(20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
+tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
 ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler en el póster"); vivo()
 tecla(22); time.sleep(3); foto("tv-poster-2"); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
-tocar("Cambiar servidor"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
+tocar("Cambiar servidor"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
 f = next((x for x in nodos() if x[3]), None); print("foco en", f, flush=True)
 tecla(23); avanza("canal con control remoto"); tecla(20); time.sleep(6); foto("tv-canal-anterior"); time.sleep(6); tecla(23); time.sleep(1); foto("tv-controles")
 ver("Pausa", 5); tecla(22, 22, 22, 23); time.sleep(1); foto("tv-opciones"); ver("Usar VLC", 5); tecla(23); avanza("canal con VLC"); vivo()

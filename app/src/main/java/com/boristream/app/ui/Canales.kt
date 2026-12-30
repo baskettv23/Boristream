@@ -95,11 +95,13 @@ fun Filtros(m: Modelo, tipo: String, cats: List<Categoria>, elegida: String?) {
         val n = fijas.indexOfFirst { it.first == elegida }.takeIf { it >= 0 } ?: p.indexOfFirst { PAIS + it == elegida }.takeIf { it >= 0 }?.plus(fijas.size) ?: cats.indexOfFirst { it.cat == elegida }.takeIf { it >= 0 }?.plus(fijas.size + p.size)
         if (n != null && n > 1) lista.scrollToItem(n)
     }
-    LazyRow(state = lista, contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        item("menu") { BotonIcono(Icons.Default.GridView, "Todas las categorías") { menu = true } }
+    Row(Modifier.padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    BotonIcono(Icons.Default.GridView, "Todas las categorías") { menu = true }
+    LazyRow(state = lista, contentPadding = PaddingValues(10.dp, 8.dp, 20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         items(fijas, { it.second }) { (c, t, i) -> Pildora(t, c == elegida, icono = i) { elegir(c, false) } }
         items(p, { PAIS + it }) { x -> Pildora(Paises.nombres.getValue(x), PAIS + x == elegida, pais = x) { elegir(PAIS + x, false) } }
         items(cats, { "c" + it.cat }) { c -> Pildora(c.titulo, c.cat == elegida, icono = if (c.bloqueada && !vista.todo) Icons.Default.Lock else null) { elegir(c.cat, c.bloqueada) } }
+    }
     }
     if (menu) Ventana({ menu = false }, 460.dp) {
         Text("Categorías", style = MaterialTheme.typography.titleLarge)

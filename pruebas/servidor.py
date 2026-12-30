@@ -73,6 +73,7 @@ class S(BaseHTTPRequestHandler):
         if u.path == "/player_api.php": return self.dar(json.dumps(api(parse_qs(u.query))).encode(), "application/json")
         if u.path == "/iframe_api":  # YouTube no contesta a los servidores de GitHub: se simula su reproductor
             return self.dar(("""window.YT={Player:function(id,o){var v=document.createElement('video');v.muted=o.playerVars.mute==1;v.src='%s/movie/prueba/clave123/7.mp4';v.style='width:100%%;height:100%%;object-fit:cover';document.getElementById(id).replaceWith(v);
+var b=document.createElement('div');b.style='position:fixed;top:10%%;width:20%%;height:20%%;background:#f0f';document.body.append(b);var k=0;setInterval(function(){k=(k+3)%%80;b.style.left=k+'%%'},100);
 if(o.videoId!='%s'){o.events.onError({data:2});return}v.onplaying=function(){o.events.onStateChange({data:1})};v.onended=function(){o.events.onStateChange({data:0})};this.playVideo=function(){v.play()};var y=this;setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % (H, VIDEO)).encode(), "application/javascript")
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
         if u.path == "/quitar": QUITADO.append(1); return self.dar(b"ok", "text/plain")

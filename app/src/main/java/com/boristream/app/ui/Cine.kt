@@ -252,6 +252,8 @@ private fun FilasCine(m: Modelo, tipo: String, cats: List<Categoria>, ancha: Boo
     if (nuevas.isEmpty() && abiertas.isEmpty()) return Vacio(Icons.Default.Movie, if (tipo == Tipo.PELI) "Este servidor no tiene películas." else "Este servidor no tiene series.")
     val filas: @Composable () -> Unit = {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (ancha) 160.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Ancla la lista arriba: lo que carga después no queda escondido por encima.
+            item("tope") { Spacer(Modifier.height(1.dp)) }
             if (!ancha) nuevas.filter { it.logo.isNotBlank() }.take(6).takeIf { it.isNotEmpty() }?.let { l -> item("portada") { Portada(m, l) } }
             if (vistos.isNotEmpty()) item("vistos") { Fila(m, "Recién vistas", vistos, ancha) }
             if (diez.second.size >= 5) item("diez") { Fila(m, diez.first, diez.second, ancha, true) }

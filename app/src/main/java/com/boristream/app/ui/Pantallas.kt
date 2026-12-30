@@ -90,6 +90,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val conteos by m.conteos.collectAsStateWithLifecycle()
     val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).map { m.favoritos(it).collectAsStateWithLifecycle().value }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item("tope") { Spacer(Modifier.height(1.dp)) } // lo que carga después no queda escondido por encima
         // En pantallas grandes el servidor y los ajustes están en el menú de arriba.
         if (!ancha) item {
             Row(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
