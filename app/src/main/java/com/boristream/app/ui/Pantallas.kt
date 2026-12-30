@@ -399,7 +399,7 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
                     if (i.logo.isNotBlank()) AsyncImage(i.logo, null, Modifier.width(if (ancha) 190.dp else 110.dp).aspectRatio(2f / 3).clip(RoundedCornerShape(12.dp)).background(Alta), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                         Text(i.nombre, style = if (ancha) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        val datos = listOfNotNull(ficha.anio.ifBlank { null }, ficha.duracion.takeIf { it > 0 }?.let(::duracion), ficha.tmdb.ifEmpty { ficha.nota }.takeIf { it.isNotBlank() && it.toFloatOrNull() != 0f }?.let { "★ $it" }, ficha.genero.ifBlank { null })
+                        val datos = listOfNotNull(ficha.anio.ifBlank { null }, ficha.duracion.takeIf { it > 0 }?.let(::duracion), ficha.tmdb.ifEmpty { ficha.nota }.takeIf { it.isNotBlank() && it.toFloatOrNull() != 0f }?.let { if (ficha.tmdb.isEmpty()) "★ $it" else "★ TMDB $it" }, ficha.genero.ifBlank { null })
                         if (datos.isNotEmpty()) Text(datos.joinToString("  ·  "), color = Claro, style = MaterialTheme.typography.bodyMedium)
                         if (ancha) Resumen(ficha)
                         if (ancha) BotonTrailer(ficha)

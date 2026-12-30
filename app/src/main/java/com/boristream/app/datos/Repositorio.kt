@@ -237,6 +237,13 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         Tmdb(http, llaveTmdb).completar(f, i.nombre, i.tipo == Tipo.SERIE, info.txt("tmdb_id").ifEmpty { info.txt("tmdb") })
     } catch (e: Exception) { f }
 
+    /** Si TMDB acepta la llave, en palabras para Ajustes. */
+    suspend fun estadoTmdb(): String = withContext(Dispatchers.IO) {
+        if (llaveTmdb.isEmpty()) "Sin llave. Se pone en el panel."
+        else try { when (val c = Tmdb(http, llaveTmdb).probar()) { 200 -> "Conectado"; 401 -> "TMDB no acepta la llave. Revísala en el panel."; else -> "TMDB respondió con el error $c. Prueba más tarde." } }
+        catch (e: CancellationException) { throw e } catch (e: Exception) { "No se pudo conectar con TMDB." }
+    }
+
     /** Los diez de moda que haya en el servidor o, sin TMDB, los mejor valorados. El título dice cuál de los dos es. */
     suspend fun diez(cuenta: Long, tipo: String, todo: Boolean): Pair<String, List<Item>> = withContext(Dispatchers.IO) {
         if (llaveTmdb.isNotEmpty()) try {

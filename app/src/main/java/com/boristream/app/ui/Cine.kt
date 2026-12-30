@@ -145,9 +145,11 @@ fun FilaCine(m: Modelo, titulo: String, l: List<Item>, numerada: Boolean = false
     val i = l.getOrNull(cual)
     LaunchedEffect(cual) {
         if (cual < 0) return@LaunchedEffect
+        m.filaAbierta = titulo
         estado.animateScrollToItem(cual)
         delay(260); estado.animateScrollToItem(cual) // el anterior ya terminó de encogerse
     }
+    LaunchedEffect(m.filaAbierta) { if (m.filaAbierta != titulo) cual = -1 }
     LaunchedEffect(i?.id) {
         ficha = i?.let { m.fichaLista(it) }
         if (i != null && ficha == null) { delay(420); ficha = m.fichaRapida(i) }
@@ -159,7 +161,7 @@ fun FilaCine(m: Modelo, titulo: String, l: List<Item>, numerada: Boolean = false
                 itemsIndexed(l, { _, x -> x.id }) { n, x ->
                     Row(verticalAlignment = Alignment.Bottom) {
                         if (numerada) Numero(n + 1, 120)
-                        TarjetaCine(m, x, n == cual, if (n == cual) ficha else null, Modifier.onFocusChanged { if (it.isFocused) cual = n }.recordar(m, "$titulo${x.cuenta}${x.tipo}${x.ext}"))
+                        TarjetaCine(m, x, n == cual, if (n == cual) ficha else null, Modifier.onFocusChanged { if (it.isFocused) cual = n }.recordar(m, "$titulo${x.cuenta}${x.tipo}${x.ext}")) { cual = n }
                     }
                 }
             }
@@ -183,7 +185,7 @@ fun FilaCine(m: Modelo, titulo: String, l: List<Item>, numerada: Boolean = false
 fun Numero(n: Int, alto: Int) = Text("$n", Modifier.offset(x = 8.dp), style = TextStyle(fontSize = alto.sp, lineHeight = alto.sp, fontWeight = FontWeight.Bold, letterSpacing = (-8).sp, brush = Brush.verticalGradient(listOf(Color.White, Color(0x405C7FE0))), fontFamily = MaterialTheme.typography.titleLarge.fontFamily))
 
 @Composable
-private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: Modifier) {
+private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: Modifier, abrirse: () -> Unit) {
     val alto = 222.dp
     val ancho by animateDpAsState(if (foco) alto * 16 / 9 else alto * 2 / 3, tween(260), label = "ancho")
     val modo by m.ajustes.previas.collectAsStateWithLifecycle()
@@ -192,7 +194,7 @@ private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: M
     val trailer = ficha?.trailer.orEmpty()
     LaunchedEffect(foco, trailer, modo) { poner = false; suena = false; if (foco && trailer.isNotEmpty() && modo > 0) { delay(1100); poner = true } }
     val velo by animateFloatAsState(if (suena) 0f else 1f, tween(450), label = "velo")
-    Box(mod.then(if (suena) Modifier.semantics { contentDescription = "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { m.abrir(i) }.background(Superficie)) {
+    Box(mod.then(if (suena) Modifier.semantics { contentDescription = "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { if (foco) m.abrir(i) else abrirse() }.background(Superficie)) {
         if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }) { poner = false; suena = false }
         Box(Modifier.fillMaxSize().alpha(velo).background(Superficie)) {
             if (!foco) {

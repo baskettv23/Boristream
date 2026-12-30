@@ -84,6 +84,10 @@ fun PantallaAjustes(m: Modelo) {
         item { Titulo("Vistas previas") }
         val previas = listOf(Triple(1, "Sin sonido", "Canales y tráilers en movimiento, callados"), Triple(2, "Con sonido", "Suenan al quedarte en uno"), Triple(0, "Apagadas", "Gasta menos internet y no ocupa pantallas de tu cuenta"))
         items(previas, { "previa${it.first}" }) { (n, t, d2) -> Opcion(t, m.ajustes.previas.collectAsStateWithLifecycle().value == n, icono = Icons.Default.Theaters, detalle = d2) { m.ajustes.ponerPrevias(n) } }
+        item {
+            val estado by produceState("Comprobando…", m.usaTmdb) { value = m.estadoTmdb() }
+            Text("TMDB: $estado", Modifier.padding(14.dp, 8.dp, 14.dp, 0.dp), style = MaterialTheme.typography.bodyMedium)
+        }
         if (m.usaTmdb) item { Text("Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.", Modifier.padding(14.dp, 6.dp), color = Suave, style = MaterialTheme.typography.bodySmall) }
 
         item { Titulo("Aplicación") }

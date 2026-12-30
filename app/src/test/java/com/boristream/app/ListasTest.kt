@@ -123,6 +123,8 @@ class ListasTest {
         assertEquals("ab".repeat(16), abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!.tmdb); assertEquals("", abrir(recurso("panel.txt"), "CCCC-3333-DDDD")!!.tmdb)
         assertEquals("Mi Peli" to "2018", Tmdb.titulo("ES - Mi Peli (2018) 4K")); assertEquals("Mi Peli" to "2018", Tmdb.titulo("Mi Peli 2018")); assertEquals("1917" to "", Tmdb.titulo("1917"))
         assertEquals("Blade Runner 2049" to "2017", Tmdb.titulo("Blade Runner 2049 (2017) [LATINO]")); assertEquals("Up" to "", Tmdb.titulo("Up"))
+        assertEquals("The Unhealer" to "2021", Tmdb.titulo("The Unhealer (2021) LAT")); assertEquals("Roma" to "", Tmdb.titulo("Roma LAT")); assertEquals("Coco" to "2017", Tmdb.titulo("Coco (2017) - CAST HD")); assertEquals("Mi Lat" to "", Tmdb.titulo("Mi Lat"))
+        assertEquals("(500) Days of Summer".let { "Days of Summer" } to "2009", Tmdb.titulo("(500) Days of Summer (2009) LAT"))
         for (x in listOf("aqz-KE-bpKQ", "https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=3", "https://youtu.be/aqz-KE-bpKQ")) assertEquals("aqz-KE-bpKQ", Tmdb.video(x))
         for (x in listOf("", "no", "https://vimeo.com/123", "');alert(1)//")) assertEquals("", Tmdb.video(x))
     }

@@ -125,6 +125,9 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         guias[i.id]?.let { (t, l) -> if (ahora - t < 600_000 && (l.isEmpty() || l[0].fin > ahora)) return l }
         return try { repo.guia(i).also { guias[i.id] = ahora to it } } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
     }
+    /** Fila de pósters que está abierta: al tocar en otra, la anterior se cierra. */
+    var filaAbierta by mutableStateOf("")
+    suspend fun estadoTmdb() = repo.estadoTmdb()
     val usaTmdb get() = repo.llaveTmdb.isNotEmpty()
     suspend fun sobraPantalla(cuenta: Long) = repo.sobraPantalla(cuenta)
     suspend fun enlacesPrevia(i: Item): List<String> = try {

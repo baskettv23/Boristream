@@ -168,6 +168,9 @@ sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.
 tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
 ver("Tráiler en la tarjeta", 25, False); foto("tv-trailer"); avanza("tráiler en el póster"); vivo()
 tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
+# con los dedos (tableta): el primer toque abre el póster, el segundo la película
+tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Tráiler en la tarjeta", 8, False); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 800 900 300 300") for _ in range(2)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes")
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
 tocar("Cambiar servidor"); time.sleep(2); sh("input swipe 900 800 900 300 400"); tocar("Segundo"); time.sleep(2); tocar("TV en vivo"); time.sleep(2); tecla(20, 20, 20); time.sleep(2); tecla(22, 22); ver("Vista previa en vivo", 15); foto("tv-lista"); avanza("vista previa del canal")
