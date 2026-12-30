@@ -173,12 +173,16 @@ tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv
 tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Avance en el póster", 12, False); time.sleep(6); foto("tableta-6s"); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("Última vista previa: se ve", 5, False)
 # colecciones
-tocar("Colecciones"); ver("Los juguetes", 40); ver("Sagas  2", 3, False); foto("tv-colecciones"); tocar("Los juguetes"); ver("2 películas", 5); time.sleep(1); foto("tv-coleccion"); tecla(20, 20); ver("Avance en el póster", 25, False); foto("tv-coleccion-avance"); vivo()
+tocar("Colecciones"); ver("Los juguetes", 40); ver("Sagas  2", 3, False); foto("tv-colecciones"); tocar("Los juguetes"); ver("2 películas", 5); time.sleep(1); foto("tv-coleccion"); tecla(4); time.sleep(1)
+for _ in range(7):  # solo con el control: al entrar, el foco cae en la primera película y al volver, en la colección
+    tecla(20); time.sleep(0.5); f = next((x for x in nodos() if x[3]), None)
+    if f and f[2][1] > 340: break
+tecla(23); ver("Avance en el póster", 25, False); foto("tv-coleccion-avance"); tecla(4); time.sleep(1.5); tecla(23); ver("Avance en el póster", 25, False); vivo()
 tecla(4); tocar("Estudios", exacto=False); tocar("Pixar"); ver("3 películas", 5); tecla(4); tocar("Por década", exacto=False); foto("tv-decadas"); tocar("Sin año"); ver("Volver a colecciones", 5); foto("tv-sin-anio"); tecla(4); time.sleep(1); ver("Sin año"); nohay("Adultos", False)
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
 tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; tocar("La película o serie")
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(0)]; tocar("La película o serie")
 urllib.request.urlopen("http://127.0.0.1:8099/ocupar").read(); time.sleep(46)
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada

@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.boristream.app.datos.*
 
+/** Con el control remoto, al entrar a una colección el foco va a su primera película. */
+private const val AL_ABRIR = "abrir coleccion"
 private fun cuantas(n: Int) = if (n == 1) "1 película" else "%,d películas".format(n)
 
 /** Las películas del servidor juntadas por saga, estudio y década. Entre las décadas están todas. */
@@ -56,7 +58,7 @@ fun PantallaColecciones(m: Modelo, ancha: Boolean) {
         else LazyVerticalGrid(
             GridCells.Adaptive(if (ancha) 210.dp else 158.dp), Modifier.fillMaxSize().sinSalir(), rejilla,
             contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) { items(suyas, { it.clave }) { c -> Portadilla(c, Modifier.recordar(m, "coleccion${c.clave}")) { m.coleccion = c.clave } } }
+        ) { items(suyas, { it.clave }) { c -> Portadilla(c, Modifier.recordar(m, "coleccion${c.clave}")) { m.ultimoFoco = AL_ABRIR; m.coleccion = c.clave } } }
     }
 }
 
@@ -80,10 +82,16 @@ private fun Portadilla(c: Coleccion, mod: Modifier, alPulsar: () -> Unit) = Box(
 
 @Composable
 private fun UnaColeccion(m: Modelo, c: Coleccion, ancha: Boolean) {
-    BackHandler { m.coleccion = null }
+    val volver = { m.ultimoFoco = "coleccion${c.clave}"; m.coleccion = null }
+    BackHandler { volver() }
     // Las cortas en la TV salen en fila, con su avance; las largas, en cuadrícula.
     val enFila = ancha && c.pelis.size <= 40
     val items by produceState(emptyList<Item>(), c) { if (enFila) value = m.pelisDe(c) }
+    val titulo = if (c.grupo == Colecciones.DECADA) "Las más nuevas primero" else "En orden"
+    if (m.ultimoFoco == AL_ABRIR) {
+        if (!enFila) m.ultimoFoco = "coleccion${c.pelis.first().id}"
+        else items.firstOrNull()?.let { m.ultimoFoco = "$titulo${it.cuenta}${it.tipo}${it.ext}" }
+    }
     Box(Modifier.fillMaxSize()) {
         if (c.fondo.isNotEmpty()) {
             AsyncImage(c.fondo, null, Modifier.fillMaxWidth().height(if (ancha) 420.dp else 260.dp), contentScale = ContentScale.Crop, alpha = 0.45f)
@@ -91,13 +99,13 @@ private fun UnaColeccion(m: Modelo, c: Coleccion, ancha: Boolean) {
         }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(20.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, "Volver a colecciones") { m.coleccion = null }; Spacer(Modifier.width(14.dp))
+                BotonIcono(Icons.AutoMirrored.Filled.ArrowBack, "Volver a colecciones") { volver() }; Spacer(Modifier.width(14.dp))
                 Column {
                     Text(c.nombre, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(cuantas(c.total), color = Color(0xFFD5DCF2), style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            if (enFila) FilaCine(m, if (c.grupo == Colecciones.DECADA) "Las más nuevas primero" else "En orden", items)
+            if (enFila) FilaCine(m, titulo, items)
             else LazyVerticalGrid(
                 GridCells.Adaptive(if (ancha) 128.dp else 105.dp), Modifier.fillMaxSize().sinSalir(),
                 contentPadding = PaddingValues(20.dp, 6.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
