@@ -180,6 +180,20 @@ for _ in range(7):  # solo con el control: al entrar, el foco cae en la primera 
 tecla(23); ver("Avance en el póster", 25, False); foto("tv-coleccion-avance"); tecla(4); time.sleep(1.5); tecla(23); ver("Avance en el póster", 25, False); vivo()
 tecla(4); tocar("Estudios", exacto=False); tocar("Pixar"); ver("3 películas", 5); tecla(4); tocar("Por década", exacto=False); foto("tv-decadas"); tocar("Sin año"); ver("Volver a colecciones", 5); foto("tv-sin-anio"); tecla(4); time.sleep(1); ver("Sin año"); nohay("Adultos", False)
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
+# listas y subtítulos de un addon, y pósters que faltaban
+tocar("Películas"); time.sleep(4); servido("/tmdb/img/w342/")
+for _ in range(12):
+    if buscar("Nuevas · Addon de prueba"): break
+    tecla(20); time.sleep(0.6)
+ver("Nuevas · Addon de prueba", 15); ver("Película 40", 5); nohay("Rota"); tecla(20); time.sleep(3); foto("tv-addon"); vivo()
+tocar("Película 43"); time.sleep(3)
+if not buscar("Ver"): tecla(23)
+tocar("Ver"); time.sleep(6); tecla(23); time.sleep(1); tocar("Opciones"); time.sleep(1); tocar("Buscar subtítulos"); time.sleep(1); foto("tv-subtitulos"); tocar("Español 1 · Addon de prueba"); time.sleep(1); foto("tv-subtitulo-puesto"); ver("Hola desde el subtítulo", 10); servido("/addon/subtitles/movie/tt43.json")
+for _ in range(5):
+    if buscar("Colecciones"): break
+    tecla(4); time.sleep(1.5)
+foto("tv-tras-subtitulos"); vivo()
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
 tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(0)]; tocar("La película o serie")

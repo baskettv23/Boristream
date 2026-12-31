@@ -15,7 +15,14 @@ data class Evento(val id: String, val titulo: String, val detalle: String, val i
 data class Propia(val id: String, val nombre: String, val icono: String)
 
 /** Eventos y secciones que mandó el panel. */
-data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<Propia> = emptyList()) {
+data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<Propia> = emptyList(),
+    val addons: List<Addon> = emptyList(),
+    /** Cuándo se usan los pósters de TMDB: "falta", "siempre" o "nunca". */
+    val poster: String = "falta",
+    /** Pósters corregidos a mano en el panel, por título. */
+    val arreglos: Map<String, String> = emptyMap()) {
+    fun arreglo(nombre: String): String? = if (arreglos.isEmpty()) null else arreglos[clave(nombre)]
+
     companion object {
         fun leer(json: String): Extras = try {
             if (json.isEmpty()) Extras() else JsonParser.parseString(json).asJsonObject.let { o ->
@@ -26,10 +33,15 @@ data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<P
                         Evento(e.txt("id"), e.txt("titulo").take(60), e.txt("detalle").take(80), inicio, fin, e.txt("canal").split(",").map { it.trim() }.filter { it.isNotEmpty() })
                     }.filter { it.titulo.isNotEmpty() && it.fin > it.inicio }.sortedBy { it.inicio },
                     lista(o, "secciones").map { Propia(it.txt("id"), it.txt("nombre").take(24), it.txt("icono")) }.filter { it.id.isNotEmpty() && it.nombre.isNotEmpty() }.distinctBy { it.id },
+                    lista(o, "addons").map { a -> Addon(a.txt("id"), a.txt("nombre").take(40), a.txt("url").trimEnd('/'), a.txt("subs") == "true", lista(a, "cats").map { c -> ListaAddon(c.txt("t") == "series", c.txt("i"), c.txt("n").take(60)) }.filter { it.id.isNotEmpty() }) }
+                        .filter { it.url.startsWith("http") && it.nombre.isNotEmpty() }.distinctBy { it.id },
+                    o.txt("poster").takeIf { it in listOf("siempre", "nunca") } ?: "falta",
+                    lista(o, "arreglos").filter { it.txt("u").startsWith("http") && it.txt("n").isNotEmpty() }.associate { clave(it.txt("n")) to it.txt("u") },
                 )
             }
         } catch (e: Exception) { Extras() }
 
+        private fun clave(n: String) = Tmdb.titulo(n).let { (t, a) -> Tmdb.simple(t) + a }
         private fun lista(o: JsonObject, k: String) = o.get(k)?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { it.obj() }.orEmpty()
 
         /** Lo que falta en trozos: días y horas, horas y minutos, o minutos y segundos en la última hora. */

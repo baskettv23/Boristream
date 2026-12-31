@@ -253,17 +253,18 @@ private fun TarjetaCine(m: Modelo, i: Item, foco: Boolean, ficha: Ficha?, mod: M
         if (foco && modo > 0 && ficha != null) { delay(700); if (posters == 1 && trailer.isNotEmpty() && !EstadoTrailer.negro) poner = true else clip = !conDatos(c) }
     }
     val velo by animateFloatAsState(if (suena) 0f else 1f, tween(450), label = "velo")
+    val (imagen, rota) = cartel(i.nombre, i.logo, i.tipo)
     Box(mod.then(if (suena) Modifier.semantics { contentDescription = if (clip) "Avance en el póster" else "Tráiler en la tarjeta" } else Modifier).size(ancho, alto).pulsable(RoundedCornerShape(16.dp), 1f, { m.favorito(i) }) { if (foco) m.abrir(i) else abrirse() }.background(Superficie)) {
         if (poner) Trailer(trailer, modo == 2, Modifier.fillMaxSize(), { suena = true }, { poner = false; suena = false; clip = !conDatos(c) }) { poner = false; suena = false }
         if (clip) Previa(m, i, Modifier.fillMaxSize(), if (i.tipo == Tipo.SERIE) 300_000 else 600_000, 60_000) { suena = it }
         Box(Modifier.fillMaxSize().alpha(velo).background(Superficie)) {
             if (!foco) {
                 Icon(Icons.Default.Movie, null, tint = Color(0x44FFFFFF), modifier = Modifier.align(Alignment.Center).size(36.dp))
-                if (i.logo.isNotBlank()) AsyncImage(i.logo, i.nombre, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (imagen.isNotBlank()) AsyncImage(imagen, i.nombre, Modifier.fillMaxSize(), onError = { rota() }, contentScale = ContentScale.Crop)
                 else Text(i.nombre, Modifier.align(Alignment.BottomStart).padding(12.dp), fontWeight = FontWeight.SemiBold, maxLines = 3)
             } else {
-                Difuso(i.logo, Modifier.fillMaxSize())
-                if (ficha?.fondo.isNullOrEmpty()) AsyncImage(i.logo, null, Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(2f / 3), contentScale = ContentScale.Crop)
+                Difuso(imagen, Modifier.fillMaxSize())
+                if (ficha?.fondo.isNullOrEmpty()) AsyncImage(imagen, null, Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(2f / 3), contentScale = ContentScale.Crop)
                 else AsyncImage(ficha!!.fondo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xE6040816))))
                 Column(Modifier.align(Alignment.BottomStart).padding(18.dp, 14.dp).fillMaxWidth(0.62f)) {
@@ -298,7 +299,7 @@ fun PantallaCine(m: Modelo, tipo: String, ancha: Boolean) {
             items(total) { n ->
                 val i = if (fav) favs.getOrNull(n) else items[n]
                 if (i == null) Tarjeta("", "", false) {}
-                else key(i.id) { Tarjeta(i.nombre, i.logo, false, Modifier.recordar(m, "lista${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) } }
+                else key(i.id) { Tarjeta(i.nombre, i.logo, false, Modifier.recordar(m, "lista${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }, tipo = i.tipo) { m.abrir(i) } }
             }
         }
     }
@@ -307,6 +308,7 @@ fun PantallaCine(m: Modelo, tipo: String, ancha: Boolean) {
 @Composable
 private fun FilasCine(m: Modelo, tipo: String, cats: List<Categoria>, ancha: Boolean) {
     val vista by m.vista.collectAsStateWithLifecycle()
+    val extras by m.ajustes.extras.collectAsStateWithLifecycle()
     val vistos by m.vistos(tipo).collectAsStateWithLifecycle()
     val nuevas by (if (tipo == Tipo.PELI) m.pelisNuevas else m.seriesNuevas).collectAsStateWithLifecycle()
     val diez by produceState("" to emptyList<Item>(), vista, nuevas.isNotEmpty()) { if (vista.cuenta != 0L) value = m.diez(tipo, vista) }
@@ -320,6 +322,13 @@ private fun FilasCine(m: Modelo, tipo: String, cats: List<Categoria>, ancha: Boo
             if (vistos.isNotEmpty()) item("vistos") { Fila(m, "Recién vistas", vistos, ancha) }
             if (diez.second.size >= 5) item("diez") { Fila(m, diez.first, diez.second, ancha, true) }
             if (nuevas.isNotEmpty()) item("nuevas") { Fila(m, "Recién añadidas", nuevas, ancha) }
+            // Listas de los addons del panel, con lo que haya en este servidor.
+            extras.addons.forEach { a -> a.listas.filter { it.serie == (tipo == Tipo.SERIE) }.forEach { x ->
+                item("addon|${a.id}|${x.id}") {
+                    val l by produceState(m.listaLista(a, x), a, x, vista) { value = m.listaAddon(a, x) }
+                    l?.takeIf { it.size >= 3 }?.let { Fila(m, Addons.titulo(x, a), it, ancha) }
+                }
+            } }
             items(abiertas, { it.cat }) { c ->
                 val l by produceState(m.filaLista(c), c.cat, vista) { value = m.fila(c) }
                 // Con el hueco del tamaño real no se cargan todas las filas de una vez.
@@ -339,7 +348,7 @@ fun Fila(m: Modelo, titulo: String, l: List<Item>, ancha: Boolean, numerada: Boo
             itemsIndexed(l, { _, x -> x.id }) { n, i ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (numerada) Numero(n + 1, 96)
-                    Tarjeta(i.nombre, i.logo, false, Modifier.width(130.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) }
+                    Tarjeta(i.nombre, i.logo, false, Modifier.width(130.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }, tipo = i.tipo) { m.abrir(i) }
                 }
             }
         }

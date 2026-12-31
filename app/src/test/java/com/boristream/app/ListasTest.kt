@@ -119,6 +119,30 @@ class ListasTest {
         for (r in listOf("", "roto", "[]", "{}", """{"eventos":3,"secciones":[1,{"id":"a"}]}""", """{"eventos":[{"titulo":"x","inicio":5,"fin":2}]}""")) assertEquals(r, Extras(), Extras.leer(r))
     }
 
+    @Test fun addons() {
+        val ana = Extras.leer(abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!.extras); val beto = Extras.leer(abrir(recurso("panel.txt"), "ABCD-2345-WXYZ")!!.extras)
+        assertEquals(listOf(Addon(ana.addons[0].id, "Mis listas ñ", "https://ejemplo.com/clave=1", true, listOf(ListaAddon(false, "top", "Popular"), ListaAddon(true, "top", "Popular")))), ana.addons)
+        assertTrue(beto.addons.isEmpty()) // solo lo ve Ana
+        assertEquals("siempre", ana.poster); assertEquals("https://image.tmdb.org/t/p/w342/b.jpg", ana.arreglo("ES - The Unhealer (2021) HD")); assertNull(ana.arreglo("The Unhealer (1990)"))
+        assertEquals("Populares · Mis listas ñ", Addons.titulo(ana.addons[0].listas[0], ana.addons[0]))
+        val m = Addons.metas(Xtream.leer("""{"metas":[{"id":"tt1","name":"The Matrix","releaseInfo":"1999","poster":"https://x/1.jpg"},{"id":"tt2","name":"Dark","releaseInfo":"2017-2020"},5,{"id":"tt3"}]}""".reader()))
+        assertEquals(listOf(Meta("tt1", "The Matrix", 1999, "https://x/1.jpg"), Meta("tt2", "Dark", 2017, "")), m); assertTrue(Addons.metas(null).isEmpty())
+        val i = Addons.Indice(listOf("Matrix (1999) LAT", "It (1990)", "It (2017)", "Up", "Roma").mapIndexed { n, x -> Peli(n + 1L, x, "", "") })
+        assertEquals(listOf(1L, 3L, null, null, 5L, null), listOf(Parte(listOf("thematrix", "matrix"), 1999), Parte(listOf("it"), 2017), Parte(listOf("it"), 2005), Parte(listOf("up"), 2009), Parte(listOf("roma"), 2018), Parte(listOf("no"), 0)).map { i.buscar(it) })
+    }
+
+    @Test fun subtitulos() {
+        val srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>¿Qué</i> tal?\r\nBien\r\n\r\n2\r\n00:00:03,000 --> 00:00:05,000\r\n{\\an8}Dos\r\n\r\nbasura\r\n"
+        val l = Addons.lineas(srt.toByteArray())
+        assertEquals(listOf(Linea(1000, 3500, "¿Qué tal?\nBien"), Linea(3000, 5000, "Dos")), l)
+        assertEquals(l, Addons.lineas(srt.removePrefix("\uFEFF").toByteArray(charset("windows-1252")))) // muchos vienen así
+        assertEquals(listOf(Linea(61_050, 62_000, "A")), Addons.lineas("WEBVTT\n\n01:01.050 --> 01:02.000 align:start\nA".toByteArray()))
+        assertEquals(listOf("", "¿Qué tal?\nBien", "¿Qué tal?\nBien\nDos", "Dos", ""), listOf(0L, 1000, 3200, 4000, 5000).map { Addons.en(l, it) })
+        assertTrue(Addons.lineas("<html>no</html>".toByteArray()).isEmpty()); assertEquals("", Addons.en(emptyList(), 5))
+        val s = Addons.subtitulos(Xtream.leer("""{"subtitles":[{"lang":"eng","url":"https://a/1"},{"lang":"spa","url":"https://a/2"},{"lang":"fre","url":"https://a/3"},{"lang":"es-MX","url":"ftp://a"}]}""".reader()), "OS")
+        assertEquals(listOf(false to Sub("OS", "https://a/1"), true to Sub("OS", "https://a/2")), s)
+    }
+
     @Test fun peliculasYTrailers() {
         assertEquals("ab".repeat(16), abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!.tmdb); assertEquals("", abrir(recurso("panel.txt"), "CCCC-3333-DDDD")!!.tmdb)
         assertEquals("Mi Peli" to "2018", Tmdb.titulo("ES - Mi Peli (2018) 4K")); assertEquals("Mi Peli" to "2018", Tmdb.titulo("Mi Peli 2018")); assertEquals("1917" to "", Tmdb.titulo("1917"))

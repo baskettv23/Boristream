@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://image.tmdb.org; connect-src https:; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#050B1E">
@@ -42,7 +42,7 @@
 </main>
 
 <main id="panel" hidden>
-  <nav id="saltos" aria-label="Partes del panel"><a href="#s-servidores">Servidores</a><a href="#s-personas">Personas</a><a href="#s-eventos">Eventos</a><a href="#s-secciones">Secciones</a><a href="#s-aviso">Aviso</a><a href="#s-app">App</a><a href="#s-deshacer">Deshacer</a></nav>
+  <nav id="saltos" aria-label="Partes del panel"><a href="#s-servidores">Servidores</a><a href="#s-personas">Personas</a><a href="#s-eventos">Eventos</a><a href="#s-secciones">Secciones</a><a href="#s-addons">Addons</a><a href="#s-pelis">Películas</a><a href="#s-aviso">Aviso</a><a href="#s-app">App</a><a href="#s-deshacer">Deshacer</a></nav>
   <div class="titulo"><div><h1 id="s-servidores">Servidores</h1><p id="resumen"></p></div><button id="anadir" class="principal">Añadir servidor</button></div>
   <div id="pronto" hidden><b>Vencimientos</b><ul></ul></div>
   <ul id="lista"></ul>
@@ -73,11 +73,17 @@
     <p id="error-color" class="error" role="alert"></p>
     <div id="muestra" aria-hidden="true"><div class="m-barra"><b>Inicio</b><span>TV</span><span>Series</span></div><div class="m-caja"><b>Deportes</b><small>1,200 canales</small><i></i></div><div class="m-boton">Ver</div></div></section>
 
-  <section><h2>Tráilers y datos de películas</h2>
+  <section id="s-addons"><div class="titulo"><div><h2>Addons</h2><p class="nota">Listas y subtítulos para películas y series. Pega el enlace del manifest.json. El video siempre sale de tus servidores.</p></div><button id="nuevo-addon" class="principal">Añadir addon</button></div>
+    <ul id="addons" class="fichas"></ul></section>
+
+  <section id="s-pelis"><h2>Películas y series</h2>
     <p class="nota">Es opcional. Con una llave gratis de TMDB, la app busca los tráilers, imágenes y sinopsis que tu servidor no trae, y enseña lo que está de moda.</p>
     <label for="tmdb">Llave de TMDB</label><input id="tmdb" type="password" autocapitalize="off" spellcheck="false" autocomplete="off">
     <p id="error-tmdb" class="error" role="alert"></p>
-    <details><summary>Cómo sacar la llave</summary><ol><li>Crea una cuenta gratis en <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener noreferrer">themoviedb.org</a>.</li><li>Abre <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Ajustes, API</a> y pide una llave de uso personal.</li><li>Copia la <b>Clave de la API</b> y pégala aquí.</li></ol></details></section>
+    <details><summary>Cómo sacar la llave</summary><ol><li>Crea una cuenta gratis en <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener noreferrer">themoviedb.org</a>.</li><li>Abre <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Ajustes, API</a> y pide una llave de uso personal.</li><li>Copia la <b>Clave de la API</b> y pégala aquí.</li></ol></details>
+    <label for="poster">Pósters de TMDB</label><select id="poster"><option value="falta">Solo donde falte o no abra</option><option value="siempre">Siempre los de TMDB</option><option value="nunca">Nunca, solo los del servidor</option></select>
+    <h3>Pósters corregidos</h3><ul id="arreglos" class="fichas"></ul>
+    <div class="botones"><button type="button" id="nuevo-arreglo" class="suave">Corregir un póster</button></div></section>
 
   <section id="s-deshacer"><h2>Deshacer</h2>
     <p class="nota">Cada vez que guardas queda una copia. Puedes volver a cualquiera de las últimas 20.</p>
@@ -161,6 +167,31 @@
     <ul id="x-lista"></ul></div>
   <div class="pegado"><p id="error-seccion" class="error" role="alert"></p>
     <div class="botones"><button type="button" class="enlace borrar" id="x-borrar">Borrar sección</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal">Listo</button></div></div>
+</form></dialog>
+
+<dialog id="d-addon" class="grande"><form id="f-addon" method="dialog" autocomplete="off">
+  <h2 id="t-addon"></h2>
+  <label for="a-url">Enlace del manifest.json</label><input id="a-url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://…/manifest.json">
+  <div class="botones chicos"><button type="button" class="suave" id="a-buscar">Leer addon</button></div>
+  <p id="a-estado" class="nota" role="status"></p>
+  <div id="a-datos" hidden>
+    <label for="a-nombre">Nombre</label><input id="a-nombre" maxlength="40">
+    <div id="a-listas-zona"><h3>Listas que salen en la app</h3><div id="a-listas"></div></div>
+    <label class="fila" id="a-subs-zona"><input type="checkbox" id="a-subs"> <span>Usar sus subtítulos</span></label>
+    <fieldset><legend>Quién lo ve</legend>
+      <label class="fila"><input type="radio" name="quienes" value="todos"> Todos</label><label class="fila"><input type="radio" name="quienes" value="algunos"> Solo los que marque</label>
+      <div id="a-personas"></div></fieldset></div>
+  <p id="error-addon" class="error" role="alert"></p>
+  <div class="botones fin"><button type="button" class="enlace borrar" id="a-borrar">Borrar addon</button><button type="button" class="suave" data-cerrar>Cancelar</button><button class="principal" id="a-listo">Listo</button></div>
+</form></dialog>
+
+<dialog id="d-poster" class="grande"><form id="f-poster" method="dialog" autocomplete="off">
+  <h2>Corregir un póster</h2>
+  <label for="r-nombre">Nombre, como sale en la app</label><input id="r-nombre" maxlength="150" spellcheck="false" placeholder="The Unhealer (2021) LAT">
+  <div class="botones chicos"><button class="suave" id="r-buscar">Buscar</button></div>
+  <p id="r-estado" class="nota" role="status"></p><p id="error-poster" class="error" role="alert"></p>
+  <div id="r-lista" class="posters"></div>
+  <div class="botones fin"><button type="button" class="suave" data-cerrar>Cerrar</button></div>
 </form></dialog>
 
 <dialog id="d-copias"><h2>Copias anteriores</h2>

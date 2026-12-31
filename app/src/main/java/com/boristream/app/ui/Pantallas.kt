@@ -70,7 +70,7 @@ private fun FilaItems(m: Modelo, titulo: String, l: List<Item>) {
             items(l, { it.id }) { i ->
                 val canal = i.tipo == Tipo.VIVO
                 if (canal) CanalCuadro(i, Modifier.width(108.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), { m.favorito(i) }) { m.abrir(i) }
-                else Tarjeta(i.nombre, i.logo, false, Modifier.width(138.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) }
+                else Tarjeta(i.nombre, i.logo, false, Modifier.width(138.dp).recordar(m, "$titulo${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }, tipo = i.tipo) { m.abrir(i) }
             }
         }
     }
@@ -335,7 +335,7 @@ fun PantallaDeportes(m: Modelo, ancha: Boolean) {
             items(items.itemCount) { n ->
                 val i = items[n]
                 if (i == null) Tarjeta("", "", canal) {}
-                else key(i.ext) { Tarjeta(i.nombre, i.logo, i.tipo == Tipo.VIVO, Modifier.recordar(m, "deportes${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) } }
+                else key(i.ext) { Tarjeta(i.nombre, i.logo, i.tipo == Tipo.VIVO, Modifier.recordar(m, "deportes${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }, tipo = i.tipo) { m.abrir(i) } }
             }
         }
     }
@@ -398,7 +398,8 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (i.logo.isNotBlank()) AsyncImage(i.logo, null, Modifier.width(if (ancha) 190.dp else 110.dp).aspectRatio(2f / 3).clip(RoundedCornerShape(12.dp)).background(Alta), contentScale = ContentScale.Crop)
+                    val (imagen, rota) = cartel(i.nombre, i.logo, i.tipo)
+                    if (imagen.isNotBlank()) AsyncImage(imagen, null, onError = { rota() }, modifier = Modifier.width(if (ancha) 190.dp else 110.dp).aspectRatio(2f / 3).clip(RoundedCornerShape(12.dp)).background(Alta), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                         Text(i.nombre, style = if (ancha) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         val datos = listOfNotNull(ficha.anio.ifBlank { null }, ficha.duracion.takeIf { it > 0 }?.let(::duracion), ficha.tmdb.ifEmpty { ficha.nota }.takeIf { it.isNotBlank() && it.toFloatOrNull() != 0f }?.let { if (ficha.tmdb.isEmpty()) "★ $it" else "★ TMDB $it" }, ficha.genero.ifBlank { null })

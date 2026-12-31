@@ -163,7 +163,7 @@ fun PantallaPropia(m: Modelo, ancha: Boolean) {
             items(items.itemCount) { n ->
                 val i = items[n]
                 if (i == null) Tarjeta("", "", canal) {}
-                else key(i.id) { Tarjeta(i.nombre, i.logo, canal, Modifier.recordar(m, "propia${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }) { m.abrir(i) } }
+                else key(i.id) { Tarjeta(i.nombre, i.logo, canal, Modifier.recordar(m, "propia${i.cuenta}${i.tipo}${i.ext}"), nota = i.nota, largo = { m.favorito(i) }, tipo = i.tipo) { m.abrir(i) } }
             }
         }
     }

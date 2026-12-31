@@ -31,8 +31,8 @@ class Ajustes(c: Context) {
     fun ponerMinima(n: Int) { minima.value = n; p.edit().putInt("minima", n).apply() }
 
     /** Eventos y secciones propias del panel. */
-    val extras = MutableStateFlow(com.boristream.app.datos.Extras.leer(p.getString("extras", "")!!))
-    fun ponerExtras(t: String) { extras.value = com.boristream.app.datos.Extras.leer(t); p.edit().putString("extras", t).apply() }
+    val extras = MutableStateFlow(com.boristream.app.datos.Extras.leer(p.getString("extras", "")!!.let { t -> if (t.isEmpty() || t.startsWith("{")) t else try { com.boristream.app.datos.Cifrado.abrir(t).orEmpty() } catch (e: Exception) { "" } }))
+    fun ponerExtras(t: String) { extras.value = com.boristream.app.datos.Extras.leer(t); p.edit().putString("extras", if (t.isEmpty()) "" else com.boristream.app.datos.Cifrado.cifrar(t)).apply() } // el enlace de un addon puede llevar una clave
 
     fun ponerPersona(nombre: String, fecha: String, colores: List<String>) {
         persona.value = nombre; vence.value = fecha; tema.value = colores

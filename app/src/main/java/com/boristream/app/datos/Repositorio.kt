@@ -26,7 +26,7 @@ data class Integrado(val aviso: String?, val paquete: Paquete?)
 data class Estado(val bien: Boolean, val texto: String)
 data class Servidor(val nombre: String, val tipo: String, val url: String, val region: String = "", val abierto: Boolean = false)
 data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "",
-    /** Id de YouTube. */ val trailer: String = "", /** Imagen con el título dibujado. */ val titulo: String = "", val duracion: Int = 0, val tmdb: String = "")
+    /** Id de YouTube. */ val trailer: String = "", /** Imagen con el título dibujado. */ val titulo: String = "", val duracion: Int = 0, val tmdb: String = "", val imdb: String = "")
 /** Lo que dan en un canal; momentos en milisegundos. */
 data class Programa(val titulo: String, val inicio: Long, val fin: Long)
 
@@ -46,6 +46,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         addProperty("url", a.url); addProperty("usuario", a.usuario); addProperty("clave", a.clave)
     }.toString())
 
+    private fun pedir(url: String) = pedir(url.toHttpUrlOrNull() ?: throw ErrorLista("Esa dirección no es válida."))
     private fun pedir(url: HttpUrl, acepta: String? = null): Response {
         val r = http.newCall(Request.Builder().url(url).apply { acepta?.let { header("Accept", it) } }.build()).execute()
         if (!r.isSuccessful) {
@@ -245,6 +246,49 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         catch (e: CancellationException) { throw e } catch (e: Exception) { "No se pudo conectar con TMDB." }
     }
 
+    /** Carpeta de la app, para guardar los títulos ya traducidos. */
+    var carpeta: java.io.File? = null
+    private val traducidos: java.util.concurrent.ConcurrentHashMap<String, Parte> by lazy {
+        java.util.concurrent.ConcurrentHashMap<String, Parte>().also { m -> runCatching { carpeta?.let { java.io.File(it, "titulos.json") }?.takeIf { it.exists() }?.readText()?.let { t -> Colecciones.leer(t).forEach { s -> s.partes.firstOrNull()?.let { p -> m[s.nombre] = p } } } } }
+    }
+    private val indices = java.util.concurrent.ConcurrentHashMap<String, Addons.Indice>()
+    private val turnosAddon = kotlinx.coroutines.sync.Semaphore(5)
+
+    /** Lista de un addon con lo que de verdad hay en el servidor, y los pósters del addon. */
+    suspend fun listaAddon(cuenta: Cuenta, a: Addon, l: ListaAddon, todo: Boolean): List<Item> = withContext(Dispatchers.IO) {
+        val u = a.url.toHttpUrl().newBuilder().addPathSegment("catalog").addPathSegment(if (l.serie) "series" else "movie").addPathSegment(l.id + ".json").build().toString()
+        val metas = pedir(u).use { Addons.metas(Xtream.leer(it.body!!.charStream())) }.take(100)
+        val tipo = if (l.serie) Tipo.SERIE else Tipo.PELI
+        val k = "${cuenta.id}|$tipo|$todo|${cuenta.sincronizada}"
+        val indice = indices[k] ?: Addons.Indice(datos.titulos(cuenta.id, tipo, todo)).also { indices.keys.removeAll { x -> x.startsWith("${cuenta.id}|$tipo|") }; indices[k] = it }
+        val antes = traducidos.size
+        val ids = kotlinx.coroutines.coroutineScope {
+            metas.map { m -> async {
+                val directo = Parte(listOf(Tmdb.simple(m.nombre)), m.anio)
+                // Las listas suelen venir en inglés: TMDB dice cómo se llama en español.
+                val p = if (!m.id.startsWith("tt") || llaveTmdb.isEmpty()) null else traducidos[m.id] ?: run {
+                    turnosAddon.acquire()
+                    try { Tmdb(http, llaveTmdb).porImdb(m.id)?.also { traducidos[m.id] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { null } finally { turnosAddon.release() }
+                }
+                (p?.let { indice.buscar(it) } ?: indice.buscar(directo))?.let { it to m.poster }
+            } }.map { it.await() }.filterNotNull().distinctBy { it.first }
+        }
+        if (traducidos.size > antes) runCatching { carpeta?.let { java.io.File(it, "titulos.json") }?.writeText(Colecciones.guardar(traducidos.entries.take(5000).map { Saga(it.key, "", false, listOf(it.value)) })) }
+        val items = datos.porIds(ids.map { it.first }).associateBy { it.id }
+        ids.mapNotNull { (id, poster) -> items[id]?.let { if (poster.isEmpty()) it else it.copy(logo = poster) } }
+    }
+
+    /** Subtítulos de los addons para lo que se está viendo, primero en español. */
+    suspend fun subtitulos(cuenta: Long, tipo: String, ext: String, temporada: Int, numero: Int, addons: List<Addon>): List<Sub> = withContext(Dispatchers.IO) {
+        val i = datos.item(cuenta, tipo, ext) ?: return@withContext emptyList()
+        val f = if (tipo == Tipo.SERIE) serie(i).first else ficha(i)
+        if (f.imdb.isEmpty()) return@withContext emptyList()
+        val ruta = if (tipo == Tipo.SERIE) "series/${f.imdb}:$temporada:$numero.json" else "movie/${f.imdb}.json"
+        val l = addons.filter { it.subs }.flatMap { a -> try { pedir("${a.url}/subtitles/$ruta").use { Addons.subtitulos(Xtream.leer(it.body!!.charStream()), a.nombre) } } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() } }
+        listOf(true to "Español", false to "Inglés").flatMap { (es, n) -> l.filter { it.first == es }.distinctBy { it.second.url }.take(if (es) 10 else 4).mapIndexed { k, (_, s) -> Sub("$n ${k + 1} · ${s.nombre}", s.url) } }
+    }
+    suspend fun lineas(s: Sub): List<Linea> = withContext(Dispatchers.IO) { pedir(s.url).use { r -> Addons.lineas(r.body!!.source().let { it.request(4_000_000); it.buffer.readByteArray() }) } }
+
     suspend fun coleccionesDe(cuenta: Long, sagas: List<Saga>): List<Coleccion> = withContext(Dispatchers.Default) { Colecciones.agrupar(datos.pelis(cuenta, false), sagas) }
 
     /** Baja las sagas conocidas. Son unas mil consultas pequeñas: se hace una vez por semana, de pocas en pocas. */
@@ -301,6 +345,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
             anio = (o.txt("releasedate") + o.txt("releaseDate") + o.txt("release_date")).take(4),
             nota = o.txt("rating").ifEmpty { i.nota }, reparto = o.txt("cast").ifEmpty { o.txt("actors") }, fondo = fondo,
             trailer = Tmdb.video(o.txt("youtube_trailer").ifEmpty { o.txt("trailer") }), duracion = (o.txt("duration_secs").toIntOrNull() ?: 0) / 60,
+            imdb = o.txt("imdb_id").takeIf { it.startsWith("tt") }.orEmpty(),
         )
     }
 

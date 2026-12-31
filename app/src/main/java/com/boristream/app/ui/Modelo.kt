@@ -113,6 +113,13 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         dieces[k] ?: try { repo.diez(v.cuenta, tipo, v.todo).also { dieces[k] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { "" to emptyList() }
     }
 
+    private val listasAddon = HashMap<String, List<Item>>()
+    private fun claveLista(a: Addon, l: ListaAddon) = "${a.url}|${l.serie}|${l.id}|${vista.value}|${cuenta.value?.sincronizada}|${repo.llaveTmdb.isNotEmpty()}"
+    fun listaLista(a: Addon, l: ListaAddon): List<Item>? = listasAddon[claveLista(a, l)]
+    suspend fun listaAddon(a: Addon, l: ListaAddon): List<Item> = claveLista(a, l).let { k ->
+        listasAddon[k] ?: try { cuenta.value?.let { c -> repo.listaAddon(c, a, l, vista.value.todo).also { listasAddon[k] = it } }.orEmpty() } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.i("Boristream", "Addon ${a.nombre}: ${e.message}"); emptyList() }
+    }
+
     // ---- vistas previas ----
     private val fichasListas = HashMap<Long, Ficha>()
     /** Primer capítulo de cada serie, para enseñar un pedazo en su póster. */
@@ -350,7 +357,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     }
 
     fun pase(i: Item) = Pase(i.cuenta, i.tipo, i.ext, i.nombre, i.logo, i.cat, i.url, i.formato)
-    fun pase(e: Episodio, s: Item) = Pase(e.cuenta, Tipo.EPISODIO, e.ext, "T${e.temporada} E${e.numero} · ${e.nombre}", s.logo, s.cat, e.url, e.formato, s.ext, s.nombre)
+    fun pase(e: Episodio, s: Item) = Pase(e.cuenta, Tipo.EPISODIO, e.ext, "T${e.temporada} E${e.numero} · ${e.nombre}", s.logo, s.cat, e.url, e.formato, s.ext, s.nombre, e.temporada, e.numero)
     fun ver(l: List<Pase>, n: Int) { app.primera?.let { PlayerActivity.abrir(it, l, n) } }
 
     fun continuar(p: Progreso) = viewModelScope.launch {
