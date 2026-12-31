@@ -256,7 +256,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
 
     /** Lista de un addon con lo que de verdad hay en el servidor, y los pósters del addon. */
     suspend fun listaAddon(cuenta: Cuenta, a: Addon, l: ListaAddon, todo: Boolean): List<Item> = withContext(Dispatchers.IO) {
-        val u = a.url.toHttpUrl().newBuilder().addPathSegment("catalog").addPathSegment(if (l.serie) "series" else "movie").addPathSegment(l.id + ".json").build().toString()
+        val u = a.url.toHttpUrlOrNull()!!.newBuilder().addPathSegment("catalog").addPathSegment(if (l.serie) "series" else "movie").addPathSegment(l.id + ".json").build().toString()
         val metas = pedir(u).use { Addons.metas(Xtream.leer(it.body!!.charStream())) }.take(100)
         val tipo = if (l.serie) Tipo.SERIE else Tipo.PELI
         val k = "${cuenta.id}|$tipo|$todo|${cuenta.sincronizada}"
