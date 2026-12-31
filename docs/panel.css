@@ -62,3 +62,5 @@ h3{font-size:1rem;margin:22px 0 0}#x-lista{list-style:none;padding:0;margin:12px
 #saltos{position:sticky;top:0;z-index:2;display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:10px 16px;background:var(--noche);scrollbar-width:none}#saltos::-webkit-scrollbar{display:none}
 #saltos a{flex:none;padding:10px 16px;border-radius:99px;background:var(--sup);color:var(--claro);text-decoration:none;font-weight:500;font-size:.95rem}h1,section{scroll-margin-top:70px}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+.posters{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;margin-top:12px}.posters button{padding:0;background:var(--sup);border-radius:12px;overflow:hidden;min-height:0;text-align:left;color:var(--claro);font-weight:400;display:block}.posters img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:var(--alta)}.posters span{display:block;padding:8px 9px;font-size:.85rem;overflow-wrap:anywhere}
+.fichas img{width:46px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;flex:none}#a-listas label small{color:var(--suave);display:block}

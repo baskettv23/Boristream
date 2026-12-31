@@ -158,17 +158,35 @@ fun Opcion(texto: String, activa: Boolean, m: Modifier = Modifier, icono: ImageV
 }
 
 /** Póster (películas, series) o tarjeta de canal. */
+/**
+ * Imagen que le toca a una película o serie: la corregida en el panel, la del servidor o la de TMDB.
+ * Lo segundo se llama cuando la imagen no abre, para buscar otra.
+ */
+@Composable
+fun cartel(nombre: String, logo: String, tipo: String): Pair<String, () -> Unit> {
+    if (tipo != com.boristream.app.datos.Tipo.PELI && tipo != com.boristream.app.datos.Tipo.SERIE) return logo to {}
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.boristream.app.App
+    val extras by app.ajustes.extras.collectAsState()
+    remember(nombre, extras.arreglos) { extras.arreglo(nombre) }?.let { return it to {} }
+    var rota by remember(logo) { mutableStateOf(false) }
+    var otra by remember(nombre, logo) { mutableStateOf("") }
+    val hace = extras.poster != "nunca" && (extras.poster == "siempre" || rota || logo.isBlank())
+    LaunchedEffect(nombre, logo, hace) { if (hace && otra.isEmpty()) { kotlinx.coroutines.delay(200); otra = app.posters.de(nombre, tipo == com.boristream.app.datos.Tipo.SERIE) } }
+    return (if (hace && otra.isNotEmpty()) otra else if (rota) "" else logo) to { rota = true }
+}
+
 @Composable
 fun Tarjeta(
-    nombre: String, logo: String, canal: Boolean, m: Modifier = Modifier, avance: Float = 0f, nota: String = "", largo: (() -> Unit)? = null, alPulsar: () -> Unit,
+    nombre: String, logo: String, canal: Boolean, m: Modifier = Modifier, avance: Float = 0f, nota: String = "", largo: (() -> Unit)? = null, tipo: String = "", alPulsar: () -> Unit,
 ) {
+    val (imagen, rota) = cartel(nombre, logo, tipo)
     val forma = RoundedCornerShape(16.dp)
     Column(m.pulsable(RoundedCornerShape(18.dp), largo = largo, alPulsar = alPulsar)) {
         Box(Modifier.fillMaxWidth().aspectRatio(if (canal) 16f / 9 else 2f / 3).clip(forma).background(Brush.linearGradient(listOf(Alta, Superficie))), Alignment.Center) {
-            var hay by remember(logo) { mutableStateOf(false) }
+            var hay by remember(imagen) { mutableStateOf(false) }
             if (!hay) Icon(if (canal) Icons.Default.LiveTv else Icons.Default.Movie, null, tint = Color(0x55FFFFFF), modifier = Modifier.size(36.dp))
-            if (logo.isNotBlank()) AsyncImage(
-                logo, null, Modifier.fillMaxSize().padding(if (canal) 14.dp else 0.dp), onSuccess = { hay = true },
+            if (imagen.isNotBlank()) AsyncImage(
+                imagen, null, Modifier.fillMaxSize().padding(if (canal) 14.dp else 0.dp), onSuccess = { hay = true }, onError = { rota() },
                 contentScale = if (canal) ContentScale.Fit else ContentScale.Crop,
             )
             val n = nota.toFloatOrNull() ?: 0f

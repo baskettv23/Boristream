@@ -26,7 +26,7 @@ class Tmdb(private val http: OkHttpClient, private val llave: String) {
     fun completar(f: Ficha, nombre: String, serie: Boolean, id: String): Ficha {
         val tipo = if (serie) "tv" else "movie"
         val n = id.takeIf { (it.toLongOrNull() ?: 0L) > 0L } ?: buscar(nombre, tipo) ?: return f
-        val o = pedir("$tipo/$n", "append_to_response" to "videos,images,translations", "include_video_language" to "es,en", "include_image_language" to "es,en,null") ?: return f
+        val o = pedir("$tipo/$n", "append_to_response" to "videos,images,translations,external_ids", "include_video_language" to "es,en", "include_image_language" to "es,en,null") ?: return f
         val video = o.get("videos").obj().lista("results").filter { it.txt("site") == "YouTube" && it.txt("type") in listOf("Trailer", "Teaser") }
             .sortedWith(compareBy({ it.txt("type") != "Trailer" }, { it.txt("iso_639_1") != "es" })).firstOrNull()?.txt("key").orEmpty()
         val logo = o.get("images").obj().lista("logos").filter { it.txt("file_path").endsWith(".png") }.sortedBy { it.txt("iso_639_1") != "es" }.firstOrNull()?.txt("file_path").orEmpty()
@@ -38,21 +38,32 @@ class Tmdb(private val http: OkHttpClient, private val llave: String) {
             anio = (o.txt("release_date") + o.txt("first_air_date")).take(4).ifEmpty { f.anio },
             fondo = o.txt("backdrop_path").let { if (it.isEmpty()) f.fondo else IMAGEN + "w1280" + it }, titulo = if (logo.isEmpty()) "" else IMAGEN + "w500" + logo,
             trailer = video.ifEmpty { f.trailer }, duracion = o.txt("runtime").toIntOrNull()?.takeIf { it > 0 } ?: f.duracion,
+            imdb = o.get("external_ids").obj().txt("imdb_id").ifEmpty { o.txt("imdb_id") }.ifEmpty { f.imdb },
             tmdb = if (nota > 0) "%.1f".format(java.util.Locale.US, nota) else "",
         )
     }
 
-    private fun buscar(nombre: String, tipo: String): String? {
+    /** Las formas en que se llama un título de IMDb ("tt0111161"), para encontrarlo en el servidor. */
+    fun porImdb(tt: String): Parte? {
+        val l = listOf("es-MX", "es-ES").map { i -> pedir("find/$tt", "external_source" to "imdb_id", "language" to i).let { it.lista("movie_results") + it.lista("tv_results") } }
+        return partes(l).firstOrNull()
+    }
+
+    fun poster(nombre: String, serie: Boolean): String = encontrar(nombre, if (serie) "tv" else "movie")?.txt("poster_path").orEmpty().let { if (it.isEmpty()) "" else IMAGEN + "w342" + it }
+
+    private fun buscar(nombre: String, tipo: String): String? = encontrar(nombre, tipo)?.txt("id")
+
+    private fun encontrar(nombre: String, tipo: String): JsonObject? {
         val (t, anio) = titulo(nombre)
         if (t.length < 2) return null
         val clave = simple(t)
         val l = pedir("search/$tipo", "query" to t, (if (tipo == "tv") "first_air_date_year" to anio else "year" to anio)).lista("results")
         // Mejor sin datos que con los de otra película.
-        return l.firstOrNull { o -> listOf("title", "name", "original_title", "original_name").any { simple(o.txt(it)) == clave } }?.txt("id")
+        return l.firstOrNull { o -> listOf("title", "name", "original_title", "original_name").any { simple(o.txt(it)) == clave } }
     }
 
     private fun partes(l: List<List<JsonObject>>): List<Parte> = l.flatten().groupBy { it.txt("id") }.values.map { v ->
-        Parte(v.flatMap { listOf(it.txt("title"), it.txt("original_title")) }.map(::simple).filter { it.isNotEmpty() }.distinct(), v.firstNotNullOfOrNull { it.txt("release_date").take(4).toIntOrNull() } ?: 0)
+        Parte(v.flatMap { listOf(it.txt("title"), it.txt("original_title"), it.txt("name"), it.txt("original_name")) }.map(::simple).filter { it.isNotEmpty() }.distinct(), v.firstNotNullOfOrNull { it.txt("release_date").ifEmpty { it.txt("first_air_date") }.take(4).toIntOrNull() } ?: 0)
     }.filter { it.claves.isNotEmpty() }
 
     /** Una saga por su nombre en inglés, con los títulos de Latinoamérica, de España y el original. */
@@ -84,7 +95,7 @@ class Tmdb(private val http: OkHttpClient, private val llave: String) {
     fun deModa(serie: Boolean): List<String> = pedir("trending/${if (serie) "tv" else "movie"}/week").lista("results").map { it.txt("title").ifEmpty { it.txt("name") } }.filter { it.isNotEmpty() }
 
     companion object {
-        private const val IMAGEN = "https://image.tmdb.org/t/p/"
+        private val IMAGEN = if ("themoviedb" in BuildConfig.TMDB) "https://image.tmdb.org/t/p/" else BuildConfig.TMDB + "img/"
         private val basura = Regex("""(?i)\b(4k|uhd|fhd|hd|sd|1080p|720p|2160p|latino|castellano|dual|sub(titulad[ao])?|vose?|cam|web-?dl|hdr|multi)\b""")
         private val idioma = Regex("""(?:\s+[-|]?\s*(?:LAT|CAST|ESP|SPA|ENG|ING|DUAL|SUB))+\s*$""")
         /** "ES - Mi Peli (2018) 4K" → "Mi Peli" y "2018". */

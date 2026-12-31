@@ -109,7 +109,7 @@ private fun UnaColeccion(m: Modelo, c: Coleccion, ancha: Boolean) {
             else LazyVerticalGrid(
                 GridCells.Adaptive(if (ancha) 128.dp else 105.dp), Modifier.fillMaxSize().sinSalir(),
                 contentPadding = PaddingValues(20.dp, 6.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) { items(c.pelis, { it.id }) { p -> Tarjeta(p.nombre, p.logo, false, Modifier.recordar(m, "coleccion${p.id}"), nota = p.nota, largo = { m.favoritoPeli(p) }) { m.abrirPeli(p) } } }
+            ) { items(c.pelis, { it.id }) { p -> Tarjeta(p.nombre, p.logo, false, Modifier.recordar(m, "coleccion${p.id}"), nota = p.nota, largo = { m.favoritoPeli(p) }, tipo = Tipo.PELI) { m.abrirPeli(p) } } }
         }
     }
 }

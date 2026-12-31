@@ -57,6 +57,8 @@ async function empaquetar(d, codigo) {
     // Lo vencido, apagado o no asignado no se manda: ni con el código se puede sacar.
     const l = cerrado ? [] : d.servidores.filter(s => s.activo && !vencio(s.vence) && (!p.servidores || p.servidores.includes(s.id)));
     o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima, tmdb: cerrado ? "" : d.tmdb, eventos: cerrado ? [] : eventos,
+      addons: cerrado ? [] : d.addons.filter(a => a.activo && (!a.personas || a.personas.includes(p.id))).map(a => ({ id: a.id, nombre: a.nombre, url: a.url, subs: a.subs, cats: a.cats.filter(c => c.si).map(({ t, i, n }) => ({ t, i, n })) })),
+      poster: d.poster, arreglos: cerrado ? [] : d.arreglos.map(({ n, u }) => ({ n, u })),
       secciones: d.secciones.filter(x => l.some(s => usaSeccion(s, x.id))),
       servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence, cats }) => ({ id, nombre, region, xtream, url, usuario, clave, vence, ...compacto(cats) })) }, k));
   }
@@ -110,10 +112,13 @@ function normal(d) { // acepta la lista simple que exporta la app y el formato d
     url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)), lista: listaCats(s.lista), cats: arreglo(s.cats, secciones.map(x => x.id)) }));
   const personas = (Array.isArray(d && d.personas) ? d.personas : []).filter(p => p && limpio(texto(p.codigo)).length === 12).map(p => ({
     id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null }));
+  const addons = (Array.isArray(d && d.addons) ? d.addons : []).filter(a => a && texto(a.nombre) && /^https?:\/\//.test(texto(a.url))).map(a => ({ id: texto(a.id) || id(), nombre: a.nombre, url: a.url, activo: a.activo !== false, subs: a.subs === true, tieneSubs: a.tieneSubs === true,
+    cats: (Array.isArray(a.cats) ? a.cats : []).filter(c => c && texto(c.i) && ["movie", "series"].includes(c.t)).map(c => ({ t: c.t, i: c.i, n: texto(c.n) || c.i, si: c.si === true })), personas: Array.isArray(a.personas) ? a.personas : null }));
+  const arreglos = (Array.isArray(d && d.arreglos) ? d.arreglos : []).filter(a => a && texto(a.n) && /^https:\/\//.test(texto(a.u))).map(a => ({ n: a.n, u: a.u }));
   // Los colores de fábrica de antes pasan a los nuevos, igual que hace la app.
   const viejo = Array.isArray(d && d.tema) && d.tema.join().toUpperCase() === "#0B1026,#151C3D,#222B57,#1FD8C5,#FF6F61";
   const tema = !viejo && Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Puerto Rico"];
-  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones, tmdb: llaveTmdb(texto(d && d.tmdb)) };
+  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones, addons, poster: ["siempre", "nunca"].includes(d && d.poster) ? d.poster : "falta", arreglos, tmdb: llaveTmdb(texto(d && d.tmdb)) };
 }
 function desdeM3u(t) {
   try {
@@ -170,7 +175,7 @@ function pintar() {
   const n = l.filter(s => s.activo).length;
   $("resumen").textContent = l.length === 1 ? `1 servidor, ${n ? "encendido" : "apagado"}` : `${l.length} servidores, ${n} encendidos`;
   $("vacio").hidden = l.length > 0; $("resumen").hidden = !l.length;
-  pintarPersonas(); pintarEventos(); pintarSecciones(); pintarPronto(); pintarTema(); pintarVersion(); barra();
+  pintarPersonas(); pintarEventos(); pintarSecciones(); pintarAddons(); pintarArreglos(); pintarPronto(); pintarTema(); pintarVersion(); barra();
 }
 function pintarPersonas() {
   const ul = $("personas"); ul.textContent = ""; $("sin-personas").hidden = datos.personas.length > 0;
@@ -231,7 +236,7 @@ $("f-entrar").onsubmit = async e => {
     const a = t ? await desempaquetar(t, c) : { datos: null, viejo: false };
     llave = k; codigo = c; sha = f.sha; datos = normal(a.datos); guardado = JSON.stringify(datos); codigoCambio = !t;
     if (!$("zona-llave").hidden) escribirGuardada($("recordar").checked ? await cerrar(k, c) : null);
-    $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
+    $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("poster").value = datos.poster; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
     if (a.viejo) { // el código que ya tiene la gente sigue sirviendo, pero deja de abrir el panel
       if (!datos.personas.length) datos.personas.push({ id: id(), nombre: "Todos", codigo: c, vence: "", activo: true, servidores: null });
       estrenar("Desde ahora cada persona tiene su código y el panel tiene el tuyo. El código que ya repartiste sigue sirviendo en la app, con el nombre \"Todos\". Para que el cambio quede hecho, toca Guardar cambios.");
@@ -442,6 +447,113 @@ $("x-borrar").onclick = () => {
   datos.secciones.splice(datos.secciones.indexOf(seccion), 1); $("d-seccion").close(); pintar();
 };
 
+// addons
+let addon = null, leido = null;
+/** stremio://sitio/x/manifest.json, …/configure o la dirección sola → https://sitio/x */
+function enlaceAddon(t) {
+  t = t.trim().replace(/^stremio:\/\//i, "https://"); if (!/^[a-z]+:\/\//i.test(t)) t = "https://" + t;
+  try { const u = new URL(t); return u.protocol === "https:" && u.hostname.includes(".") ? u.origin + u.pathname.replace(/\/(manifest\.json|configure)?\/?$/i, "") : null; } catch { return null; }
+}
+/** Lo que la app puede usar de un manifiesto, o un error que explica por qué no sirve. */
+function leerManifiesto(m) {
+  if (!m || typeof m !== "object" || !texto(m.name) || !Array.isArray(m.resources)) throw Error("Ese enlace no es de un addon.");
+  const r = m.resources.map(x => typeof x === "string" ? x : texto(x && x.name));
+  if (m.behaviorHints && m.behaviorHints.configurationRequired) throw Error("Ese addon hay que configurarlo primero en su página. Copia el enlace que te dé al final.");
+  if (m.behaviorHints && m.behaviorHints.adult) throw Error("Ese addon es de contenido para adultos.");
+  const cats = (r.includes("catalog") || Array.isArray(m.catalogs) ? m.catalogs || [] : []).filter(c => c && ["movie", "series"].includes(c.type) && texto(c.id) && !(c.extra || []).some(e => e && e.isRequired) && !(c.extraRequired || []).length)
+    .map(c => ({ t: c.type, i: c.id, n: texto(c.name) || c.id, si: false }));
+  const tieneSubs = r.includes("subtitles");
+  if (!cats.length && !tieneSubs) throw Error(r.includes("stream") ? "Ese addon solo da enlaces de video, y la app no los usa: el video sale de tus servidores." : "Ese addon no trae listas ni subtítulos.");
+  return { nombre: m.name.slice(0, 40), cats, tieneSubs, video: r.includes("stream") };
+}
+function pintarAddons() {
+  $("addons").replaceChildren(...datos.addons.map((a, i) => {
+    const li = crear("li", a.activo ? "" : "apagado"), q = crear("div"), m = crear("div", "botones chicos"), n = a.cats.filter(c => c.si).length;
+    const quienes = a.personas ? datos.personas.filter(p => a.personas.includes(p.id)).map(p => p.nombre).join(", ") || "Nadie lo ve" : "Todos";
+    q.append(crear("strong", "", a.nombre), crear("p", "", [n ? n === 1 ? "1 lista" : n + " listas" : "", a.subs ? "Subtítulos" : ""].filter(Boolean).join(" y ") || "Sin nada marcado"), crear("p", "", quienes));
+    const sw = boton("", "suave interruptor", () => { a.activo = !a.activo; pintar(); }); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", a.activo); sw.setAttribute("aria-label", a.nombre + " encendido"); sw.append(crear("i"), a.activo ? "Encendido" : "Apagado");
+    const mover = d => { const b = boton(d < 0 ? "↑" : "↓", "suave", () => { datos.addons.splice(i + d, 0, datos.addons.splice(i, 1)[0]); pintar(); }, (d < 0 ? "Subir " : "Bajar ") + a.nombre); b.disabled = !datos.addons[i + d]; return b; };
+    m.append(sw, mover(-1), mover(1), boton("Editar", "suave", () => editarAddon(a), "Editar " + a.nombre)); li.append(q, m); return li;
+  }));
+}
+function verAddon(a) {
+  leido = a; $("a-datos").hidden = $("a-listo").hidden = !a; if (!a) return;
+  $("a-nombre").value = a.nombre; $("a-listas-zona").hidden = !a.cats.length; $("a-subs-zona").hidden = !a.tieneSubs; $("a-subs").checked = a.subs;
+  $("a-listas").replaceChildren(...a.cats.map(c => { const l = crear("label", "fila"), i = crear("input"), t = crear("span", "", c.n); i.type = "checkbox"; i.checked = c.si; i.onchange = () => { c.si = i.checked; }; t.append(crear("small", "", c.t === "movie" ? "Películas" : "Series")); l.append(i, t); return l; }));
+}
+function editarAddon(a) {
+  addon = a; $("t-addon").textContent = a ? "Editar addon" : "Añadir addon"; $("a-borrar").hidden = !a; $("a-url").value = a ? a.url + "/manifest.json" : ""; $("a-estado").textContent = $("error-addon").textContent = "";
+  $("a-buscar").textContent = a ? "Probar y leer otra vez" : "Leer addon";
+  verAddon(a ? { nombre: a.nombre, subs: a.subs, tieneSubs: a.tieneSubs, url: a.url, cats: a.cats.map(c => ({ ...c })) } : null);
+  document.querySelector(`[name=quienes][value=${a && a.personas ? "algunos" : "todos"}]`).checked = true;
+  $("a-personas").replaceChildren(...datos.personas.map(p => { const l = crear("label", "fila"), i = crear("input"); i.type = "checkbox"; i.value = p.id; i.checked = !!(a && a.personas && a.personas.includes(p.id)); i.onchange = () => { document.querySelector("[name=quienes][value=algunos]").checked = true; }; l.append(i, crear("span", "", p.nombre)); return l; }));
+  $("d-addon").showModal();
+}
+$("nuevo-addon").onclick = () => editarAddon(null);
+$("a-url").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("a-buscar").click(); } };
+$("a-buscar").onclick = async () => {
+  const url = enlaceAddon($("a-url").value), e = t => $("error-addon").textContent = t; e("");
+  if (!url) return e("Pega el enlace completo. Empieza con https:// y termina en manifest.json.");
+  $("a-estado").textContent = "Leyendo…"; $("a-buscar").disabled = true;
+  try {
+    let r; try { r = await fetch(url + "/manifest.json", { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" }); } catch { throw Error("El addon no contesta, o no deja leerlo desde aquí."); }
+    if (!r.ok) throw Error("El addon contestó con el error " + r.status + ".");
+    let m; try { m = await r.json(); } catch { throw Error("Ese enlace no es de un addon."); }
+    const x = leerManifiesto(m), antes = leido && leido.url === url ? leido : null;
+    // Lo que ya estaba marcado se queda; en uno nuevo se marcan las dos primeras de cada tipo.
+    for (const t of ["movie", "series"]) x.cats.filter(c => c.t === t).forEach((c, k) => { const v = antes && antes.cats.find(y => y.t === c.t && y.i === c.i); c.si = antes ? !!(v && v.si) : k < 2; });
+    verAddon({ ...x, url, subs: antes ? antes.subs && x.tieneSubs : x.tieneSubs, nombre: antes ? $("a-nombre").value || x.nombre : x.nombre });
+    $("a-estado").textContent = "Responde bien." + (x.video ? " Sus enlaces de video no se usan." : "");
+  } catch (x) { $("a-estado").textContent = ""; e(x.message); } finally { $("a-buscar").disabled = false; }
+};
+$("f-addon").onsubmit = x => {
+  x.preventDefault(); const e = t => $("error-addon").textContent = t; if (!leido) return e("Primero toca Leer addon.");
+  const nombre = $("a-nombre").value.trim(), subs = leido.tieneSubs && $("a-subs").checked, algunos = document.querySelector("[name=quienes]:checked").value === "algunos", personas = algunos ? [...$("a-personas").querySelectorAll("input:checked")].map(i => i.value) : null;
+  if (enlaceAddon($("a-url").value) !== leido.url) return e("Cambiaste el enlace. Toca el botón para leerlo otra vez.");
+  if (!nombre) return e("Ponle un nombre.");
+  if (!subs && !leido.cats.some(c => c.si)) return e("Marca al menos una lista o los subtítulos.");
+  if (algunos && !personas.length) return e("Marca al menos una persona.");
+  if (datos.addons.some(a => a !== addon && a.url === leido.url)) return e("Ese addon ya está puesto.");
+  const a = { id: addon ? addon.id : id(), nombre, url: leido.url, activo: addon ? addon.activo : true, subs, tieneSubs: leido.tieneSubs, cats: leido.cats, personas };
+  if (addon) Object.assign(addon, a); else datos.addons.push(a);
+  $("d-addon").close(); pintar();
+};
+$("a-borrar").onclick = () => { datos.addons.splice(datos.addons.indexOf(addon), 1); $("d-addon").close(); pintar(); };
+
+// pósters
+$("poster").onchange = () => { datos.poster = $("poster").value; barra(); };
+function pintarArreglos() {
+  $("arreglos").replaceChildren(...datos.arreglos.map(a => {
+    const li = crear("li"), i = crear("img"), q = crear("div"); i.src = a.u; i.alt = ""; i.loading = "lazy"; q.append(crear("strong", "", a.n));
+    li.append(i, q, boton("Quitar", "suave", () => { datos.arreglos.splice(datos.arreglos.indexOf(a), 1); pintar(); }, "Quitar el póster de " + a.n)); return li;
+  }));
+}
+async function tmdb(ruta, q) {
+  const u = new URL("https://api.themoviedb.org/3/" + ruta), larga = datos.tmdb.startsWith("eyJ"); for (const k in q) u.searchParams.set(k, q[k]); if (!larga) u.searchParams.set("api_key", datos.tmdb);
+  let r; try { r = await fetch(u, { headers: larga ? { Authorization: "Bearer " + datos.tmdb } : {}, credentials: "omit", referrerPolicy: "no-referrer" }); } catch { throw Error("No se pudo conectar con TMDB."); }
+  if (r.status === 401) throw Error("TMDB no acepta la llave."); if (!r.ok) throw Error("TMDB contestó con el error " + r.status + "."); return r.json();
+}
+$("nuevo-arreglo").onclick = () => { $("r-nombre").value = $("r-estado").textContent = $("error-poster").textContent = ""; $("r-lista").textContent = ""; $("d-poster").showModal(); };
+const carta = (img, t, f) => { const b = boton("", "", f, t), i = crear("img"); i.src = "https://image.tmdb.org/t/p/w185" + img; i.alt = ""; i.loading = "lazy"; b.append(i); if (t) b.append(crear("span", "", t)); return b; };
+const tituloLimpio = n => { const a = (n.match(/[(\[]((?:19|20)\d\d)[)\]]/) || [])[1] || ""; return [n.replace(/^\s*[A-Z]{2,4}\s*[|:-]\s*/, "").replace(/(.)[(\[].*$/, "$1").replace(/\b(4K|HD|FHD|UHD|LAT|CAST|ESP|SUB|DUAL)\b/g, "").trim(), a]; };
+$("f-poster").onsubmit = async x => {
+  x.preventDefault(); const e = t => $("error-poster").textContent = t, s = t => $("r-estado").textContent = t, n = $("r-nombre").value.trim(); e(""); $("r-lista").textContent = "";
+  if (!datos.tmdb) return e("Primero pon tu llave de TMDB, un poco más arriba en el panel."); if (!n) return e("Escribe el nombre.");
+  const [q, anio] = tituloLimpio(n); s("Buscando…");
+  try {
+    const l = ((await tmdb("search/multi", { query: q, language: "es-MX" })).results || []).filter(r => ["movie", "tv"].includes(r.media_type) && r.poster_path);
+    const de = r => (r.release_date || r.first_air_date || "").slice(0, 4); if (anio) l.sort((a, b) => (de(b) === anio) - (de(a) === anio));
+    s(l.length ? "Toca la correcta." : "No encontré nada con ese nombre.");
+    $("r-lista").replaceChildren(...l.slice(0, 12).map(r => carta(r.poster_path, (r.title || r.name) + (de(r) ? ` (${de(r)})` : ""), async () => {
+      s("Buscando sus pósters…"); e("");
+      try {
+        const p = [...new Set([r.poster_path, ...((await tmdb(`${r.media_type}/${r.id}/images`, { include_image_language: "es,en,null" })).posters || []).sort((a, b) => (b.iso_639_1 === "es") - (a.iso_639_1 === "es")).map(y => y.file_path)])].slice(0, 24);
+        s("Toca el póster que quieras."); $("r-lista").replaceChildren(...p.map((y, k) => { const b = carta(y, "", () => { datos.arreglos = datos.arreglos.filter(a => a.n !== n); datos.arreglos.push({ n, u: "https://image.tmdb.org/t/p/w342" + y }); $("d-poster").close(); pintar(); }); b.setAttribute("aria-label", "Póster " + (k + 1)); return b; }));
+      } catch (y) { s(""); e(y.message); }
+    })));
+  } catch (y) { s(""); e(y.message); }
+};
+
 // copias anteriores: cada guardado es un cambio en GitHub
 $("ver-copias").onclick = async () => {
   const e = t => $("copias-estado").textContent = t; $("copias").textContent = ""; e("Buscando copias…"); $("d-copias").showModal();
@@ -463,7 +575,7 @@ $("ver-copias").onclick = async () => {
 };
 function diferencia(a) {
   const n = l => l.map(x => x.nombre || x.titulo).join(", "), r = [], vuelven = [], salen = [];
-  for (const k of ["servidores", "personas", "secciones", "eventos"]) {
+  for (const k of ["servidores", "personas", "secciones", "eventos", "addons"]) {
     const vuelve = a[k].filter(x => !datos[k].some(y => y.id === x.id)), sale = datos[k].filter(x => !a[k].some(y => y.id === x.id));
     vuelven.push(...vuelve); salen.push(...sale);
   }
@@ -472,7 +584,7 @@ function diferencia(a) {
   if (c.length) r.push("Vuelve el código anterior de: " + n(c));
   return `${a.servidores.length} servidores y ${a.personas.length} personas. ` + (r.length ? r.join(". ") + "." : JSON.stringify(a) === JSON.stringify(datos) ? "Es igual a lo que tienes." : "Tiene lo mismo, con otros ajustes.");
 }
-function volver(a) { datos = a; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
+function volver(a) { datos = a; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("poster").value = datos.poster; $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
 
 // versión mínima
 let nueva = null;

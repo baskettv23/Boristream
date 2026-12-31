@@ -22,6 +22,7 @@ def img(i): return f"{H}/img/{i % 6}.png"
 VIVO = [dict(num=i, name=f"Canal Prueba {i}", stream_type="live", stream_id=i, stream_icon=img(i), category_id=str(i % 3 + 1), added="1700000000") for i in range(1, 2501)]
 VIVO[2499]["name"] = "NBA TV"; VIVO[2498]["name"] = "ESPN PR"  # uno en Deportes y otro en Noticias
 PELI = [dict(name=f"Película {i}", stream_id=i, stream_icon=img(i), rating=7.5, category_id=str(i % 3 + 1), added=str(1700000000 + i), container_extension="wmv" if i == 119 else "mp4") for i in range(1, 121)]
+for p in PELI[-1:-7:-1]: p["stream_icon"] = "" if p["stream_id"] % 2 else f"{H}/img/no.png"  # sin póster, o roto
 SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category_id="1", last_modified="1700000000") for i in range(1, 21)]
 import base64
 B64 = lambda t: base64.b64encode(t.encode()).decode()
@@ -29,13 +30,14 @@ VIDEO = "aqz-KE-bpKQ"  # Big Buck Bunny, de la Fundación Blender
 LIBRE = []  # si sobra una pantalla en la cuenta
 def tmdb(ruta, q):
     if q.get("api_key") != ["ab" * 16]: return {}
+    if ruta.startswith("find/tt"): n = int(ruta[7:]); return dict(movie_results=[dict(id=n, title=f"Película {n}", original_title=f"Movie {n}")]) if n < 900 else {}
     if ruta.startswith("trending/movie"): return dict(results=[dict(title=f"Película {i}") for i in (9, 6, 3, 12, 15, 18, 21)])
     if ruta == "search/collection": return dict(results=[dict(id=10194, name="Toy Story Collection")] if q["query"][0] == "Toy Story" else [])
     if ruta == "collection/10194": return dict(name="Los juguetes - Colección", parts=[dict(id=n, title=f"Película {n}", original_title="x", release_date="1995-01-01") for n in (13, 16)])
     if ruta == "company/3": return dict(name="Pixar")
     if ruta == "discover/movie": return dict(results=[dict(id=n, title=f"Película {n}", original_title="y") for n in (19, 22, 25)] if q["with_companies"] == ["3"] and q["page"] == ["1"] else [])
-    if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n)] if n[-1].isdigit() else [])
-    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, vote_average=6.9,
+    if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n, poster_path=f"/{n.split()[-1]}.png")] if n[-1].isdigit() else [])
+    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, external_ids=dict(imdb_id="tt" + ruta.split("/")[1]), vote_average=6.9,
         videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=VIDEO)]))
     return {}
 def api(q):
@@ -63,7 +65,8 @@ def repo(n):
     def d(k, x): iv = os.urandom(12); return base64.b64encode(iv + AESGCM(k).encrypt(iv, json.dumps(x).encode(), None)).decode()
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
     vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
-    persona = dict(nombre="Ana", tmdb="ab" * 16, vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
+    persona = dict(nombre="Ana", poster="falta", arreglos=[dict(n="Película 30", u=f"{H}/img/5.png")],
+        addons=[dict(id="ad1", nombre="Addon de prueba", url=f"{H}/addon", subs=True, cats=[dict(t="movie", i="top", n="New"), dict(t="series", i="roto", n="Rota")])] if len(QUITADO) == 1 else [], tmdb="ab" * 16, vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
         eventos=[dict(id="e1", titulo="Pelea de prueba", detalle="Desde San Juan", inicio=int(time.time() * 1000) - 600000, fin=int(time.time() * 1000) + 9000000, canal="NBA TV"),
             dict(id="e2", titulo="Juego de mañana", detalle="", inicio=int(time.time() * 1000) + 95400000, fin=int(time.time() * 1000) + 99900000, canal="Canal Prueba 4")] if len(QUITADO) == 1 else [],
         secciones=[dict(id="sec1", nombre="Mi mezcla", icono="novelas")] if len(QUITADO) == 1 else [],
@@ -86,6 +89,10 @@ d.innerHTML='<video muted autoplay loop playsinline src="/v.webm" style="positio
 d.querySelectorAll('i').forEach(function(x){x.style.position='absolute';x.style.width='20%%';x.style.height='30%%'});document.getElementById(id).replaceWith(d);console.log('TAMANO '+innerWidth+'x'+innerHeight+' '+devicePixelRatio+' '+visualViewport.scale);
 if(o.videoId!='%s'){o.events.onError({data:2});return}var k=0;setInterval(function(){d.lastChild.style.background=['white','orange','teal','pink','brown'][k++%%5]},1500);
 this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstChild.src='%s/v.webm';d.firstChild.play();setTimeout(function(){o.events.onReady({target:y})},50)}};onYouTubeIframeAPIReady()""" % (0, VIDEO, H)).encode(), "application/javascript")
+        if u.path == "/addon/catalog/movie/top.json": return self.dar(json.dumps(dict(metas=[dict(id=f"tt{n}", name=f"Movie {n}", type="movie", poster=img(n + 2)) for n in (40, 950, 43, 46, 49, 52)])).encode(), "application/json")
+        if u.path.startswith("/addon/subtitles/movie/tt"): return self.dar(json.dumps(dict(subtitles=[dict(id="1", lang="eng", url=f"{H}/sub.srt"), dict(id="2", lang="spa", url=f"{H}/sub.srt")])).encode(), "application/json")
+        if u.path == "/sub.srt": return self.dar("1\r\n00:00:00,000 --> 00:09:00,000\r\nHola desde el subtítulo\r\n".encode("cp1252"), "text/plain")
+        if u.path.startswith("/tmdb/img/"): return self.archivo("4.png", "image/png")
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
         if u.path == "/v.webm": return self.archivo("v.webm", "video/webm")
         if u.path in ("/libre", "/ocupar"): LIBRE[:] = [1] if u.path == "/libre" else []; return self.dar(b"ok", "text/plain")

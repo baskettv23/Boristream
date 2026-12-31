@@ -42,6 +42,7 @@ import kotlinx.coroutines.*
 data class Pase(
     val cuenta: Long, val tipo: String, val ext: String, val nombre: String, val logo: String,
     val cat: String, val url: String, val formato: String, val serie: String = "", val nombreSerie: String = "",
+    val temporada: Int = 0, val numero: Int = 0,
 )
 
 object Cola { var pases: List<Pase> = emptyList(); var indice = 0 }
@@ -69,6 +70,12 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     private var aspecto by mutableIntStateOf(0)
     private var otros by mutableStateOf<List<Pair<Cuenta, Item>>>(emptyList())
     private var hoja by mutableStateOf(false)
+    // Subtítulos de los addons: se dibujan aquí, igual con ExoPlayer que con VLC.
+    private var ajenos by mutableStateOf<List<Sub>?>(null)
+    private var buscandoSubs by mutableStateOf(false)
+    private var ajeno by mutableStateOf<Sub?>(null)
+    private var lineas by mutableStateOf<List<Linea>>(emptyList())
+    private var desfase by mutableLongStateOf(0L)
     private val vivo get() = pase?.tipo == Tipo.VIVO
 
     override fun onCreate(b: Bundle?) {
@@ -111,6 +118,7 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         val p = Cola.pases.getOrNull(i) ?: return
         if (pase != null) guardar()
         Cola.indice = i; pase = p; intentos = 0; codigo = null; otroFormato = false; restante = 0; posicion = 0; duracion = 0; velocidad = 1f; otros = emptyList()
+        ajenos = null; ajeno = null; lineas = emptyList(); desfase = 0; buscandoSubs = false
         mostrar()
         if (p.tipo == Tipo.VIVO) lifecycleScope.launch {
             delay(600)
@@ -222,6 +230,26 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         }
     }
 
+    private fun buscarSubs() {
+        val p = pase ?: return
+        buscandoSubs = true
+        lifecycleScope.launch {
+            val l = try { if (p.tipo == Tipo.EPISODIO) app.repo.subtitulos(p.cuenta, Tipo.SERIE, p.serie, p.temporada, p.numero, app.ajustes.extras.value.addons) else app.repo.subtitulos(p.cuenta, p.tipo, p.ext, 0, 0, app.ajustes.extras.value.addons) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+            if (pase == p) { ajenos = l; buscandoSubs = false }
+        }
+    }
+    private fun ponerAjeno(s: Sub?) {
+        ajeno = s; lineas = emptyList(); desfase = 0
+        if (s == null) return
+        motor?.ponerSubtitulo(null)
+        lifecycleScope.launch {
+            val l = try { app.repo.lineas(s) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+            if (ajeno != s) return@launch
+            if (l.isEmpty()) { ajeno = null; ajenos = ajenos?.minus(s); android.widget.Toast.makeText(this@PlayerActivity, "Ese no se pudo abrir. Prueba otro.", android.widget.Toast.LENGTH_SHORT).show() } else lineas = l
+        }
+    }
+
     private fun mostrar() { controles = true; toque++ }
     private fun saltar(ms: Long) {
         val m = motor ?: return
@@ -265,6 +293,12 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 onDoubleTap = { p -> saltar(if (p.x > size.width / 2) 10_000 else -10_000) })
         }) {
             AndroidView({ marco }, Modifier.fillMaxSize())
+            if (lineas.isNotEmpty()) {
+                var texto by remember { mutableStateOf("") }
+                LaunchedEffect(lineas) { while (true) { motor?.let { texto = Addons.en(lineas, it.posicion - desfase) }; delay(120) } }
+                if (texto.isNotEmpty()) Text(texto, Modifier.align(Alignment.BottomCenter).padding(24.dp, 0.dp, 24.dp, if (controles) 150.dp else 30.dp).background(Color(0x99000000), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(12.dp, 4.dp),
+                    color = Color.White, style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             if (cargando && error == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Turquesa)
             LaunchedEffect(toque, controles, hoja, sonando, error) {
                 if (controles && !hoja && sonando && error == null) { delay(5_000); controles = false }
@@ -357,10 +391,22 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 otros.forEach { (c, i) -> Opcion(c.nombre, false, icono = Icons.Default.Dns, detalle = i.nombre) { cambiar(i) } }
             }
             if (audios.isNotEmpty()) { Titulo("Audio"); audios.forEach { a -> Opcion(a.nombre, a.activa) { m.ponerAudio(a.id); vuelta++ } } }
-            if (subs.isNotEmpty()) {
+            val conAddon = !vivo && app.ajustes.extras.value.addons.any { it.subs }
+            if (subs.isNotEmpty() || conAddon) {
                 Titulo("Subtítulos")
-                Opcion("Sin subtítulos", subs.none { it.activa }) { m.ponerSubtitulo(null); vuelta++ }
-                subs.forEach { a -> Opcion(a.nombre, a.activa) { m.ponerSubtitulo(a.id); vuelta++ } }
+                Opcion("Sin subtítulos", ajeno == null && subs.none { it.activa }) { ponerAjeno(null); m.ponerSubtitulo(null); vuelta++ }
+                subs.forEach { a -> Opcion(a.nombre, ajeno == null && a.activa) { ponerAjeno(null); m.ponerSubtitulo(a.id); vuelta++ } }
+                if (conAddon) {
+                    val l = ajenos
+                    if (l == null) Opcion(if (buscandoSubs) "Buscando…" else "Buscar subtítulos", false, icono = Icons.Default.Search) { if (!buscandoSubs) buscarSubs() }
+                    else if (l.isEmpty()) Text("No encontré subtítulos para esto.", Modifier.padding(14.dp, 8.dp), color = Suave)
+                    l?.forEach { s -> Opcion(s.nombre, s == ajeno) { ponerAjeno(s); vuelta++ } }
+                    if (lineas.isNotEmpty()) {
+                        Text(if (desfase == 0L) "Van a tiempo" else "%.1f s %s".format(java.util.Locale.US, kotlin.math.abs(desfase) / 1000f, if (desfase > 0) "más tarde" else "más temprano"), Modifier.padding(14.dp, 8.dp, 14.dp, 0.dp), color = Suave)
+                        Opcion("Salen muy pronto: atrasar", false, icono = Icons.Default.Add) { desfase += 500 }
+                        Opcion("Salen muy tarde: adelantar", false, icono = Icons.Default.Remove) { desfase -= 500 }
+                    }
+                }
             }
             if (!vivo) {
                 Titulo("Velocidad")
