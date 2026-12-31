@@ -62,6 +62,7 @@ import coil.compose.AsyncImage
 import com.boristream.app.BuildConfig
 import com.boristream.app.datos.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** El reproductor oficial de YouTube. No recibe toques ni foco: es parte de la tarjeta. */
 private class Pantallita(c: Context) : WebView(c) {
@@ -312,6 +313,10 @@ private fun FilasCine(m: Modelo, tipo: String, cats: List<Categoria>, ancha: Boo
     val vistos by m.vistos(tipo).collectAsStateWithLifecycle()
     val nuevas by (if (tipo == Tipo.PELI) m.pelisNuevas else m.seriesNuevas).collectAsStateWithLifecycle()
     val diez by produceState("" to emptyList<Item>(), vista, nuevas.isNotEmpty()) { if (vista.cuenta != 0L) value = m.diez(tipo, vista) }
+    // Se piden al entrar, no al llegar a cada fila: así ya están puestas cuando se baja.
+    val deAddons = remember(extras.addons, tipo, vista) { extras.addons.flatMap { a -> a.listas.filter { it.serie == (tipo == Tipo.SERIE) }.map { a to it } } }
+    val listas = remember(deAddons) { mutableStateMapOf<Int, List<Item>>().apply { deAddons.forEachIndexed { n, (a, x) -> m.listaLista(a, x)?.let { put(n, it) } } } }
+    LaunchedEffect(deAddons) { if (vista.cuenta != 0L) deAddons.forEachIndexed { n, (a, x) -> if (n !in listas) launch { listas[n] = m.listaAddon(a, x) } } }
     val abiertas = cats.filter { vista.todo || !it.bloqueada }.take(25)
     if (nuevas.isEmpty() && abiertas.isEmpty()) return Vacio(Icons.Default.Movie, if (tipo == Tipo.PELI) "Este servidor no tiene películas." else "Este servidor no tiene series.")
     val filas: @Composable () -> Unit = {
@@ -323,12 +328,7 @@ private fun FilasCine(m: Modelo, tipo: String, cats: List<Categoria>, ancha: Boo
             if (diez.second.size >= 5) item("diez") { Fila(m, diez.first, diez.second, ancha, true) }
             if (nuevas.isNotEmpty()) item("nuevas") { Fila(m, "Recién añadidas", nuevas, ancha) }
             // Listas de los addons del panel, con lo que haya en este servidor.
-            extras.addons.forEach { a -> a.listas.filter { it.serie == (tipo == Tipo.SERIE) }.forEach { x ->
-                item("addon|${a.id}|${x.id}") {
-                    val l by produceState(m.listaLista(a, x), a, x, vista) { value = m.listaAddon(a, x) }
-                    l?.takeIf { it.size >= 3 }?.let { Fila(m, Addons.titulo(x, a), it, ancha) }
-                }
-            } }
+            deAddons.forEachIndexed { n, (a, x) -> listas[n]?.takeIf { it.size >= 3 }?.let { l -> item("addon|${a.id}|${x.id}") { Fila(m, Addons.titulo(x, a), l, ancha) } } }
             items(abiertas, { it.cat }) { c ->
                 val l by produceState(m.filaLista(c), c.cat, vista) { value = m.fila(c) }
                 // Con el hueco del tamaño real no se cargan todas las filas de una vez.

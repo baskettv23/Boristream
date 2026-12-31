@@ -174,6 +174,8 @@ class MotorVlc(c: Context, private val o: Motor.Oyente) : Motor {
     override fun ponerSubtitulo(id: String?) { mp.setSpuTrack(id?.toInt() ?: -1) }
     override fun soltar() {
         suelto = true
-        mp.setEventListener(null); mp.stop(); mp.detachViews(); mp.release(); lib.release()
+        mp.setEventListener(null); mp.detachViews()
+        // Parar puede tardar varios segundos si la red no contesta: fuera del hilo de la pantalla, para no congelarla.
+        kotlin.concurrent.thread(name = "vlc-fin") { runCatching { mp.stop(); mp.release(); lib.release() } }
     }
 }

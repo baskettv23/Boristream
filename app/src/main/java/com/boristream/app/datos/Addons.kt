@@ -30,7 +30,9 @@ object Addons {
         }
     }
 
-    private val conocidos = mapOf("popular" to "Populares", "top" to "Populares", "new" to "Nuevas", "featured" to "Destacadas", "trending" to "De moda", "latest movies" to "Últimas películas", "latest series" to "Últimas series", "latest shows" to "Últimas series")
+    private val conocidos = mapOf("popular" to "Populares", "top" to "Populares", "new" to "Nuevas", "featured" to "Destacadas", "trending" to "De moda", "latest movies" to "Últimas películas", "latest series" to "Últimas series", "latest shows" to "Últimas series",
+        "top 25 movies" to "Top 25 de películas", "top 25 series" to "Top 25 de series", "top 25 anime" to "Top 25 de anime", "coming soon movies" to "Próximas películas", "coming soon series" to "Próximas series", "coming soon anime" to "Próximo anime",
+        "trending movies" to "Películas de moda", "trending series" to "Series de moda", "popular movies" to "Películas populares", "popular series" to "Series populares", "top rated" to "Mejor valoradas")
     fun titulo(l: ListaAddon, a: Addon) = "${conocidos[l.nombre.lowercase()] ?: l.nombre} · ${a.nombre}"
 
     private val espanol = setOf("spa", "es", "esp", "spl", "spn", "es-mx", "es-la", "es-419", "es-es", "lat", "spanish", "español")

@@ -181,8 +181,8 @@ tecla(23); ver("Avance en el póster", 25, False); foto("tv-coleccion-avance"); 
 tecla(4); tocar("Estudios", exacto=False); tocar("Pixar"); ver("3 películas", 5); tecla(4); tocar("Por década", exacto=False); foto("tv-decadas"); tocar("Sin año"); ver("Volver a colecciones", 5); foto("tv-sin-anio"); tecla(4); time.sleep(1); ver("Sin año"); nohay("Adultos", False)
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # listas y subtítulos de un addon, y pósters que faltaban
-tocar("Películas"); time.sleep(4); servido("/tmdb/img/w342/")
-for _ in range(12):
+tocar("Películas"); time.sleep(4); servido("/tmdb/img/w342/"); [sh("input swipe 900 350 900 900 200") for _ in range(4)]; time.sleep(1)
+for _ in range(9):
     if buscar("Nuevas · Addon de prueba"): break
     tecla(20); time.sleep(0.6)
 ver("Nuevas · Addon de prueba", 15); ver("Película 40", 5); nohay("Rota"); tecla(20); time.sleep(3); foto("tv-addon"); vivo()
@@ -196,7 +196,7 @@ foto("tv-tras-subtitulos"); vivo()
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
 tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(0)]; tocar("La película o serie")
+tocar("Ajustes"); time.sleep(3); sh("input swipe 900 400 900 700 400"); time.sleep(1); tocar("La película o serie")
 urllib.request.urlopen("http://127.0.0.1:8099/ocupar").read(); time.sleep(46)
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada
