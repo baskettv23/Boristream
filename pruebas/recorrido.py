@@ -210,12 +210,12 @@ for _ in range(4):
 tocar("Para reír"); foto("tv-ninos-categorias"); tecla(4); time.sleep(1); tocar("Cambiar perfil"); tocar("Leo"); time.sleep(3); nohay("Pelea de prueba"); foto("tv-ninos-inicio")
 tocar("Películas"); ver("Para reír", 10); nohay("Adultos"); foto("tv-ninos-pelis"); tocar("TV en vivo"); ver("No hay nada en esta categoría.", 10); tocar("Cambiar perfil"); tocar("Ana"); time.sleep(2)
 if buscar("Escribe el PIN", False): foto("tv-ninos-pin"); pin("1357"); time.sleep(2)
-ver("Pelea de prueba", 10)
+[sh("input swipe 900 400 900 900 200") for _ in range(2)]; ver("Pelea de prueba", 10)
 urllib.request.urlopen("http://127.0.0.1:8099/capitulo").read(); time.sleep(185); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("¿Quién está viendo?", 30); foto("tv-quien"); tocar("Ana"); ver("Pelea de prueba", 20)
 for _ in range(14):
     if buscar("Capítulos nuevos"): break
     time.sleep(2); sh("input swipe 900 850 900 600 300")
-ver("T2 E5", 3, False); foto("tv-capitulos"); [sh("input swipe 900 400 900 900 200") for _ in range(4)]
+sh("input swipe 900 850 900 500 400"); time.sleep(1); ver("T2 E5", 3, False); foto("tv-capitulos"); [sh("input swipe 900 400 900 900 200") for _ in range(4)]
 tocar("Cambiar perfil"); tocar("Editar perfiles"); tocar("Leo"); tocar("Borrar"); time.sleep(1); x = [y for y in nodos() if y[0] == "Borrar"][-1]; sh(f"input tap {x[2][0]} {x[2][1]}"); time.sleep(2); tocar("Listo"); tecla(4); time.sleep(1); foto("tv-perfil-borrado")
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
