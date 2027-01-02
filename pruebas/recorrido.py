@@ -201,7 +201,7 @@ for _ in range(5):
 foto("tv-tras-subtitulos"); vivo()
 # dónde más está, guía completa, perfiles y capítulos nuevos
 tocar("Buscar"); escribir(0, "118"); tecla(111); time.sleep(2); sh("input swipe 900 850 900 450 400"); time.sleep(1); tocar("Película 118"); ver("También está en", 15); ver("Netflix", 3); ver("Tubi TV", 3); nohay("Netflix Standard"); ver("Datos de JustWatch", 3); foto("tv-donde"); tecla(4); time.sleep(1)
-tocar("TV en vivo"); time.sleep(2); tocar("Guía"); ver("Programa 2 del canal", 20, False); time.sleep(2); foto("tv-guia"); tecla(20, 20, 22, 22, 22, 22); time.sleep(2); foto("tv-guia-lado"); vivo(); tecla(4); time.sleep(1); nohay("Programa 2 del canal")
+tocar("TV en vivo"); time.sleep(2); tocar("Guía"); ver("Programa 2 del canal", 20, False); time.sleep(2); foto("tv-guia"); tecla(20, 20, 20, 20, 22, 22, 22, 22, 22, 22); time.sleep(2); foto("tv-guia-lado"); ver("Programa 6 del canal", 5, False); tecla(23); time.sleep(1); ver("Ver el canal ahora", 5); foto("tv-guia-programa"); tecla(4); vivo(); tecla(4); time.sleep(1); nohay("Programa 2 del canal")
 tocar("Cambiar perfil"); ver("¿Quién está viendo?", 5); tocar("Añadir"); escribir(0, "Leo"); foto("tv-perfil-nuevo"); tocar("Perfil de niños"); tocar("Guardar"); ver("Leo", 5); foto("tv-perfiles"); tecla(4); time.sleep(1)
 tocar("Ajustes"); time.sleep(2); [sh("input swipe 900 300 900 900 200") for _ in range(5)]; time.sleep(1); tocar("Categorías para niños"); time.sleep(1)
 for _ in range(4):
