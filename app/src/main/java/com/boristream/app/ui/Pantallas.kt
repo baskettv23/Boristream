@@ -110,10 +110,10 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
             }
         } }
         if (extras.eventos.isNotEmpty() && !perfil.ninos) item { Carteles(m, extras.eventos, ancha) }
-        // Lo que se escogió en el panel va antes que todo lo demás.
-        if (elegidas.isNotEmpty()) item("elegidas") { if (ancha) FilaCine(m, "Recomendadas", elegidas) else Portada(m, elegidas, true) }
         if (!ancha && conteos.isNotEmpty()) item { Accesos(m, conteos) }
         if (!ancha && (extras.secciones.isNotEmpty() || conteos.any { it.tipo == Tipo.PELI && it.total > 0 })) item { TusSecciones(m, extras.secciones) }
+        // Lo que se escogió en el panel va antes que lo demás.
+        if (elegidas.isNotEmpty()) item("elegidas") { if (ancha) FilaCine(m, "Recomendadas", elegidas) else Portada(m, elegidas, true) }
         if (aviso.isNotEmpty() && !perfil.ninos) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
             item {
