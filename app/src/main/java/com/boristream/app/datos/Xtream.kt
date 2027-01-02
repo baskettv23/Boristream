@@ -78,12 +78,12 @@ object Xtream {
     fun leer(r: Reader): JsonObject? = try { JsonParser.parseReader(r).obj() } catch (e: Exception) { null }
 
     /** Guía corta: los títulos vienen en base64. Solo lo de ahora y lo que sigue. */
-    fun guia(o: JsonObject?, ahora: Long): List<Programa> = o?.get("epg_listings")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { e ->
+    fun guia(o: JsonObject?, ahora: Long, cuantos: Int = 2): List<Programa> = o?.get("epg_listings")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { e ->
         val p = e.obj()
         val inicio = p.txt("start_timestamp").toLongOrNull()?.times(1000); val fin = p.txt("stop_timestamp").ifEmpty { p.txt("end_timestamp") }.toLongOrNull()?.times(1000)
         val t = p.txt("title").let { x -> x.decodeBase64()?.utf8()?.takeIf { '\uFFFD' !in it } ?: x }.trim()
         if (inicio == null || fin == null || fin <= ahora || fin <= inicio || t.isEmpty()) null else Programa(t, inicio, fin)
-    }?.distinctBy { it.inicio }?.sortedBy { it.inicio }?.take(2).orEmpty()
+    }?.distinctBy { it.inicio }?.sortedBy { it.inicio }?.take(cuantos).orEmpty()
 
     /** "episodes" puede venir como objeto por temporada o como arreglo de arreglos. */
     fun episodios(info: JsonObject?, cuenta: Long, serie: String): List<Episodio> {

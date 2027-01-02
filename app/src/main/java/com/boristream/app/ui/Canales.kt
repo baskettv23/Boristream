@@ -98,6 +98,7 @@ fun Filtros(m: Modelo, tipo: String, cats: List<Categoria>, elegida: String?) {
     Row(Modifier.padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
     BotonIcono(Icons.Default.GridView, "Todas las categorías") { menu = true }
     LazyRow(state = lista, contentPadding = PaddingValues(10.dp, 8.dp, 20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (vivo) item("guia") { Pildora("Guía", m.guiaAbierta, icono = Icons.Default.CalendarViewDay) { m.guiaAbierta = !m.guiaAbierta } }
         items(fijas, { it.second }) { (c, t, i) -> Pildora(t, c == elegida, icono = i) { elegir(c, false) } }
         if (tipo == Tipo.PELI) item("colecciones") { Pildora("Colecciones", false, icono = Icons.Default.CollectionsBookmark) { m.irAColecciones() } }
         items(p, { PAIS + it }) { x -> Pildora(Paises.nombres.getValue(x), PAIS + x == elegida, pais = x) { elegir(PAIS + x, false) } }
@@ -296,6 +297,7 @@ fun PantallaTv(m: Modelo, ancha: Boolean) {
         val fav = elegida == FAVORITOS
         val total = if (fav) favs.size else items.itemCount
         if (total == 0) Vacio(if (fav) Icons.Default.FavoriteBorder else Icons.Default.Inbox, if (fav) "Mantén presionado un canal para añadirlo a favoritos." else "No hay nada en esta categoría.")
+        else if (m.guiaAbierta) key(elegida) { Guia(m, total, ancha) { if (fav) favs.getOrNull(it) else items[it] } }
         else key(elegida) { Canales(m, total, if (fav) favs.firstOrNull() else items.peek(0), ancha, "lista", rejilla) { if (fav) favs.getOrNull(it) else items[it] } }
     }
 }

@@ -79,7 +79,7 @@ class ListasTest {
 
         val t = recurso("panel.txt")
         val ana = abrir(t, "AAAA-2222-BBBB")!!
-        assertEquals("Ana ñ", ana.nombre); assertEquals("2099-01-31", ana.vence); assertEquals("Aviso", ana.aviso)
+        assertEquals("Ana ñ", ana.nombre); assertEquals("2099-01-31", ana.vence); assertTrue(ana.aviso.endsWith("Aviso"))
         assertEquals(listOf("Privado"), ana.servidores.map { it.nombre }) // solo el suyo
         assertEquals(Acceso("http://10.0.2.2:8099", "prueba", "clave123"), ana.servidores[0].acceso)
         assertEquals(5, ana.tema.size)
@@ -129,6 +129,29 @@ class ListasTest {
         assertEquals(listOf(Meta("tt1", "The Matrix", 1999, "https://x/1.jpg"), Meta("tt2", "Dark", 2017, "")), m); assertTrue(Addons.metas(null).isEmpty())
         val i = Addons.Indice(listOf("Matrix (1999) LAT", "It (1990)", "It (2017)", "Up", "Roma").mapIndexed { n, x -> Peli(n + 1L, x, "", "") })
         assertEquals(listOf(1L, 3L, null, null, 5L, null), listOf(Parte(listOf("thematrix", "matrix"), 1999), Parte(listOf("it"), 2017), Parte(listOf("it"), 2005), Parte(listOf("up"), 2009), Parte(listOf("roma"), 2018), Parte(listOf("no"), 0)).map { i.buscar(it) })
+    }
+
+    @Test fun portadaFiestasYPedidos() {
+        val p = abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!; val x = Extras.leer(p.extras)
+        assertEquals("Te vence el viernes\nAviso", p.aviso); assertEquals("Aviso", abrir(recurso("panel.txt"), "ABCD-2345-WXYZ")!!.aviso)
+        assertEquals(listOf(Elegida(false, Parte(listOf("theunhealer"), 2021), "https://image.tmdb.org/t/p/w500/a.jpg"), Elegida(true, Parte(listOf("miserie"), 0), "")), x.portada)
+        assertEquals("17875550100", x.pedidos)
+        assertEquals(listOf("Año Nuevo", "Año Nuevo", "Reyes Magos", "Reyes Magos", null, "Navidad", null), listOf("12-31", "01-02", "01-03", "01-07", "01-08", "12-24", "10-31").map { x.fiesta(it)?.nombre }) // Halloween está apagado
+        assertEquals(5, x.fiestas[0].tema.size); assertTrue(Extras.leer("""{"fiestas":[{"n":"x","d":"01-01","h":"12-31","t":["#fff"]}]}""").fiestas.isEmpty())
+    }
+
+    @Test fun perfilesGuiaYNovedades() {
+        val l = listOf(Perfil("", "Yo"), Perfil("a", "Leo \"ñ\"", 2, 3, true)); assertEquals(l, Perfiles.leer(Perfiles.guardar(l)))
+        assertEquals(listOf(Perfil("", "")), Perfiles.leer("")); assertEquals(listOf("", "b"), Perfiles.leer("""[{"id":"b","nombre":"B"}]""").map { it.id })
+        for (x in listOf("Kids", "US | KIDS HD", "Niños", "NIÑOS LATINO", "Infantil", "Películas de Animación", "Disney+", "Nickelodeon", "Dibujos animados", "Cartoon Network")) assertTrue(x, Ninos.es(x))
+        for (x in listOf("Acción", "Adultos XXX", "Cartoon XXX", "Kidnap", "Anime", "Terror")) assertFalse(x, Ninos.es(x))
+        fun e(t: Int, n: Int) = Episodio(cuenta = 1, serie = "s", ext = "$t$n", temporada = t, numero = n, nombre = "")
+        assertEquals("1.2|", Novedades.revisar(null, listOf(e(1, 1), e(1, 2)))); assertEquals("1.2|", Novedades.revisar("1.2|", listOf(e(1, 1), e(1, 2))))
+        assertEquals("2.1|T2 E1", Novedades.revisar("1.9|", listOf(e(1, 9), e(2, 1)))); assertEquals("2.1|T2 E1", Novedades.revisar("2.1|T2 E1", listOf(e(2, 1)))) // sigue hasta que se abra
+        assertEquals("1.2|", Novedades.revisar("1.2|", emptyList())); assertEquals("T2 E1", Novedades.aviso("2.1|T2 E1")); assertEquals("2.1|", Novedades.visto("2.1|T2 E1")); assertEquals("", Novedades.aviso(null))
+        val m = 60_000L; val a = Programa("A", 0, 40 * m); val b2 = Programa("B", 60 * m, 90 * m); val c = Programa("C", 80 * m, 200 * m)
+        assertEquals(listOf(a to 10, null to 20, b2 to 30, c to 30), com.boristream.app.ui.trozosGuia(listOf(a, b2, c), 30 * m, 120 * m)) // sin solaparse ni pasarse
+        assertEquals(listOf("com.wbd.stream"), com.boristream.app.ui.paquetes("HBO Max")); assertTrue(com.boristream.app.ui.paquetes("Cinemax Algo").isEmpty())
     }
 
     @Test fun subtitulos() {

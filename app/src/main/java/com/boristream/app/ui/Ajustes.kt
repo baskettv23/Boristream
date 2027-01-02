@@ -34,6 +34,9 @@ fun PantallaAjustes(m: Modelo) {
     var codigo by remember { mutableStateOf(false) }
     var paquete by remember { mutableStateOf<Pair<String, String>?>(null) }
     var bloqueos by remember { mutableStateOf(false) }
+    var ninos by remember { mutableStateOf(false) }
+    val perfiles by m.ajustes.perfiles.collectAsStateWithLifecycle()
+    if (ninos) { BackHandler { ninos = false }; Bloqueos(m, true) { ninos = false }; return }
     if (bloqueos) { BackHandler { bloqueos = false }; Bloqueos(m) { bloqueos = false }; return }
 
     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -66,6 +69,10 @@ fun PantallaAjustes(m: Modelo) {
         }
         if (propias.isNotEmpty()) item { Opcion("Pasar mis listas al panel", false, icono = Icons.Default.GroupAdd, detalle = "Para quien administra la app") { m.conPin("Escribe el PIN") { m.compartir { c, t -> paquete = c to t } } } }
 
+        item { Titulo("Perfiles") }
+        item { Opcion("Cambiar o añadir perfiles", false, icono = Icons.Default.People, detalle = "Cada uno con sus favoritos y lo que está viendo") { m.eligiendo = true } }
+        if (perfiles.any { it.ninos }) item { Opcion("Categorías para niños", false, icono = Icons.Default.ChildCare, detalle = "Elige qué sale en los perfiles de niños") { ninos = true } }
+
         item { Titulo("Control parental") }
         if (!hayPin) item { Opcion("Crear PIN", false, icono = Icons.Default.Lock, detalle = "Esconde las categorías de adultos y las que tú elijas") { nuevo = true } }
         else {
@@ -80,6 +87,8 @@ fun PantallaAjustes(m: Modelo) {
         item { Opcion("VLC primero", vlc, icono = Icons.Default.PlayCircle, detalle = "Úsalo si muchos canales no abren") { m.ajustes.ponerVlc(true) } }
         item { Opcion("Canales en formato TS", formato == "ts", icono = Icons.Default.LiveTv, detalle = "Solo cuentas Xtream") { m.ajustes.ponerFormato("ts") } }
         item { Opcion("Canales en formato HLS", formato == "m3u8", icono = Icons.Default.LiveTv, detalle = "Prueba este si los canales se cortan") { m.ajustes.ponerFormato("m3u8") } }
+
+        item { m.ajustes.relevo.collectAsStateWithLifecycle().value.let { r -> Opcion("Cambiar de servidor solo", r, icono = Icons.Default.SwapHoriz, detalle = "Si un canal no abre, lo busca en otro de tus servidores") { m.ajustes.ponerRelevo(!r) } } }
 
         item { Titulo("Vistas previas") }
         val previas = listOf(Triple(1, "Sin sonido", "Canales y tráilers en movimiento, callados"), Triple(2, "Con sonido", "Suenan al quedarte en uno"), Triple(0, "Apagadas", "Gasta menos internet y no ocupa pantallas de tu cuenta"))
@@ -120,16 +129,17 @@ private fun NuevoPin(cerrar: () -> Unit, listo: (String) -> Unit) {
 }
 
 @Composable
-private fun Bloqueos(m: Modelo, cerrar: () -> Unit) {
+private fun Bloqueos(m: Modelo, ninos: Boolean = false, cerrar: () -> Unit) {
     val grupos = listOf("TV en vivo" to Tipo.VIVO, "Películas" to Tipo.PELI, "Series" to Tipo.SERIE)
     val listas = grupos.map { m.categorias(it.second).collectAsStateWithLifecycle().value }
     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { Boton("Listo") { cerrar() } }
-        item { Text("Toca una categoría para bloquearla o desbloquearla.", color = Suave) }
+        item { Text(if (ninos) "Marca las que pueden ver los niños. Ya van marcadas las que lo dicen en el nombre." else "Toca una categoría para bloquearla o desbloquearla.", color = Suave) }
         grupos.forEachIndexed { n, (titulo, tipo) ->
             if (listas[n].isNotEmpty()) item { Titulo(titulo) }
             items(listas[n], { tipo + it.cat }) { c ->
-                Opcion(c.titulo, c.bloqueada, icono = if (c.bloqueada) Icons.Default.Lock else Icons.Default.LockOpen) { m.bloquear(c, !c.bloqueada) }
+                if (ninos) Opcion(c.titulo, c.nino, icono = Icons.Default.ChildCare) { m.marcarNino(c, !c.nino) }
+                else Opcion(c.titulo, c.bloqueada, icono = if (c.bloqueada) Icons.Default.Lock else Icons.Default.LockOpen) { m.bloquear(c, !c.bloqueada) }
             }
         }
     }

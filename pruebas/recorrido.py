@@ -26,7 +26,7 @@ def esperar(t, s=25, exacto=True):
         time.sleep(.7)
 def ver(t, s=25, exacto=True):
     x = esperar(t, s, exacto); print(("OK   " if x else "FALLA"), "aparece:", t, flush=True)
-    if not x: fallos.append(t); fin(len(fallos) > 5); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
+    if not x: fallos.append(t); fin(len(fallos) > 14); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
     return x
 def fin(cortar=True):
     if not cortar: return
@@ -92,12 +92,17 @@ for _ in range(3):
     tecla(4); time.sleep(1.5)
 # un canal que solo abre en el otro formato y uno que no abre
 tocar("Canal Prueba 10"); time.sleep(9); avanza("canal que solo abre en HLS"); servido("/live/prueba/clave123/10.m3u8"); vivo(); tecla(19)
-ver("Esta cuenta permite 1 pantalla a la vez", 45, False); foto("diagnostico")
+ver("Esta cuenta permite 1 pantalla a la vez", 90, False); foto("diagnostico")
+tecla(166); ver("Probando en Segundo", 60, False); foto("relevo"); avanza("canal que pasó solo a otro servidor")
 for _ in range(3):
     if buscar("Películas"): break
     tecla(4); time.sleep(1.5)
 tocar("Películas"); ver("De moda esta semana", 25); foto("peliculas"); servido("/tmdb/trending/movie/week"); time.sleep(12); foto("peliculas-trailer"); todas(); tocar("Película 1"); ver("Después de una larga guerra", 15, False) or ver("Una historia inventada para probar la ficha."); foto("ficha"); tocar("Ver tráiler"); ver("Abrir en YouTube", 10); time.sleep(3); foto("ficha-trailer"); avanza("tráiler en grande"); vivo(); tecla(4); time.sleep(1)
 tocar("Ver"); avanza("película con ExoPlayer"); time.sleep(9); foto("pelicula"); vivo()
+tecla(23); time.sleep(1); tocar("Opciones"); time.sleep(1); tocar("30 minutos"); foto("dormir"); tecla(4); time.sleep(33)
+p = "com.boristream.app" not in sh("dumpsys window | grep mCurrentFocus"); print("OK   " if p else "FALLA", "se durmió sola", flush=True)
+if not p: fallos.append("no se durmió")
+sh("am start -n com.boristream.app/.MainActivity"); time.sleep(3)
 for _ in range(3):
     if buscar("Seguir en", False): break
     tecla(4); time.sleep(1.5)
@@ -124,7 +129,7 @@ tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 
 tocar("TV"); todas(); ver("Canal Prueba 3"); nohay("Canal Prueba 2", True); foto("oculto")
 tocar("Todas las categorías"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
 # enlace M3U
-tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("40 canales", 40, False); foto("m3u"); tocar("Series"); todas(); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
+tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("41 canales", 40, False); foto("m3u"); tocar("Series"); todas(); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
 # varios servidores
 for _ in range(4):
     if buscar("Inicio"): break
@@ -165,13 +170,15 @@ tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ve
 # pantalla de TV con control remoto
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
+# pedir un título que no está
+tocar("Inicio"); time.sleep(2); ver("¡Feliz Día de Reyes!", 10); sh("input swipe 900 850 900 450 400"); ver("Recomendadas", 10); time.sleep(2); foto("tv-portada"); tocar("Buscar"); escribir(0, "Zzqq"); tecla(111); tocar("Pedir «Zzqq»"); time.sleep(1); ver("Código QR para WhatsApp", 5); foto("tv-pedir"); tocar("Cerrar"); tocar("Cambiar servidor"); time.sleep(2)
 # pósters que se abren con el foco y ponen el tráiler
 urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46); tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
 ver("Avance en el póster", 25, False); foto("tv-trailer"); avanza("avance en el póster"); vivo()
 tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 # con los dedos (tableta): el primer toque abre el póster, el segundo la película
 tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Avance en el póster", 12, False); time.sleep(6); foto("tableta-6s"); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("Última vista previa: se ve", 5, False)
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(4)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("Última vista previa: se ve", 5, False)
 # colecciones
 tocar("Colecciones"); ver("Los juguetes", 40); ver("Sagas  2", 3, False); foto("tv-colecciones"); tocar("Los juguetes"); ver("2 películas", 5); time.sleep(1); foto("tv-coleccion"); tecla(4); time.sleep(1)
 for _ in range(7):  # solo con el control: al entrar, el foco cae en la primera película y al volver, en la colección
@@ -186,17 +193,38 @@ for _ in range(9):
     if buscar("Nuevas · Addon de prueba"): break
     tecla(20); time.sleep(0.6)
 ver("Nuevas · Addon de prueba", 15); ver("Película 40", 5); nohay("Rota"); foto("tv-addon"); vivo()
-tocar("Película 40"); time.sleep(3)
-if not buscar("Ver"): tecla(23)
+x = buscar("Película 40"); [(sh(f"input tap {x[2][0]} {x[2][1]}"), time.sleep(3)) for _ in range(2) if not buscar("Ver")]
 tocar("Ver"); time.sleep(6); tecla(23); time.sleep(1); tocar("Opciones"); time.sleep(1); tocar("Buscar subtítulos"); time.sleep(1); foto("tv-subtitulos"); tocar("Español 1 · Addon de prueba"); time.sleep(1); foto("tv-subtitulo-puesto"); ver("Hola desde el subtítulo", 10); servido("/addon/subtitles/movie/tt40.json")
 for _ in range(5):
     if buscar("Colecciones"): break
     tecla(4); time.sleep(1.5)
 foto("tv-tras-subtitulos"); vivo()
+# dónde más está, guía completa, perfiles y capítulos nuevos
+tocar("Buscar"); escribir(0, "118"); tecla(111); time.sleep(2); sh("input swipe 900 850 900 450 400"); time.sleep(1); tocar("Película 118"); ver("También está en", 15); ver("Netflix", 3); ver("Tubi TV", 3); nohay("Netflix Standard"); ver("Datos de JustWatch", 3); foto("tv-donde"); tecla(4); time.sleep(1)
+tocar("TV en vivo"); time.sleep(2); tocar("Guía"); ver("Programa 2 del canal", 20, False); time.sleep(2); foto("tv-guia"); tecla(20, 20, 20, 20, 22, 22, 22, 22, 22, 22); time.sleep(2); foto("tv-guia-lado"); ver("Programa 6 del canal", 5, False); tecla(23); time.sleep(1); ver("Ver el canal ahora", 5); foto("tv-guia-programa"); tecla(4); vivo(); tecla(4); time.sleep(1); nohay("Programa 2 del canal")
+tocar("Cambiar perfil"); ver("¿Quién está viendo?", 5); tocar("Añadir"); escribir(0, "Leo"); foto("tv-perfil-nuevo"); tocar("Perfil de niños"); tocar("Guardar"); ver("Leo", 5); foto("tv-perfiles"); tecla(4); time.sleep(1)
+tocar("Ajustes"); time.sleep(2); [sh("input swipe 900 300 900 900 200") for _ in range(5)]; time.sleep(1); tocar("Categorías para niños"); time.sleep(1)
+for _ in range(4):
+    if buscar("Para reír"): break
+    sh("input swipe 900 850 900 350 400"); time.sleep(1)
+tocar("Para reír"); foto("tv-ninos-categorias"); tecla(4); time.sleep(1); tocar("Cambiar perfil"); tocar("Leo"); time.sleep(3); nohay("Pelea de prueba"); foto("tv-ninos-inicio")
+tocar("Películas"); ver("Para reír", 10); nohay("Adultos"); foto("tv-ninos-pelis"); tocar("TV en vivo"); ver("No hay nada en esta categoría.", 10); tocar("Cambiar perfil"); tocar("Ana"); time.sleep(2)
+if buscar("Escribe el PIN", False): foto("tv-ninos-pin"); pin("1357"); time.sleep(2)
+[sh("input swipe 900 400 900 900 200") for _ in range(2)]; ver("Pelea de prueba", 10)
+urllib.request.urlopen("http://127.0.0.1:8099/capitulo").read(); time.sleep(185); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("¿Quién está viendo?", 30); foto("tv-quien"); tocar("Ana"); ver("Pelea de prueba", 20)
+for _ in range(14):
+    if buscar("Capítulos nuevos"): break
+    time.sleep(2); sh("input swipe 900 850 900 600 300")
+sh("input swipe 900 850 900 500 400"); time.sleep(1); ver("T2 E5", 3, False); foto("tv-capitulos"); [sh("input swipe 900 400 900 900 200") for _ in range(4)]
+tocar("Cambiar perfil"); tocar("Editar perfiles"); tocar("Leo"); tocar("Borrar"); time.sleep(1); x = [y for y in nodos() if y[0] == "Borrar"][-1]; sh(f"input tap {x[2][0]} {x[2][1]}"); time.sleep(2); tocar("Listo"); tecla(4); time.sleep(1); foto("tv-perfil-borrado")
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
 tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")
-tocar("Ajustes"); time.sleep(3); sh("input swipe 900 400 900 700 400"); time.sleep(1); tocar("La película o serie")
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(5)]
+for _ in range(8):
+    if buscar("La película o serie"): break
+    sh("input swipe 900 450 900 650 400"); time.sleep(1)
+tocar("La película o serie")
 urllib.request.urlopen("http://127.0.0.1:8099/ocupar").read(); time.sleep(46)
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada

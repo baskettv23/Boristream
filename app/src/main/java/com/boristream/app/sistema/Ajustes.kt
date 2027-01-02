@@ -16,8 +16,19 @@ class Ajustes(c: Context) {
     val formatoVivo = MutableStateFlow(p.getString("vivo", "ts")!!)
     val primeroVlc = MutableStateFlow(p.getBoolean("vlc", false))
 
+    val perfiles = MutableStateFlow(com.boristream.app.datos.Perfiles.leer(p.getString("perfiles", "")!!))
+    fun ponerPerfiles(l: List<com.boristream.app.datos.Perfil>) { perfiles.value = l; p.edit().putString("perfiles", com.boristream.app.datos.Perfiles.guardar(l)).apply() }
+
+    /** Cuándo se buscaron capítulos nuevos por última vez. */
+    fun capitulos(perfil: String) = p.getLong("capitulos$perfil", 0)
+    fun ponerCapitulos(perfil: String) = p.edit().putLong("capitulos$perfil", System.currentTimeMillis()).apply()
+
     val sincAuto = MutableStateFlow(p.getBoolean("sincauto", true))
     fun ponerSincAuto(si: Boolean) { sincAuto.value = si; p.edit().putBoolean("sincauto", si).apply() }
+
+    /** Si un canal no abre, se busca el mismo en otro servidor sin preguntar. */
+    val relevo = MutableStateFlow(p.getBoolean("relevo", true))
+    fun ponerRelevo(si: Boolean) { relevo.value = si; p.edit().putBoolean("relevo", si).apply() }
 
     val aviso = MutableStateFlow(p.getString("aviso", "")!!)
     fun ponerAviso(t: String) { aviso.value = t; p.edit().putString("aviso", t).apply() }
@@ -38,6 +49,9 @@ class Ajustes(c: Context) {
         persona.value = nombre; vence.value = fecha; tema.value = colores
         p.edit().putString("persona", nombre).putString("vence", fecha).putString("tema", colores.joinToString(",")).apply()
     }
+
+    fun fiestaDeHoy() = extras.value.fiesta(java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date()))
+    fun temaDeHoy(): List<String> = fiestaDeHoy()?.tema ?: tema.value
 
     /** Código de la persona, cifrado. */
     var codigo: String

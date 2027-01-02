@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,7 +33,7 @@ enum class Seccion(val titulo: String) { INICIO("Inicio"), SERVIDORES("Servidore
 data class Corte(val seccion: String, val tipo: String, val cuenta: Long = 0, val cat: String = "")
 
 /** Cuenta activa y si se puede enseñar todo (no hay PIN, o ya se escribió). */
-data class Vista(val cuenta: Long, val todo: Boolean)
+data class Vista(val cuenta: Long, val todo: Boolean, val perfil: String = "")
 data class Filtro(val vista: Vista, val tipo: String, val cat: String?)
 
 /** Filtro de Deportes para las categorías deportivas de películas: eventos y repeticiones. */
@@ -63,7 +64,40 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     val cuentas: StateFlow<List<Cuenta>?> = d.cuentas().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val cuenta: StateFlow<Cuenta?> = combine(cuentas, ajustes.activa) { l, id -> l?.firstOrNull { it.id == id } ?: l?.firstOrNull() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val vista: StateFlow<Vista> = combine(cuenta.map { it?.id ?: 0L }, ajustes.hayPin, abierto) { c, pin, ab -> Vista(c, !pin || ab) }
+    // ---- perfiles ----
+    val perfil: StateFlow<Perfil> = combine(ajustes.perfiles, d.modo()) { l, m -> l.firstOrNull { it.id == m?.perfil.orEmpty() } ?: l.first() }.stateIn(viewModelScope, SharingStarted.Eagerly, ajustes.perfiles.value.first())
+    fun nombrePerfil(p: Perfil) = p.nombre.ifEmpty { ajustes.persona.value.ifEmpty { "Principal" } }
+    /** Con varios perfiles, al abrir la app se pregunta quién está viendo. */
+    var eligiendo by mutableStateOf(ajustes.perfiles.value.size > 1)
+    fun usarPerfil(p: Perfil) {
+        val de = perfil.value
+        val cambiar: () -> Unit = {
+            viewModelScope.launch {
+                d.cambiarPerfil(p.id, p.ninos); repo.olvidarIndices()
+                filas.clear(); dieces.clear(); listasAddon.clear(); fichas.clear(); nuevos.clear()
+                elegida.values.forEach { it.value = null }; deporte.value = ""; texto.value = ""; coleccion = null
+                ultimoFoco = null; seccion = Seccion.INICIO; eligiendo = false; verNuevos()
+            }
+        }
+        // Del perfil de niños no se sale sin el PIN, si hay uno.
+        if (de.ninos && !p.ninos) conPin("Escribe el PIN para salir del perfil de niños", true, cambiar) else cambiar()
+    }
+    fun guardarPerfil(p: Perfil) {
+        val l = ajustes.perfiles.value
+        ajustes.ponerPerfiles(if (l.any { it.id == p.id }) l.map { if (it.id == p.id) p else it } else l + p)
+        if (p.id == perfil.value.id) viewModelScope.launch { d.cambiarPerfil(p.id, p.ninos); repo.olvidarIndices(); filas.clear(); dieces.clear(); listasAddon.clear() }
+    }
+    fun borrarPerfil(p: Perfil) = viewModelScope.launch {
+        if (p.id.isEmpty()) return@launch
+        if (perfil.value.id == p.id) d.cambiarPerfil("", ajustes.perfiles.value.first { it.id.isEmpty() }.ninos)
+        d.olvidarFavoritos(p.id); d.olvidarProgreso(p.id)
+        ajustes.ponerPerfiles(ajustes.perfiles.value.filter { it.id != p.id })
+    }
+    fun marcarNino(c: Categoria, si: Boolean) = viewModelScope.launch { d.marcarNino(c, si) }
+    /** Ajustes se protege también en los perfiles de niños. */
+    fun irAjustes() { val ir = { ultimoFoco = null; seccion = Seccion.AJUSTES }; if (perfil.value.ninos) conPin("Escribe el PIN para abrir Ajustes", true) { ir() } else ir() }
+
+    val vista: StateFlow<Vista> = combine(cuenta.map { it?.id ?: 0L }, ajustes.hayPin, abierto, perfil) { c, pin, ab, p -> Vista(c, (!pin || ab) && !p.ninos, p.id + if (p.ninos) "|n" else "") }
         .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, Vista(0, false))
 
     private fun <T> lista(f: (Vista) -> Flow<List<T>>) = vista.flatMapLatest(f).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -72,6 +106,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     val canales = lista { d.recientes(it.cuenta, Tipo.VIVO, it.todo) }
     val pelisNuevas = lista { d.recientes(it.cuenta, Tipo.PELI, it.todo) }
     val seriesNuevas = lista { d.recientes(it.cuenta, Tipo.SERIE, it.todo) }
+    /** Títulos que el panel puso en la portada de Inicio. */
+    val portada: StateFlow<List<Item>> = combine(vista, cuenta.map { it?.sincronizada }.distinctUntilChanged(), ajustes.extras.map { it.portada }.distinctUntilChanged()) { v, _, l -> v to l }
+        .mapLatest { (v, l) -> if (l.isEmpty()) emptyList() else cuenta.value?.takeIf { it.id == v.cuenta }?.let { repo.portada(it, l, v.todo) }.orEmpty() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), emptyList())
+    /** Título que se está pidiendo por WhatsApp. */
+    var pidiendo by mutableStateOf<String?>(null)
     val totales = d.totales().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val estados = mutableStateMapOf<Long, Estado?>()
     val conteos = lista { d.conteos(it.cuenta) }
@@ -105,7 +144,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     private val vistos = mapOf(Tipo.PELI to Tipo.PELI, Tipo.SERIE to Tipo.EPISODIO).mapValues { (t, o) -> lista { d.vistos(it.cuenta, t, o, it.todo) } }
     fun vistos(tipo: String) = vistos.getValue(tipo)
     private val filas = HashMap<String, List<Item>>()
-    private fun claveFila(c: Categoria) = "${c.cuenta}|${c.tipo}|${c.cat}|${vista.value.todo}|${cuenta.value?.sincronizada}"
+    private fun claveFila(c: Categoria) = "${c.cuenta}|${c.tipo}|${c.cat}|${vista.value}|${cuenta.value?.sincronizada}"
     fun filaLista(c: Categoria): List<Item>? = filas[claveFila(c)]
     suspend fun fila(c: Categoria): List<Item> = claveFila(c).let { k -> filas[k] ?: d.primeros(c.cuenta, c.tipo, c.cat, vista.value.todo).also { filas[k] = it } }
     private val dieces = HashMap<String, Pair<String, List<Item>>>()
@@ -144,6 +183,48 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         if (i.tipo == Tipo.SERIE) capitulos[i.id]?.let { e -> listOf(repo.enlace(i.cuenta, Tipo.EPISODIO, e.ext, e.url, e.formato, f)) }.orEmpty()
         else listOf(f, if (f == "ts") "m3u8" else "ts").map { repo.enlace(i.cuenta, i.tipo, i.ext, i.url, i.formato, it) }.distinct()
     } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+
+    // ---- guía completa ----
+    var guiaAbierta by mutableStateOf(false)
+    private val guiasLargas = HashMap<Long, Pair<Long, List<Programa>>>()
+    private val turnosGuia = kotlinx.coroutines.sync.Semaphore(4)
+    fun guiaLista(i: Item): List<Programa>? = guiasLargas[i.id]?.takeIf { System.currentTimeMillis() - it.first < 30 * 60_000 }?.second
+    suspend fun guiaLarga(i: Item): List<Programa> = guiaLista(i) ?: try {
+        turnosGuia.acquire()
+        try { repo.guiaLarga(i) } finally { turnosGuia.release() }.also { if (guiasLargas.size > 1500) guiasLargas.clear(); guiasLargas[i.id] = System.currentTimeMillis() to it }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+
+    // ---- capítulos nuevos ----
+    /** Series que sigue este perfil con un capítulo que no estaba: la serie y cuál es. */
+    val nuevos = mutableStateListOf<Pair<Item, String>>()
+    private val archivoCapitulos get() = java.io.File(app.filesDir, "capitulos.json")
+    private fun leerCapitulos(): HashMap<String, String> = HashMap<String, String>().also { m -> runCatching { com.google.gson.JsonParser.parseString(archivoCapitulos.readText()).asJsonObject.entrySet().forEach { m[it.key] = it.value.asString } } }
+    private fun guardarCapitulos(m: Map<String, String>) { runCatching { archivoCapitulos.writeText(com.google.gson.JsonObject().apply { m.forEach { (k, v) -> addProperty(k, v) } }.toString()) } }
+    private fun claveSerie(i: Item, perfil: String) = "$perfil|${i.cuenta}|${i.ext}"
+    private var buscaNuevos: Job? = null
+
+    private var nuevosDe: String? = null
+    /** Revisa las series favoritas y las que se están viendo, pocas veces al día y por perfil. */
+    private fun verNuevos() {
+        if (buscaNuevos?.isActive == true && nuevosDe == perfil.value.id) return
+        buscaNuevos?.cancel(); nuevosDe = perfil.value.id
+        buscaNuevos = viewModelScope.launch {
+            val v = vista.first { it.cuenta != 0L }; val quien = perfil.value.id
+            val series = (d.favoritos(v.cuenta, Tipo.SERIE, v.todo).first() + d.vistos(v.cuenta, Tipo.SERIE, Tipo.EPISODIO, v.todo).first()).distinctBy { it.id }.take(30)
+            val m = withContext(Dispatchers.IO) { leerCapitulos() }
+            val mostrar = { nuevos.clear(); nuevos += series.mapNotNull { s -> Novedades.aviso(m[claveSerie(s, quien)]).takeIf { it.isNotEmpty() }?.let { s to it } } }
+            mostrar()
+            if (System.currentTimeMillis() - ajustes.capitulos(quien) < 180 * BuildConfig.MINUTO) return@launch
+            delay(3_000)
+            for (s in series) { val k = claveSerie(s, quien); try { Novedades.revisar(m[k], repo.capitulos(s))?.let { m[k] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* otra vez será */ } }
+            withContext(Dispatchers.IO) { guardarCapitulos(m) }; ajustes.ponerCapitulos(quien); mostrar()
+        }
+    }
+    fun serieAbierta(i: Item) {
+        if (nuevos.none { it.first.id == i.id }) return
+        nuevos.removeAll { it.first.id == i.id }
+        viewModelScope.launch(Dispatchers.IO) { val m = leerCapitulos(); val k = claveSerie(i, perfil.value.id); m[k]?.let { m[k] = Novedades.visto(it); guardarCapitulos(m) } }
+    }
 
     // ---- deportes ----
     val deporte = MutableStateFlow("")
@@ -251,6 +332,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     private var ultimaBusqueda = Long.MAX_VALUE
     /** Al volver a la app se miran los cambios del panel, como mucho una vez por minuto. */
     fun alVolver() {
+        ponerTema(ajustes.temaDeHoy()) // puede haber cambiado el día
         if (System.currentTimeMillis() - ultimaBusqueda > 60_000) viewModelScope.launch { buscarIntegrados(); mantener() }
     }
 
@@ -265,10 +347,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         if (r.paquete != null || r.aviso != null) ajustes.ponerExtras(r.paquete?.extras.orEmpty())
         if (seccion == Seccion.PROPIA && ajustes.extras.value.secciones.none { it.id == corte.value.seccion }) seccion = Seccion.INICIO
         r.paquete?.let {
-            ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema); ajustes.ponerMinima(it.minima)
+            ajustes.ponerPersona(it.nombre, it.vence, it.tema); ajustes.ponerMinima(it.minima)
             if (repo.llaveTmdb != it.tmdb) { ajustes.tmdb = it.tmdb; repo.llaveTmdb = it.tmdb; fichasListas.clear(); dieces.clear() }
             if (it.minima > BuildConfig.VERSION_CODE && version == null) versionCallada()
         }
+        ponerTema(ajustes.temaDeHoy())
     }
 
     private var ronda: Job? = null
@@ -284,6 +367,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
                 hechos += c.id
                 preparar(c.id)
             }
+            verNuevos()
         }
     }
 

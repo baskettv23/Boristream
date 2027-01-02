@@ -56,8 +56,9 @@ async function empaquetar(d, codigo) {
     const k = await llaveDe(p.codigo, sal), cerrado = !p.activo || vencio(p.vence);
     // Lo vencido, apagado o no asignado no se manda: ni con el código se puede sacar.
     const l = cerrado ? [] : d.servidores.filter(s => s.activo && !vencio(s.vence) && (!p.servidores || p.servidores.includes(s.id)));
-    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: d.aviso, tema: d.tema, minima: d.minima, tmdb: cerrado ? "" : d.tmdb, eventos: cerrado ? [] : eventos,
+    o.personas[await huella(k)] = aB64(await sellar({ nombre: p.nombre, vence: p.vence, pausa: !p.activo, aviso: [p.mensaje, d.aviso].filter(Boolean).join("\n"), tema: d.tema, minima: d.minima, tmdb: cerrado ? "" : d.tmdb, eventos: cerrado ? [] : eventos,
       addons: cerrado ? [] : d.addons.filter(a => a.activo && (!a.personas || a.personas.includes(p.id))).map(a => ({ id: a.id, nombre: a.nombre, url: a.url, subs: a.subs, cats: a.cats.filter(c => c.si).map(({ t, i, n }) => ({ t, i, n })) })),
+      portada: cerrado ? [] : d.portada, pedidos: cerrado ? "" : d.pedidos, fiestas: d.fiestas.map(k => { const [n, de, a, t, s] = FIESTAS[k]; return { n, d: de, h: a, t, s }; }),
       poster: d.poster, arreglos: cerrado ? [] : d.arreglos.map(({ n, u }) => ({ n, u })),
       secciones: d.secciones.filter(x => l.some(s => usaSeccion(s, x.id))),
       servidores: l.map(({ id, nombre, region, xtream, url, usuario, clave, vence, cats }) => ({ id, nombre, region, xtream, url, usuario, clave, vence, ...compacto(cats) })) }, k));
@@ -91,6 +92,17 @@ const TEMAS = {
   "Uva": ["#140B24", "#22143B", "#37225C", "#C084FC", "#F9A8D4"], "Atardecer": ["#1E0D14", "#331722", "#4F2535", "#FF9147", "#FFD166"],
   "Cielo": ["#081521", "#102638", "#1B3C56", "#5CC8FF", "#FFB454"], "Negro puro": ["#000000", "#141414", "#2A2A2A", "#FFFFFF", "#FF4D4D"],
 };
+// nombre, desde, hasta (incluidos), colores y saludo
+const FIESTAS = {
+  anio: ["Año Nuevo", "12-29", "01-02", ["#0A0C1A", "#161A30", "#272D4D", "#F3D27A", "#7CC7FF"], "¡Feliz Año Nuevo!"],
+  reyes: ["Reyes Magos", "01-03", "01-07", ["#160A2B", "#251443", "#3C2468", "#F5C542", "#6FD3FF"], "¡Feliz Día de Reyes!"],
+  amor: ["San Valentín", "02-10", "02-15", ["#220A14", "#371322", "#561F36", "#FFB3C7", "#FF7A93"], "¡Feliz San Valentín!"],
+  halloween: ["Halloween", "10-20", "11-01", ["#0F0A14", "#1D1426", "#33213F", "#FF8A1F", "#B98AFF"], "¡Feliz Halloween!"],
+  navidad: ["Navidad", "12-01", "12-28", ["#06190F", "#0D2A1A", "#17432A", "#F4D58D", "#FF7070"], "¡Feliz Navidad!"],
+};
+/** Solo números y con el código del país; con 10 números se entiende Puerto Rico o Estados Unidos. */
+const telefono = t => { let d = t.replace(/\D/g, ""); if (d.length === 10) d = "1" + d; return d.length >= 11 && d.length <= 15 ? d : ""; };
+const numeroBonito = d => /^1\d{10}$/.test(d) ? d.replace(/^1(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3") : d && "+" + d;
 // mismas claves que iconoPropio en la app
 const ICONOS = { estrella: "Estrella", bandera: "Bandera", noticias: "Noticias", novelas: "Teatro y novelas", ninos: "Niños", musica: "Música", cine: "Cine", mundo: "Mundo", fe: "Iglesia", hogar: "Cocina", naturaleza: "Animales", radio: "Radio" };
 const claridad = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
@@ -111,14 +123,16 @@ function normal(d) { // acepta la lista simple que exporta la app y el formato d
     id: texto(s.id) || id(), nombre: texto(s.nombre) || "Servidor", region: s.region in REGIONES ? s.region : "", xtream: s.xtream === true || s.xtream === "true",
     url: s.url, usuario: texto(s.usuario), clave: texto(s.clave), activo: s.activo !== false, vence: fecha(texto(s.vence)), lista: listaCats(s.lista), cats: arreglo(s.cats, secciones.map(x => x.id)) }));
   const personas = (Array.isArray(d && d.personas) ? d.personas : []).filter(p => p && limpio(texto(p.codigo)).length === 12).map(p => ({
-    id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null }));
+    id: texto(p.id) || id(), nombre: texto(p.nombre) || "Persona", codigo: bonito(p.codigo), vence: fecha(texto(p.vence)), activo: p.activo !== false, servidores: Array.isArray(p.servidores) ? p.servidores : null, tel: telefono(texto(p.tel)), mensaje: texto(p.mensaje) }));
   const addons = (Array.isArray(d && d.addons) ? d.addons : []).filter(a => a && texto(a.nombre) && /^https?:\/\//.test(texto(a.url))).map(a => ({ id: texto(a.id) || id(), nombre: a.nombre, url: a.url, activo: a.activo !== false, subs: a.subs === true, tieneSubs: a.tieneSubs === true,
     cats: (Array.isArray(a.cats) ? a.cats : []).filter(c => c && texto(c.i) && ["movie", "series"].includes(c.t)).map(c => ({ t: c.t, i: c.i, n: texto(c.n) || c.i, si: c.si === true })), personas: Array.isArray(a.personas) ? a.personas : null }));
   const arreglos = (Array.isArray(d && d.arreglos) ? d.arreglos : []).filter(a => a && texto(a.n) && /^https:\/\//.test(texto(a.u))).map(a => ({ n: a.n, u: a.u }));
+  const portada = (Array.isArray(d && d.portada) ? d.portada : []).filter(x => x && texto(x.n) && ["peli", "serie"].includes(x.t)).map(x => ({ t: x.t, n: x.n, o: texto(x.o), a: texto(x.a), u: /^https:\/\//.test(texto(x.u)) ? x.u : "" }));
+  const fiestas = Array.isArray(d && d.fiestas) ? Object.keys(FIESTAS).filter(k => d.fiestas.includes(k)) : Object.keys(FIESTAS);
   // Los colores de fábrica de antes pasan a los nuevos, igual que hace la app.
   const viejo = Array.isArray(d && d.tema) && d.tema.join().toUpperCase() === "#0B1026,#151C3D,#222B57,#1FD8C5,#FF6F61";
   const tema = !viejo && Array.isArray(d && d.tema) && d.tema.length === 5 && d.tema.every(c => /^#[0-9a-f]{6}$/i.test(c)) ? d.tema.map(c => c.toUpperCase()) : TEMAS["Puerto Rico"];
-  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones, addons, poster: ["siempre", "nunca"].includes(d && d.poster) ? d.poster : "falta", arreglos, tmdb: llaveTmdb(texto(d && d.tmdb)) };
+  return { version: 3, minima: Number.isInteger(d && d.minima) && d.minima > 0 ? d.minima : 0, aviso: texto(d && d.aviso), tema: [...tema], servidores, personas, eventos, secciones, addons, portada, fiestas, pedidos: telefono(texto(d && d.pedidos)), poster: ["siempre", "nunca"].includes(d && d.poster) ? d.poster : "falta", arreglos, tmdb: llaveTmdb(texto(d && d.tmdb)) };
 }
 function desdeM3u(t) {
   try {
@@ -175,8 +189,11 @@ function pintar() {
   const n = l.filter(s => s.activo).length;
   $("resumen").textContent = l.length === 1 ? `1 servidor, ${n ? "encendido" : "apagado"}` : `${l.length} servidores, ${n} encendidos`;
   $("vacio").hidden = l.length > 0; $("resumen").hidden = !l.length;
-  pintarPersonas(); pintarEventos(); pintarSecciones(); pintarAddons(); pintarArreglos(); pintarPronto(); pintarTema(); pintarVersion(); barra();
+  pintarPersonas(); pintarEventos(); pintarSecciones(); pintarAddons(); pintarArreglos(); pintarPortada(); pintarPronto(); pintarTema(); pintarVersion(); barra();
 }
+const invitacion = p => `Boristream para ${p.nombre}\n1. Baja la app: https://github.com/baskettv23/Boristream/releases/latest/download/Boristream.apk\n2. Abre el archivo y permite instalarla\n3. Abre Boristream y toca Mi código\n4. Escribe: ${p.codigo}`;
+// Sin número, WhatsApp deja escoger a quién se le manda.
+const whatsapp = (tel, t) => window.open(`https://wa.me/${tel}?text=${encodeURIComponent(t)}`, "_blank", "noopener");
 function pintarPersonas() {
   const ul = $("personas"); ul.textContent = ""; $("sin-personas").hidden = datos.personas.length > 0;
   for (const p of datos.personas) {
@@ -188,8 +205,12 @@ function pintarPersonas() {
     const sw = boton("", "suave interruptor", () => { p.activo = !p.activo; pintar(); $("personas").children[datos.personas.indexOf(p)].querySelector(".interruptor").focus(); });
     sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", p.activo); sw.setAttribute("aria-label", "Acceso de " + p.nombre); sw.append(crear("i"), p.activo ? "Con acceso" : "En pausa");
     const ver = boton("Ver código", "suave", () => { const v = c.textContent !== p.codigo; c.textContent = v ? p.codigo : "••••-••••-••••"; ver.textContent = v ? "Ocultar" : "Ver código"; });
-    const inv = boton("Copiar invitación", "suave", () => copiarEn(inv, `Boristream para ${p.nombre}\n1. Instala la app: https://github.com/baskettv23/Boristream/releases/latest\n2. Ábrela y toca Mi código\n3. Escribe: ${p.codigo}`, () => { c.textContent = p.codigo; }));
-    m.append(sw, ver, inv, boton("Editar", "suave", () => editarPersona(p), "Editar " + p.nombre)); li.append(q, m); ul.append(li);
+    const inv = boton("Copiar", "suave", () => copiarEn(inv, invitacion(p), () => { c.textContent = p.codigo; }), "Copiar la invitación de " + p.nombre);
+    if (p.mensaje) q.insertBefore(crear("p", "", "Mensaje: " + p.mensaje), c);
+    const wa = boton("WhatsApp", "suave", () => whatsapp(p.tel, invitacion(p)), "Enviar su código a " + p.nombre + " por WhatsApp");
+    m.append(sw, ver, inv, wa);
+    if (p.vence && faltan(p.vence) <= 7) m.append(boton("Avisar que vence", "suave", () => whatsapp(p.tel, `Hola ${p.nombre}. Tu acceso a Boristream ${cuando(p.vence).replace(/^V/, "v")}.`), "Avisar a " + p.nombre + " que vence"));
+    m.append(boton("Editar", "suave", () => editarPersona(p), "Editar " + p.nombre)); li.append(q, m); ul.append(li);
   }
 }
 function pintarPronto() {
@@ -200,6 +221,8 @@ const pintaCon = (e, t) => ["--f", "--s", "--h", "--p", "--a"].forEach((v, i) =>
 function pintarTema() {
   const igual = t => t.join() === datos.tema.join();
   $("temas").replaceChildren(...Object.entries(TEMAS).map(([n, t]) => { const b = boton("", "", () => { datos.tema = [...t]; $("error-color").textContent = ""; pintarTema(); barra(); [...$("temas").children].find(x => x.textContent === n).focus(); }), i = crear("i"); pintaCon(i, t); b.append(i, n); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", igual(t)); return b; }));
+  const dia = x => new Intl.DateTimeFormat("es", { day: "numeric", month: "long", timeZone: "UTC" }).format(Date.parse("2028-" + x));
+  $("fiestas").replaceChildren(...Object.entries(FIESTAS).map(([k, [n, de, a, t]]) => { const l = crear("label", "fila"), i = crear("input"), p = crear("i"), x = crear("span", "", n); pintaCon(p, t); i.type = "checkbox"; i.checked = datos.fiestas.includes(k); i.onchange = () => { datos.fiestas = Object.keys(FIESTAS).filter(z => z === k ? i.checked : datos.fiestas.includes(z)); barra(); }; x.append(crear("small", "", `Del ${dia(de)} al ${dia(a)}`)); l.append(i, p, x); return l; }));
   $("c-principal").value = datos.tema[3].toLowerCase(); $("c-acento").value = datos.tema[4].toLowerCase(); pintaCon($("muestra"), datos.tema);
 }
 for (const [e, i] of [["c-principal", 3], ["c-acento", 4]]) $(e).onchange = () => {
@@ -236,7 +259,7 @@ $("f-entrar").onsubmit = async e => {
     const a = t ? await desempaquetar(t, c) : { datos: null, viejo: false };
     llave = k; codigo = c; sha = f.sha; datos = normal(a.datos); guardado = JSON.stringify(datos); codigoCambio = !t;
     if (!$("zona-llave").hidden) escribirGuardada($("recordar").checked ? await cerrar(k, c) : null);
-    $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("poster").value = datos.poster; $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
+    $("llave").value = ""; $("codigo").value = ""; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("poster").value = datos.poster; $("pedidos").value = numeroBonito(datos.pedidos); $("ver-codigo").textContent = "••••-••••-••••"; $("mostrar").textContent = "Mostrar";
     if (a.viejo) { // el código que ya tiene la gente sigue sirviendo, pero deja de abrir el panel
       if (!datos.personas.length) datos.personas.push({ id: id(), nombre: "Todos", codigo: c, vence: "", activo: true, servidores: null });
       estrenar("Desde ahora cada persona tiene su código y el panel tiene el tuyo. El código que ya repartiste sigue sirviendo en la app, con el nombre \"Todos\". Para que el cambio quede hecho, toca Guardar cambios.");
@@ -554,6 +577,36 @@ $("f-poster").onsubmit = async x => {
   } catch (y) { s(""); e(y.message); }
 };
 
+// portada
+function pintarPortada() {
+  $("portada").replaceChildren(...datos.portada.map((x, i) => {
+    const li = crear("li"), q = crear("div"), m = crear("div", "botones chicos"); if (x.u) { const g = crear("img"); g.src = x.u; g.alt = ""; g.loading = "lazy"; li.append(g); }
+    q.append(crear("strong", "", x.n), crear("p", "", (x.t === "peli" ? "Película" : "Serie") + (x.a ? ", " + x.a : "")));
+    const mover = d => { const b = boton(d < 0 ? "↑" : "↓", "suave", () => { datos.portada.splice(i + d, 0, datos.portada.splice(i, 1)[0]); pintar(); }, (d < 0 ? "Subir " : "Bajar ") + x.n); b.disabled = !datos.portada[i + d]; return b; };
+    m.append(mover(-1), mover(1), boton("Quitar", "suave", () => { datos.portada.splice(i, 1); pintar(); }, "Quitar " + x.n)); li.append(q, m); return li;
+  }));
+}
+function ponerPortada(x) {
+  if (datos.portada.length >= 12) return $("error-portada").textContent = "Caben 12. Quita alguno primero.";
+  if (datos.portada.some(y => y.t === x.t && y.n === x.n && y.a === x.a)) return $("error-portada").textContent = "Ya está en la portada.";
+  datos.portada.push(x); $("d-portada").close(); pintar();
+}
+$("nueva-portada").onclick = () => { $("o-nombre").value = $("o-estado").textContent = $("error-portada").textContent = ""; $("o-lista").textContent = ""; $("o-mano").hidden = true; $("d-portada").showModal(); };
+$("o-peli").onclick = $("o-serie").onclick = e => { const n = $("o-nombre").value.trim(); if (n) ponerPortada({ t: e.target.id === "o-peli" ? "peli" : "serie", n, o: "", a: "", u: "" }); };
+$("f-portada").onsubmit = async x => {
+  x.preventDefault(); const e = t => $("error-portada").textContent = t, s = t => $("o-estado").textContent = t, n = $("o-nombre").value.trim(); e(""); $("o-lista").textContent = ""; $("o-mano").hidden = true;
+  if (!n) return e("Escribe el nombre.");
+  const mano = t => { s(t); $("o-mano").hidden = false; };
+  if (!datos.tmdb) return mano("Sin la llave de TMDB, el nombre tiene que ser igual al de la app.");
+  s("Buscando…");
+  try {
+    const l = ((await tmdb("search/multi", { query: tituloLimpio(n)[0], language: "es-MX" })).results || []).filter(r => ["movie", "tv"].includes(r.media_type) && r.poster_path).slice(0, 12);
+    if (!l.length) return mano("No lo encontré en TMDB. Puedes añadirlo con el nombre igual al de la app.");
+    s("Toca la correcta.");
+    $("o-lista").replaceChildren(...l.map(r => { const t = r.title || r.name, a = (r.release_date || r.first_air_date || "").slice(0, 4); return carta(r.poster_path, t + (a ? ` (${a})` : ""), () => ponerPortada({ t: r.media_type === "movie" ? "peli" : "serie", n: t, o: r.original_title || r.original_name || "", a, u: "https://image.tmdb.org/t/p/w500" + r.poster_path })); }));
+  } catch (y) { s(""); e(y.message); $("o-mano").hidden = false; }
+};
+
 // copias anteriores: cada guardado es un cambio en GitHub
 $("ver-copias").onclick = async () => {
   const e = t => $("copias-estado").textContent = t; $("copias").textContent = ""; e("Buscando copias…"); $("d-copias").showModal();
@@ -584,7 +637,7 @@ function diferencia(a) {
   if (c.length) r.push("Vuelve el código anterior de: " + n(c));
   return `${a.servidores.length} servidores y ${a.personas.length} personas. ` + (r.length ? r.join(". ") + "." : JSON.stringify(a) === JSON.stringify(datos) ? "Es igual a lo que tienes." : "Tiene lo mismo, con otros ajustes.");
 }
-function volver(a) { datos = a; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("poster").value = datos.poster; $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
+function volver(a) { datos = a; $("aviso").value = datos.aviso; $("tmdb").value = datos.tmdb; $("poster").value = datos.poster; $("pedidos").value = numeroBonito(datos.pedidos); $("d-copias").close(); pintar(); barra("Copia lista. Revísala y toca Guardar cambios"); }
 
 // versión mínima
 let nueva = null;
@@ -617,7 +670,7 @@ const algunos = () => document.querySelector("[name=cuales]:checked").value === 
 document.querySelectorAll("[name=cuales]").forEach(x => x.onchange = () => { $("p-servidores").hidden = !algunos(); });
 function editarPersona(p) {
   persona = p; codigoPersona = p ? p.codigo : nuevoCodigo(); $("t-persona").textContent = p ? "Editar persona" : "Añadir persona"; $("error-persona").textContent = "";
-  $("p-borrar").hidden = $("p-codigo-zona").hidden = !p; $("p-cambiado").hidden = true; $("p-nombre").value = p ? p.nombre : ""; $("p-vence").value = p ? p.vence : "";
+  $("p-borrar").hidden = $("p-codigo-zona").hidden = !p; $("p-cambiado").hidden = true; $("p-nombre").value = p ? p.nombre : ""; $("p-vence").value = p ? p.vence : ""; $("p-tel").value = p ? numeroBonito(p.tel) : ""; $("p-mensaje").value = p ? p.mensaje : "";
   document.querySelector(`[name=cuales][value=${p && p.servidores ? "algunos" : "todos"}]`).checked = true; $("p-servidores").hidden = !algunos();
   $("p-servidores").replaceChildren(...(datos.servidores.length ? datos.servidores.map(s => { const l = crear("label", "fila"), c = crear("input"); c.type = "checkbox"; c.value = s.id; c.checked = !!(p && p.servidores && p.servidores.includes(s.id)); l.append(c, s.nombre + (s.region ? " · " + s.region : "")); return l; }) : [crear("p", "nota", "Primero añade servidores.")]));
   $("d-persona").showModal();
@@ -636,7 +689,8 @@ $("f-persona").onsubmit = e => {
   const l = algunos() ? [...$("p-servidores").querySelectorAll("input:checked")].map(c => c.value) : null;
   if (!nombre) return err("Escribe el nombre.");
   if (l && !l.length) return err("Marca al menos un servidor, o escoge Todos.");
-  const x = { id: persona ? persona.id : id(), nombre, codigo: codigoPersona, vence: fecha($("p-vence").value), activo: persona ? persona.activo : true, servidores: l };
+  const tel = telefono($("p-tel").value); if ($("p-tel").value.trim() && !tel) return err("Ese número no está completo. Escríbelo con el código de área.");
+  const x = { tel, mensaje: $("p-mensaje").value.trim(), id: persona ? persona.id : id(), nombre, codigo: codigoPersona, vence: fecha($("p-vence").value), activo: persona ? persona.activo : true, servidores: l };
   if (persona) Object.assign(persona, x); else datos.personas.push(x);
   $("d-persona").close(); pintar();
 };
@@ -645,6 +699,7 @@ $("p-borrar").onclick = () => { const p = persona; $("d-persona").close(); pregu
 // aviso y código
 $("aviso").oninput = () => { datos.aviso = $("aviso").value.trim(); barra(); };
 $("tmdb").oninput = () => { const v = $("tmdb").value.trim(); datos.tmdb = llaveTmdb(v); $("error-tmdb").textContent = v && !datos.tmdb ? "Esa no parece una llave de TMDB. Tiene 32 letras y números." : ""; barra(); };
+$("pedidos").oninput = () => { const v = $("pedidos").value.trim(); datos.pedidos = telefono(v); $("error-pedidos").textContent = v && !datos.pedidos ? "Ese número no está completo. Escríbelo con el código de área." : ""; barra(); };
 $("mostrar").onclick = () => { const v = $("mostrar").textContent === "Mostrar"; $("ver-codigo").textContent = v ? codigo : "••••-••••-••••"; $("mostrar").textContent = v ? "Ocultar" : "Mostrar"; };
 $("copiar").onclick = () => copiarEn($("copiar"), codigo, () => { $("ver-codigo").textContent = codigo; $("mostrar").textContent = "Ocultar"; });
 $("cambiar").onclick = () => preguntar("¿Cambiar tu código?", "Es el que abre este panel. A tu gente no le cambia nada.", "Cambiar", () => estrenar("Empieza a servir cuando toques Guardar cambios."));

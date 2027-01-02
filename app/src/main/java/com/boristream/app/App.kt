@@ -40,7 +40,7 @@ class App : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
-        com.boristream.app.ui.ponerTema(ajustes.tema.value)
+        com.boristream.app.ui.ponerTema(ajustes.temaDeHoy())
     }
 
     override fun newImageLoader() = ImageLoader.Builder(this)

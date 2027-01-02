@@ -27,6 +27,7 @@ SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category
 import base64
 B64 = lambda t: base64.b64encode(t.encode()).decode()
 VIDEO = "aqz-KE-bpKQ"  # Big Buck Bunny, de la Fundación Blender
+CAPITULO = []  # salió un episodio nuevo
 LIBRE = []  # si sobra una pantalla en la cuenta
 def tmdb(ruta, q):
     if q.get("api_key") != ["ab" * 16]: return {}
@@ -37,7 +38,7 @@ def tmdb(ruta, q):
     if ruta == "company/3": return dict(name="Pixar")
     if ruta == "discover/movie": return dict(results=[dict(id=n, title=f"Película {n}", original_title="y") for n in (19, 22, 25)] if q["with_companies"] == ["3"] and q["page"] == ["1"] else [])
     if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n, poster_path=f"/{n.split()[-1]}.png")] if n[-1].isdigit() else [])
-    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, external_ids=dict(imdb_id="tt" + ruta.split("/")[1]), vote_average=6.9,
+    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, external_ids=dict(imdb_id="tt" + ruta.split("/")[1]), **{"watch/providers": dict(results=dict(US=dict(link="https://www.themoviedb.org/movie/1/watch", flatrate=[dict(provider_name="Netflix", logo_path="/1.png"), dict(provider_name="Netflix Standard with Ads", logo_path="/1.png")], ads=[dict(provider_name="Tubi TV", logo_path="/2.png")])))}, vote_average=6.9,
         videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=VIDEO)]))
     return {}
 def api(q):
@@ -48,8 +49,9 @@ def api(q):
         "get_vod_categories": cat("Acción", "Comedia", "Adultos +18"), "get_vod_streams": PELI,
         "get_series_categories": cat("Drama"), "get_series": SERIE,
         "get_short_epg": {"epg_listings": [dict(title=B64("Caso cerrado"), start_timestamp=str(int(time.time()) - 1500), stop_timestamp=str(int(time.time()) + 1800)), dict(title=B64("Las noticias"), start_timestamp=str(int(time.time()) + 1800), stop_timestamp=str(int(time.time()) + 5400))]},
+        "get_simple_data_table": {"epg_listings": [dict(title=B64(f"Programa {n + 1} del canal {q.get('stream_id', [''])[0]}"), start_timestamp=str(int(time.time()) - 1500 + n * 2700), stop_timestamp=str(int(time.time()) + 1200 + n * 2700)) for n in range(12)]},
         "get_vod_info": {"info": {"plot": "Una historia inventada para probar la ficha.", "genre": "Acción", "releasedate": "2026-01-02", "rating": "7.5", "cast": "Actriz Uno, Actor Dos", "backdrop_path": [img(5)]}},
-        "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 5)] for t in (1, 2)}},
+        "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 6 if CAPITULO and t == 2 else 5)] for t in (1, 2)}},
     }.get(a, [])
 
 def lista(g, n, d=0): return "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="{g}",{g} Canal {i}\n{H}/live/prueba/clave123/{i + d}.ts\n' for i in range(1, n + 1))
@@ -65,7 +67,8 @@ def repo(n):
     def d(k, x): iv = os.urandom(12); return base64.b64encode(iv + AESGCM(k).encrypt(iv, json.dumps(x).encode(), None)).decode()
     c = dict(region="Películas", xtream=True, url=H, usuario="prueba", clave="clave123")
     vence = time.strftime("%Y-%m-%d", time.localtime(time.time() + 3 * 86400))
-    persona = dict(nombre="Ana", poster="falta", arreglos=[dict(n="Película 30", u=f"{H}/img/5.png")],
+    persona = dict(nombre="Ana", pedidos="17875550100", portada=[dict(t="peli", n="Película 40", o="", a="", u=""), dict(t="serie", n="Serie 3", o="", a="", u=""), dict(t="peli", n="No está", o="", a="", u="")] if len(QUITADO) == 1 else [],
+        fiestas=[dict(n="Prueba", d="01-01", h="12-31", t=["#160A2B", "#251443", "#3C2468", "#F5C542", "#6FD3FF"], s="¡Feliz Día de Reyes!")] if len(QUITADO) == 1 else [], poster="falta", arreglos=[dict(n="Película 30", u=f"{H}/img/5.png")],
         addons=[dict(id="ad1", nombre="Addon de prueba", url=f"{H}/addon", subs=True, cats=[dict(t="movie", i="top", n="New"), dict(t="series", i="roto", n="Rota")])] if len(QUITADO) == 1 else [], tmdb="ab" * 16, vence=vence, pausa=len(QUITADO) == 2, minima=2 if len(QUITADO) > 2 else 0, aviso="Aviso de prueba", tema=["#0B1026", "#151C3D", "#222B57", "#1FD8C5", "#FF6F61"],
         eventos=[dict(id="e1", titulo="Pelea de prueba", detalle="Desde San Juan", inicio=int(time.time() * 1000) - 600000, fin=int(time.time() * 1000) + 9000000, canal="NBA TV"),
             dict(id="e2", titulo="Juego de mañana", detalle="", inicio=int(time.time() * 1000) + 95400000, fin=int(time.time() * 1000) + 99900000, canal="Canal Prueba 4")] if len(QUITADO) == 1 else [],
@@ -96,11 +99,13 @@ this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstCh
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
         if u.path == "/v.webm": return self.archivo("v.webm", "video/webm")
         if u.path in ("/libre", "/ocupar"): LIBRE[:] = [1] if u.path == "/libre" else []; return self.dar(b"ok", "text/plain")
+        if u.path == "/capitulo": CAPITULO.append(1); return self.dar(b"ok", "text/plain")
         if u.path == "/quitar": QUITADO.append(1); return self.dar(b"ok", "text/plain")
         if u.path.startswith("/repo/"): return self.dar(repo(u.path[6:]).encode(), "text/plain")
         if u.path in ("/mundo.m3u", "/es.m3u", "/mx.m3u", "/us.m3u", "/pr.m3u"): return self.dar(lista(u.path[1:-4].upper(), 1500 if "mundo" in u.path else 25).encode(), "text/plain")
         if u.path == "/lista.m3u":
             t = "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="Grupo {i%4}",{"PR: Canal Prueba" if i < 11 else "M3U Canal"} {i} HD\n{H}/live/prueba/clave123/{i}.ts\n' for i in range(1, 41))
+            t += f"#EXTINF:-1,PR: Canal Prueba 16 HD\n{H}/live/prueba/clave123/4.ts\n"  # el relevo del 16
             t += "".join(f'#EXTINF:-1 tvg-logo="{img(1)}" group-title="Novelas",La Casa S01E0{i}\n{H}/series/prueba/clave123/{i}.mp4\n' for i in range(1, 4))
             return self.dar(t.encode(), "audio/x-mpegurl")
         if u.path.startswith("/img/"): return self.archivo(u.path[5:], "image/png")
@@ -108,7 +113,7 @@ this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstCh
         if len(p) == 5 and p[2:4] == ["prueba", "clave123"]:
             ext = p[4].split(".")[-1]
             if p[4].startswith("h"): return self.archivo(p[4], "video/mp2t")
-            if p[4] in ("10.ts", "13.ts", "13.m3u8"): return self.send_error(403)  # 10 solo abre en HLS; 13 no abre
+            if p[4] in ("10.ts", "13.ts", "13.m3u8", "16.ts", "16.m3u8"): return self.send_error(403)  # 10 solo abre en HLS; 13 no abre en ninguno; 16 solo en el Segundo
             if ext == "m3u8": return self.archivo("h.m3u8", "application/vnd.apple.mpegurl")
             return self.archivo({"ts": "a.ts", "mp4": "a.mp4", "wmv": "b.wmv"}.get(ext, "no"), "video/mp2t" if ext == "ts" else "video/mp4")
         self.send_error(404)
