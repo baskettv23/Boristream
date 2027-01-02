@@ -42,13 +42,17 @@ fun Pedir(m: Modelo, nombre: String, cerrar: () -> Unit) {
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { foco.requestFocus() } }
     Ventana(cerrar) {
         Text("Pedir «$nombre»", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Text(if (qr) "Escanea esto con la cámara del celular. Se abre WhatsApp con el mensaje escrito." else "Se abre WhatsApp con el mensaje escrito. Solo tienes que enviarlo.", color = Suave, textAlign = TextAlign.Center)
-        if (qr) Qr(enlace, Modifier.size(200.dp))
-        if (!tv) Boton("Abrir WhatsApp", Modifier.fillMaxWidth().focusRequester(foco), Icons.Default.Send) {
+        Text(if (qr) "Escanéalo con la cámara del celular para enviarlo por WhatsApp." else "Se abre WhatsApp con el mensaje escrito. Solo tienes que enviarlo.", color = Suave, textAlign = TextAlign.Center)
+        if (qr) Qr(enlace, Modifier.size(176.dp))
+        // Con el QR no cabe un botón debajo de otro en una pantalla acostada.
+        val botones: @Composable (Modifier) -> Unit = { mod ->
+        if (!tv) Boton(if (qr) "WhatsApp" else "Abrir WhatsApp", mod.focusRequester(foco), Icons.Default.Send) {
             try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(enlace))) } catch (e: android.content.ActivityNotFoundException) { m.aviso = "Este equipo no puede abrir WhatsApp." }
             cerrar()
         }
-        Boton("Cerrar", Modifier.fillMaxWidth().then(if (tv) Modifier.focusRequester(foco) else Modifier), principal = false) { cerrar() }
+        Boton("Cerrar", mod.then(if (tv) Modifier.focusRequester(foco) else Modifier), principal = false) { cerrar() }
+        }
+        if (qr) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { botones(Modifier) } else botones(Modifier.fillMaxWidth())
     }
 }
 

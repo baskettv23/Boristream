@@ -129,7 +129,7 @@ tocar("Crear PIN"); foto("pin"); pin("1357"); pin("1357"); ver("PIN guardado.", 
 tocar("TV"); todas(); ver("Canal Prueba 3"); nohay("Canal Prueba 2", True); foto("oculto")
 tocar("Todas las categorías"); tocar("Adultos XXX"); pin("0000"); ver("PIN incorrecto."); pin("1357"); ver("Canal Prueba 2"); foto("desbloqueado")
 # enlace M3U
-tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("40 canales", 40, False); foto("m3u"); tocar("Series"); todas(); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
+tocar("Inicio"); tocar("Cambiar servidor"); tocar("Segundo"); ver("41 canales", 40, False); foto("m3u"); tocar("Series"); todas(); tocar("La Casa"); ver("2. La Casa S01E02"); tocar("2. La Casa S01E02"); avanza("episodio M3U"); servido("/series/prueba/clave123/2.mp4"); vivo()
 # varios servidores
 for _ in range(4):
     if buscar("Inicio"): break
@@ -171,14 +171,14 @@ tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ve
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
 # pedir un título que no está
-tocar("Principal"); time.sleep(2); ver("¡Feliz Día de Reyes!", 10); ver("Recomendadas", 10); foto("tv-portada"); tocar("Buscar"); escribir(0, "Zzqq"); tecla(111); tocar("Pedir «Zzqq»"); time.sleep(1); ver("Código QR para WhatsApp", 5); foto("tv-pedir"); tocar("Cerrar"); tocar("Cambiar servidor"); time.sleep(2)
+tocar("Inicio"); time.sleep(2); ver("¡Feliz Día de Reyes!", 10); ver("Recomendadas", 10); foto("tv-portada"); tocar("Buscar"); escribir(0, "Zzqq"); tecla(111); tocar("Pedir «Zzqq»"); time.sleep(1); ver("Código QR para WhatsApp", 5); foto("tv-pedir"); tocar("Cerrar"); tocar("Cambiar servidor"); time.sleep(2)
 # pósters que se abren con el foco y ponen el tráiler
 urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46); tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
 ver("Avance en el póster", 25, False); foto("tv-trailer"); avanza("avance en el póster"); vivo()
 tecla(22); time.sleep(1); ver("TMDB 6.9", 5); tecla(20); time.sleep(3); foto("tv-numeros"); tecla(22, 22); time.sleep(4); foto("tv-numeros-3"); tecla(20, 20); time.sleep(4); foto("tv-filas"); vivo()
 # con los dedos (tableta): el primer toque abre el póster, el segundo la película
 tocar("Series"); time.sleep(4); sh("input tap 200 800"); time.sleep(4); foto("tableta-toque"); ver("Avance en el póster", 12, False); time.sleep(6); foto("tableta-6s"); sh("input tap 200 800"); ver("Ver tráiler", 10); foto("tableta-ficha"); tecla(4); time.sleep(1)
-tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("Última vista previa: se ve", 5, False)
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(4)]; ver("TMDB: Conectado", 8, False); foto("tableta-ajustes"); ver("Última vista previa: se ve", 5, False)
 # colecciones
 tocar("Colecciones"); ver("Los juguetes", 40); ver("Sagas  2", 3, False); foto("tv-colecciones"); tocar("Los juguetes"); ver("2 películas", 5); time.sleep(1); foto("tv-coleccion"); tecla(4); time.sleep(1)
 for _ in range(7):  # solo con el control: al entrar, el foco cae en la primera película y al volver, en la colección
@@ -193,8 +193,7 @@ for _ in range(9):
     if buscar("Nuevas · Addon de prueba"): break
     tecla(20); time.sleep(0.6)
 ver("Nuevas · Addon de prueba", 15); ver("Película 40", 5); nohay("Rota"); foto("tv-addon"); vivo()
-tocar("Película 40"); time.sleep(3)
-if not buscar("Ver"): tecla(23)
+x = buscar("Película 40"); [(sh(f"input tap {x[2][0]} {x[2][1]}"), time.sleep(3)) for _ in range(2) if not buscar("Ver")]
 tocar("Ver"); time.sleep(6); tecla(23); time.sleep(1); tocar("Opciones"); time.sleep(1); tocar("Buscar subtítulos"); time.sleep(1); foto("tv-subtitulos"); tocar("Español 1 · Addon de prueba"); time.sleep(1); foto("tv-subtitulo-puesto"); ver("Hola desde el subtítulo", 10); servido("/addon/subtitles/movie/tt40.json")
 for _ in range(5):
     if buscar("Colecciones"): break
