@@ -26,7 +26,7 @@ def esperar(t, s=25, exacto=True):
         time.sleep(.7)
 def ver(t, s=25, exacto=True):
     x = esperar(t, s, exacto); print(("OK   " if x else "FALLA"), "aparece:", t, flush=True)
-    if not x: fallos.append(t); fin(len(fallos) > 5); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
+    if not x: fallos.append(t); fin(len(fallos) > 14); foto("falla"); print([a[0] for a in nodos() if a[0]][:60], flush=True)
     return x
 def fin(cortar=True):
     if not cortar: return
@@ -200,9 +200,9 @@ for _ in range(5):
     tecla(4); time.sleep(1.5)
 foto("tv-tras-subtitulos"); vivo()
 # dónde más está, guía completa, perfiles y capítulos nuevos
-tocar("Buscar"); escribir(0, "118"); tecla(111); time.sleep(2); tocar("Película 118"); ver("También está en", 15); ver("Netflix", 3); ver("Tubi TV", 3); nohay("Netflix Standard"); ver("Datos de JustWatch", 3); foto("tv-donde"); tecla(4); time.sleep(1)
+tocar("Buscar"); escribir(0, "118"); tecla(111); time.sleep(2); sh("input swipe 900 850 900 450 400"); time.sleep(1); tocar("Película 118"); ver("También está en", 15); ver("Netflix", 3); ver("Tubi TV", 3); nohay("Netflix Standard"); ver("Datos de JustWatch", 3); foto("tv-donde"); tecla(4); time.sleep(1)
 tocar("TV en vivo"); time.sleep(2); tocar("Guía"); ver("Programa 2 del canal", 20, False); time.sleep(2); foto("tv-guia"); tecla(20, 20, 22, 22, 22, 22); time.sleep(2); foto("tv-guia-lado"); vivo(); tecla(4); time.sleep(1); nohay("Programa 2 del canal")
-tocar("Cambiar perfil"); ver("¿Quién está viendo?", 5); tocar("Añadir"); escribir(0, "Leo"); tecla(111); foto("tv-perfil-nuevo"); tocar("Perfil de niños"); tocar("Guardar"); ver("Leo", 5); foto("tv-perfiles"); tecla(4); time.sleep(1)
+tocar("Cambiar perfil"); ver("¿Quién está viendo?", 5); tocar("Añadir"); escribir(0, "Leo"); foto("tv-perfil-nuevo"); tocar("Perfil de niños"); tocar("Guardar"); ver("Leo", 5); foto("tv-perfiles"); tecla(4); time.sleep(1)
 tocar("Ajustes"); time.sleep(2); tocar("Categorías para niños"); time.sleep(1)
 for _ in range(4):
     if buscar("Para reír"): break
