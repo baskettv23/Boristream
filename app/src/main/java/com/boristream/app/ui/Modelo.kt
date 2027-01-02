@@ -203,19 +203,21 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     private fun claveSerie(i: Item, perfil: String) = "$perfil|${i.cuenta}|${i.ext}"
     private var buscaNuevos: Job? = null
 
-    /** Revisa las series favoritas y las que se están viendo, pocas veces al día. */
-    private fun verNuevos(buscar: Boolean = false) {
-        if (buscar && System.currentTimeMillis() - ajustes.capitulos < 180 * BuildConfig.MINUTO) return
-        buscaNuevos?.cancel()
+    private var nuevosDe: String? = null
+    /** Revisa las series favoritas y las que se están viendo, pocas veces al día y por perfil. */
+    private fun verNuevos() {
+        if (buscaNuevos?.isActive == true && nuevosDe == perfil.value.id) return
+        buscaNuevos?.cancel(); nuevosDe = perfil.value.id
         buscaNuevos = viewModelScope.launch {
             val v = vista.first { it.cuenta != 0L }; val quien = perfil.value.id
             val series = (d.favoritos(v.cuenta, Tipo.SERIE, v.todo).first() + d.vistos(v.cuenta, Tipo.SERIE, Tipo.EPISODIO, v.todo).first()).distinctBy { it.id }.take(30)
             val m = withContext(Dispatchers.IO) { leerCapitulos() }
-            if (buscar) {
-                for (s in series) { val k = claveSerie(s, quien); try { Novedades.revisar(m[k], repo.capitulos(s))?.let { m[k] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* otra vez será */ } }
-                withContext(Dispatchers.IO) { guardarCapitulos(m) }; ajustes.capitulos = System.currentTimeMillis()
-            }
-            nuevos.clear(); nuevos += series.mapNotNull { s -> Novedades.aviso(m[claveSerie(s, quien)]).takeIf { it.isNotEmpty() }?.let { s to it } }
+            val mostrar = { nuevos.clear(); nuevos += series.mapNotNull { s -> Novedades.aviso(m[claveSerie(s, quien)]).takeIf { it.isNotEmpty() }?.let { s to it } } }
+            mostrar()
+            if (System.currentTimeMillis() - ajustes.capitulos(quien) < 180 * BuildConfig.MINUTO) return@launch
+            delay(3_000)
+            for (s in series) { val k = claveSerie(s, quien); try { Novedades.revisar(m[k], repo.capitulos(s))?.let { m[k] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* otra vez será */ } }
+            withContext(Dispatchers.IO) { guardarCapitulos(m) }; ajustes.ponerCapitulos(quien); mostrar()
         }
     }
     fun serieAbierta(i: Item) {
@@ -365,7 +367,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
                 hechos += c.id
                 preparar(c.id)
             }
-            verNuevos(); delay(3_000); verNuevos(true)
+            verNuevos()
         }
     }
 

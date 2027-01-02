@@ -211,7 +211,7 @@ tocar("Para reír"); foto("tv-ninos-categorias"); tecla(4); time.sleep(1); tocar
 tocar("Películas"); ver("Para reír", 10); nohay("Adultos"); foto("tv-ninos-pelis"); tocar("TV en vivo"); ver("No hay nada en esta categoría.", 10); tocar("Cambiar perfil"); tocar("Ana"); time.sleep(2)
 if buscar("Escribe el PIN", False): foto("tv-ninos-pin"); pin("1357"); time.sleep(2)
 ver("Pelea de prueba", 10)
-urllib.request.urlopen("http://127.0.0.1:8099/capitulo").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("¿Quién está viendo?", 30); foto("tv-quien"); tocar("Ana"); ver("Pelea de prueba", 20)
+urllib.request.urlopen("http://127.0.0.1:8099/capitulo").read(); time.sleep(185); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("¿Quién está viendo?", 30); foto("tv-quien"); tocar("Ana"); ver("Pelea de prueba", 20)
 for _ in range(14):
     if buscar("Capítulos nuevos"): break
     time.sleep(2); sh("input swipe 900 850 900 600 300")
@@ -220,7 +220,11 @@ tocar("Cambiar perfil"); tocar("Editar perfiles"); tocar("Leo"); tocar("Borrar")
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
 tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")
-tocar("Ajustes"); time.sleep(3); sh("input swipe 900 400 900 700 400"); time.sleep(1); tocar("La película o serie")
+tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(5)]
+for _ in range(8):
+    if buscar("La película o serie"): break
+    sh("input swipe 900 450 900 650 400"); time.sleep(1)
+tocar("La película o serie")
 urllib.request.urlopen("http://127.0.0.1:8099/ocupar").read(); time.sleep(46)
 tocar("Mi mezcla"); time.sleep(3); foto("tv-propia"); tocar("Deportes"); time.sleep(3); foto("tv-deportes"); ver("Caso cerrado", 8); ver("Después: Las noticias", 3, False)
 nohay("Vista previa en vivo")  # la única pantalla de esa cuenta está ocupada

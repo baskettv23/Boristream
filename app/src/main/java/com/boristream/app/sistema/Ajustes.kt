@@ -20,9 +20,8 @@ class Ajustes(c: Context) {
     fun ponerPerfiles(l: List<com.boristream.app.datos.Perfil>) { perfiles.value = l; p.edit().putString("perfiles", com.boristream.app.datos.Perfiles.guardar(l)).apply() }
 
     /** Cuándo se buscaron capítulos nuevos por última vez. */
-    var capitulos: Long
-        get() = p.getLong("capitulos", 0)
-        set(v) { p.edit().putLong("capitulos", v).apply() }
+    fun capitulos(perfil: String) = p.getLong("capitulos$perfil", 0)
+    fun ponerCapitulos(perfil: String) = p.edit().putLong("capitulos$perfil", System.currentTimeMillis()).apply()
 
     val sincAuto = MutableStateFlow(p.getBoolean("sincauto", true))
     fun ponerSincAuto(si: Boolean) { sincAuto.value = si; p.edit().putBoolean("sincauto", si).apply() }
