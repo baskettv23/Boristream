@@ -26,12 +26,16 @@ class Tmdb(private val http: OkHttpClient, private val llave: String) {
     fun completar(f: Ficha, nombre: String, serie: Boolean, id: String): Ficha {
         val tipo = if (serie) "tv" else "movie"
         val n = id.takeIf { (it.toLongOrNull() ?: 0L) > 0L } ?: buscar(nombre, tipo) ?: return f
-        val o = pedir("$tipo/$n", "append_to_response" to "videos,images,translations,external_ids", "include_video_language" to "es,en", "include_image_language" to "es,en,null") ?: return f
+        val o = pedir("$tipo/$n", "append_to_response" to "videos,images,translations,external_ids,watch/providers", "include_video_language" to "es,en", "include_image_language" to "es,en,null") ?: return f
         val video = o.get("videos").obj().lista("results").filter { it.txt("site") == "YouTube" && it.txt("type") in listOf("Trailer", "Teaser") }
             .sortedWith(compareBy({ it.txt("type") != "Trailer" }, { it.txt("iso_639_1") != "es" })).firstOrNull()?.txt("key").orEmpty()
         val logo = o.get("images").obj().lista("logos").filter { it.txt("file_path").endsWith(".png") }.sortedBy { it.txt("iso_639_1") != "es" }.firstOrNull()?.txt("file_path").orEmpty()
         // Muchas no tienen sinopsis de México pero sí de España.
         val sinopsis = o.txt("overview").ifEmpty { o.get("translations").obj().lista("translations").filter { it.txt("iso_639_1") == "es" }.map { it.get("data").obj().txt("overview") }.firstOrNull { it.isNotEmpty() }.orEmpty() }
+        // Donde no haya datos del país del equipo (pasa con Puerto Rico) valen los de Estados Unidos.
+        val sitios = o.get("watch/providers").obj()?.get("results").obj().let { r -> listOf(java.util.Locale.getDefault().country, "US").firstNotNullOfOrNull { r?.get(it).obj() } }
+        val donde = listOf("flatrate", "free", "ads").flatMap { sitios.lista(it) }.map { Donde(it.txt("provider_name"), it.txt("logo_path").let { l -> if (l.isEmpty()) "" else IMAGEN + "w92" + l }) }
+            .filter { it.nombre.isNotEmpty() && "Channel" !in it.nombre }.distinctBy { simple(it.nombre).removeSuffix("withads").removeSuffix("standard").take(7) }.take(6)
         val nota = o.txt("vote_average").toFloatOrNull() ?: 0f
         return f.copy(
             sinopsis = sinopsis.ifEmpty { f.sinopsis }, genero = o.lista("genres").take(2).joinToString(", ") { it.txt("name") }.ifEmpty { f.genero },
@@ -39,6 +43,7 @@ class Tmdb(private val http: OkHttpClient, private val llave: String) {
             fondo = o.txt("backdrop_path").let { if (it.isEmpty()) f.fondo else IMAGEN + "w1280" + it }, titulo = if (logo.isEmpty()) "" else IMAGEN + "w500" + logo,
             trailer = video.ifEmpty { f.trailer }, duracion = o.txt("runtime").toIntOrNull()?.takeIf { it > 0 } ?: f.duracion,
             imdb = o.get("external_ids").obj().txt("imdb_id").ifEmpty { o.txt("imdb_id") }.ifEmpty { f.imdb },
+            donde = donde, enlaceDonde = sitios.txt("link").takeIf { it.startsWith("https://") }.orEmpty(),
             tmdb = if (nota > 0) "%.1f".format(java.util.Locale.US, nota) else "",
         )
     }

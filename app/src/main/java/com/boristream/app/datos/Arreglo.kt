@@ -27,7 +27,8 @@ class Arreglo(json: String) {
 
     fun aplicar(c: Categoria): Categoria = tipos[c.tipo].let { t ->
         c.copy(oculta = t != null && c.cat in t.fuera, alias = t?.nombres?.get(c.cat).orEmpty(), lugar = t?.arriba?.get(c.cat) ?: 1_000_000,
-            deporte = Deportes.categoria(c.tipo, c.nombre, destino(c.tipo, c.cat)), seccion = destino(c.tipo, c.cat).takeIf { it != Deportes.SI && it != Deportes.NO }.orEmpty())
+            deporte = Deportes.categoria(c.tipo, c.nombre, destino(c.tipo, c.cat)), seccion = destino(c.tipo, c.cat).takeIf { it != Deportes.SI && it != Deportes.NO }.orEmpty(),
+            nino = Ninos.es(c.nombre) || Ninos.es(t?.nombres?.get(c.cat).orEmpty()))
     }
 
     companion object {

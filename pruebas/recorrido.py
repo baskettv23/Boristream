@@ -199,6 +199,24 @@ for _ in range(5):
     if buscar("Colecciones"): break
     tecla(4); time.sleep(1.5)
 foto("tv-tras-subtitulos"); vivo()
+# dónde más está, guía completa, perfiles y capítulos nuevos
+tocar("Buscar"); escribir(0, "118"); tecla(111); time.sleep(2); tocar("Película 118"); ver("También está en", 15); ver("Netflix", 3); ver("Tubi TV", 3); nohay("Netflix Standard"); ver("Datos de JustWatch", 3); foto("tv-donde"); tecla(4); time.sleep(1)
+tocar("TV en vivo"); time.sleep(2); tocar("Guía"); ver("Programa 2 del canal", 20, False); time.sleep(2); foto("tv-guia"); tecla(20, 20, 22, 22, 22, 22); time.sleep(2); foto("tv-guia-lado"); vivo(); tecla(4); time.sleep(1); nohay("Programa 2 del canal")
+tocar("Cambiar perfil"); ver("¿Quién está viendo?", 5); tocar("Añadir"); escribir(0, "Leo"); tecla(111); foto("tv-perfil-nuevo"); tocar("Perfil de niños"); tocar("Guardar"); ver("Leo", 5); foto("tv-perfiles"); tecla(4); time.sleep(1)
+tocar("Ajustes"); time.sleep(2); tocar("Categorías para niños"); time.sleep(1)
+for _ in range(4):
+    if buscar("Para reír"): break
+    sh("input swipe 900 850 900 350 400"); time.sleep(1)
+tocar("Para reír"); foto("tv-ninos-categorias"); tecla(4); time.sleep(1); tocar("Cambiar perfil"); tocar("Leo"); time.sleep(3); nohay("Pelea de prueba"); foto("tv-ninos-inicio")
+tocar("Películas"); ver("Para reír", 10); nohay("Adultos"); foto("tv-ninos-pelis"); tocar("TV en vivo"); ver("No hay nada en esta categoría.", 10); tocar("Cambiar perfil"); tocar("Ana"); time.sleep(2)
+if buscar("Escribe el PIN", False): foto("tv-ninos-pin"); pin("1357"); time.sleep(2)
+ver("Pelea de prueba", 10)
+urllib.request.urlopen("http://127.0.0.1:8099/capitulo").read(); sh("am force-stop com.boristream.app"); sh("am start -n com.boristream.app/.MainActivity"); ver("¿Quién está viendo?", 30); foto("tv-quien"); tocar("Ana"); ver("Pelea de prueba", 20)
+for _ in range(14):
+    if buscar("Capítulos nuevos"): break
+    time.sleep(2); sh("input swipe 900 850 900 600 300")
+ver("T2 E5", 3, False); foto("tv-capitulos"); [sh("input swipe 900 400 900 900 200") for _ in range(4)]
+tocar("Cambiar perfil"); tocar("Editar perfiles"); tocar("Leo"); tocar("Borrar"); time.sleep(1); x = [y for y in nodos() if y[0] == "Borrar"][-1]; sh(f"input tap {x[2][0]} {x[2][1]}"); time.sleep(2); tocar("Listo"); tecla(4); time.sleep(1); foto("tv-perfil-borrado")
 tocar("Ajustes"); time.sleep(3); [sh("input swipe 900 850 900 250 400") for _ in range(3)]
 # la otra opción: el tráiler de YouTube dentro del póster
 tocar("Tráiler de YouTube"); tocar("Películas"); time.sleep(3); tecla(20, 20, 20); ver("Tráiler en la tarjeta", 25, False); foto("tv-youtube")

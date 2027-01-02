@@ -63,6 +63,7 @@ fun Raiz(m: Modelo = viewModel()) {
             cuentas == null -> {}
             // Solo se cierra el paso si esa versión de verdad se puede descargar.
             minima > BuildConfig.VERSION_CODE && (m.version?.numero ?: 0) >= minima -> PantallaActualizar(m)
+            m.eligiendo -> PantallaPerfiles(m)
             m.fichas.isNotEmpty() -> {
                 BackHandler { m.fichas.removeAt(m.fichas.lastIndex) }
                 val i = m.fichas.last()
@@ -180,9 +181,11 @@ private fun Barra(m: Modelo) {
                 }
             }
         }
-        for (s in listOf(Seccion.BUSCAR, Seccion.AJUSTES)) Box(Modifier.size(44.dp).pulsable(CircleShape, 1.05f) { m.ultimoFoco = null; m.seccion = s }.background(if (m.seccion == s) BanderaRojo else Color.Transparent), Alignment.Center) {
+        val perfil by m.perfil.collectAsStateWithLifecycle()
+        for (s in listOf(Seccion.BUSCAR, Seccion.AJUSTES)) Box(Modifier.size(44.dp).pulsable(CircleShape, 1.05f) { if (s == Seccion.AJUSTES) m.irAjustes() else { m.ultimoFoco = null; m.seccion = s } }.background(if (m.seccion == s) BanderaRojo else Color.Transparent), Alignment.Center) {
             Icon(icono(s), s.titulo, tint = Color.White, modifier = Modifier.size(23.dp))
         }
+        BotonPerfil(m, perfil)
     }
 }
 

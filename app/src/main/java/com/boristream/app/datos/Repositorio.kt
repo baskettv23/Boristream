@@ -26,7 +26,10 @@ data class Integrado(val aviso: String?, val paquete: Paquete?)
 data class Estado(val bien: Boolean, val texto: String)
 data class Servidor(val nombre: String, val tipo: String, val url: String, val region: String = "", val abierto: Boolean = false)
 data class Ficha(val sinopsis: String = "", val genero: String = "", val anio: String = "", val nota: String = "", val reparto: String = "", val fondo: String = "",
-    /** Id de YouTube. */ val trailer: String = "", /** Imagen con el título dibujado. */ val titulo: String = "", val duracion: Int = 0, val tmdb: String = "", val imdb: String = "")
+    /** Id de YouTube. */ val trailer: String = "", /** Imagen con el título dibujado. */ val titulo: String = "", val duracion: Int = 0, val tmdb: String = "", val imdb: String = "",
+    val donde: List<Donde> = emptyList(), val enlaceDonde: String = "")
+/** Servicio donde también está la película o serie. */
+data class Donde(val nombre: String, val logo: String)
 /** Lo que dan en un canal; momentos en milisegundos. */
 data class Programa(val titulo: String, val inicio: Long, val fin: Long)
 
@@ -103,7 +106,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                     Xtream.recorrer(r.body!!.charStream()) { m ->
                         val cat = m["category_id"] ?: return@recorrer
                         val n = m["category_name"].orEmpty().ifBlank { "Sin nombre" }
-                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n)))
+                        cl += arreglo.aplicar(Categoria(-id, tipo, cat, n, cl.size, manual[tipo to cat] ?: Adultos.es(n))).conMarca(manual)
                     }
                 }
                 datos.ponerCategorias(cl)
@@ -138,6 +141,9 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         return u.txt("exp_date").toLongOrNull()?.times(1000) ?: 0
     }
 
+    /** Lo que se marcó o desmarcó a mano para niños manda sobre lo que dice el nombre. */
+    private fun Categoria.conMarca(manual: Map<Pair<String, String>, Boolean>) = manual[NINOS + tipo to cat]?.let { copy(nino = it) } ?: this
+
     private data class Seccion(val tipo: String, val cats: String, val lista: String, val nombre: String)
 
     private suspend fun huerfanas(id: Long, tipo: String, cl: List<Categoria>) {
@@ -160,7 +166,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                 val grupo = e.grupo.ifBlank { "Sin categoría" }
                 if (cats[tipo to grupo] == null) {
                     cats[tipo to grupo] = cats.size
-                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo)))))
+                    datos.ponerCategorias(listOf(arreglo.aplicar(Categoria(-id, tipo, grupo, grupo, cats.size, manual[tipo to grupo] ?: Adultos.es(grupo))).conMarca(manual)))
                 }
                 val guardada = ocultar(e.url, u, p)
                 fun unico(clave: String): String {
@@ -282,6 +288,9 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         return indices[k] ?: Addons.Indice(datos.titulos(c.id, tipo, todo)).also { indices.keys.removeAll { x -> x.startsWith("${c.id}|$tipo|") }; indices[k] = it }
     }
 
+    /** Al cambiar de perfil cambia lo que se puede ver. */
+    fun olvidarIndices() = indices.clear()
+
     /** Lo que el panel escogió para la portada, si este servidor lo tiene. */
     suspend fun portada(c: Cuenta, l: List<Elegida>, todo: Boolean): List<Item> = withContext(Dispatchers.IO) {
         val ids = l.mapNotNull { e -> indice(c, if (e.serie) Tipo.SERIE else Tipo.PELI, todo).buscar(e.parte)?.let { it to e.poster } }.distinctBy { it.first }
@@ -326,6 +335,23 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
     }
 
     /** Lo que dan ahora y después. Solo en cuentas Xtream que tengan guía. */
+    /** Lo que dan en las próximas horas, para la guía completa. */
+    suspend fun guiaLarga(i: Item): List<Programa> = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(i.cuenta)
+        if (c == null || !c.xtream) return@withContext emptyList()
+        val a = acceso(c); val ahora = System.currentTimeMillis()
+        val l = pedir(Xtream.api(a, "get_short_epg", "stream_id" to i.ext, "limit" to "24")).use { Xtream.guia(Xtream.leer(it.body!!.charStream()), ahora, 40) }
+        // Hay servidores que no hacen caso del límite: la tabla del canal trae el día entero.
+        if (l.size in 1..4) try { pedir(Xtream.api(a, "get_simple_data_table", "stream_id" to i.ext)).use { Xtream.guia(Xtream.leer(it.body!!.charStream()), ahora, 40) }.takeIf { it.size > l.size } ?: l } catch (e: CancellationException) { throw e } catch (e: Exception) { l } else l
+    }
+
+    /** Solo los capítulos, sin buscar datos en TMDB. */
+    suspend fun capitulos(i: Item): List<Episodio> = withContext(Dispatchers.IO) {
+        val c = datos.cuenta(i.cuenta) ?: return@withContext emptyList()
+        if (!c.xtream) datos.episodios(i.cuenta, i.ext)
+        else Xtream.episodios(pedir(Xtream.api(acceso(c), "get_series_info", "series_id" to i.ext)).use { Xtream.leer(it.body!!.charStream()) }, i.cuenta, i.ext)
+    }
+
     suspend fun guia(i: Item): List<Programa> = withContext(Dispatchers.IO) {
         val c = datos.cuenta(i.cuenta)
         if (c == null || !c.xtream) return@withContext emptyList()
@@ -452,7 +478,8 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
                 val antes = Arreglo(c.cats)
                 turno.withLock {
                     val l2 = datos.todasLasCategorias(c.id)
-                    datos.cambiarCategorias(l2.map(arreglo::aplicar))
+                    val manual = datos.bloqueos(c.id).associate { (it.tipo to it.cat) to it.bloqueada }
+                    datos.cambiarCategorias(l2.map { arreglo.aplicar(it).conMarca(manual) })
                     val forzado = setOf(Deportes.SI, Deportes.NO)
                     for (k in l2) {
                         val d = arreglo.destino(k.tipo, k.cat); val d0 = antes.destino(k.tipo, k.cat)

@@ -89,6 +89,7 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
     val series by m.seriesNuevas.collectAsStateWithLifecycle()
     val conteos by m.conteos.collectAsStateWithLifecycle()
     val elegidas by m.portada.collectAsStateWithLifecycle()
+    val perfil by m.perfil.collectAsStateWithLifecycle()
     val fiesta = remember(extras) { m.ajustes.fiestaDeHoy() }
     val favs = listOf(Tipo.VIVO, Tipo.PELI, Tipo.SERIE).map { m.favoritos(it).collectAsStateWithLifecycle().value }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -99,7 +100,8 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 Image(painterResource(R.drawable.logo), null, Modifier.size(42.dp))
                 Spacer(Modifier.weight(1f))
                 Boton(cuenta?.nombre ?: "Servidores", Modifier.widthIn(max = 190.dp).semantics { contentDescription = "Cambiar servidor" }, Icons.Default.Public, principal = false) { m.seccion = Seccion.SERVIDORES }
-                BotonIcono(Icons.Default.Settings, "Ajustes") { m.seccion = Seccion.AJUSTES }
+                BotonIcono(Icons.Default.Settings, "Ajustes") { m.irAjustes() }
+                BotonPerfil(m, perfil)
             }
         }
         fiesta?.takeIf { it.saludo.isNotEmpty() }?.let { f -> item("fiesta") {
@@ -107,10 +109,10 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 Icon(Icons.Default.Celebration, null, tint = Turquesa); Text(f.saludo, color = Turquesa, fontWeight = FontWeight.Bold)
             }
         } }
-        if (extras.eventos.isNotEmpty()) item { Carteles(m, extras.eventos, ancha) }
+        if (extras.eventos.isNotEmpty() && !perfil.ninos) item { Carteles(m, extras.eventos, ancha) }
         if (!ancha && conteos.isNotEmpty()) item { Accesos(m, conteos) }
         if (!ancha && (extras.secciones.isNotEmpty() || conteos.any { it.tipo == Tipo.PELI && it.total > 0 })) item { TusSecciones(m, extras.secciones) }
-        if (aviso.isNotEmpty()) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
+        if (aviso.isNotEmpty() && !perfil.ninos) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
         m.version?.let { v ->
             item {
                 Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Superficie).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -128,6 +130,12 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
             }
         }
         if (ancha && elegidas.isNotEmpty()) item("elegidas") { FilaCine(m, "Recomendadas", elegidas) }
+        if (m.nuevos.isNotEmpty()) item("nuevos") {
+            Titulo("Capítulos nuevos", Modifier.padding(horizontal = 20.dp))
+            LazyRow(contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(m.nuevos.toList(), { it.first.id }) { (i, cual) -> Tarjeta("$cual · ${i.nombre}", i.logo, false, Modifier.width(130.dp).recordar(m, "nuevo${i.ext}"), tipo = Tipo.SERIE) { m.abrir(i) } }
+            }
+        }
         val portada = if (elegidas.isNotEmpty()) elegidas else pelis.filter { it.logo.isNotBlank() }.take(5).zip(series.filter { it.logo.isNotBlank() }.take(5) + List(5) { null }).flatMap { (p, s) -> listOfNotNull(p, s) }.ifEmpty { series.filter { it.logo.isNotBlank() }.take(6) }.take(8)
         if (!ancha && portada.isNotEmpty()) item { Portada(m, portada, elegidas.isNotEmpty()) }
         if (ancha && pelis.isNotEmpty()) item { FilaCine(m, "Películas recientes", pelis) }
@@ -386,6 +394,7 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
     var vuelta by remember { mutableIntStateOf(0) }
     var temporada by remember { mutableIntStateOf(-1) }
     val serie = i.tipo == Tipo.SERIE
+    LaunchedEffect(Unit) { if (serie) m.serieAbierta(i) }
     val avances by m.progresoSerie(i).collectAsStateWithLifecycle(emptyList())
     var previo by remember { mutableStateOf<Progreso?>(null) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vuelta++; onPauseOrDispose { } }
@@ -424,7 +433,8 @@ fun PantallaFicha(m: Modelo, i: Item, ancha: Boolean) {
                     }
                 }
             }
-            if (!ancha) { item { Acciones(m, i, serie, listo, previo, ultimo, fav, foco, ver, eps) }; if (ficha.trailer.isNotEmpty()) item { BotonTrailer(ficha) }; item { Resumen(ficha) } }
+            if (ancha && ficha.donde.isNotEmpty()) item("donde") { Tambien(m, ficha) }
+            if (!ancha) { item { Acciones(m, i, serie, listo, previo, ultimo, fav, foco, ver, eps) }; if (ficha.trailer.isNotEmpty()) item { BotonTrailer(ficha) }; item { Resumen(ficha) }; if (ficha.donde.isNotEmpty()) item("donde") { Tambien(m, ficha) } }
             if (serie) {
                 when {
                     error != null -> item { Text(error!!, color = Coral); Spacer(Modifier.height(8.dp)); Boton("Reintentar", Modifier.focusRequester(foco)) { error = null } }

@@ -8,7 +8,7 @@ permissions:
 jobs:
   probar:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -37,7 +37,7 @@ jobs:
           profile: pixel_4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: timeout 2500 bash pruebas/correr.sh
+          script: timeout 3300 bash pruebas/correr.sh
       - name: Guardar capturas en la rama "capturas"
         if: always()
         run: |

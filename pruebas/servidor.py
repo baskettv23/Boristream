@@ -27,6 +27,7 @@ SERIE = [dict(name=f"Serie {i}", series_id=i, cover=img(i), rating="8", category
 import base64
 B64 = lambda t: base64.b64encode(t.encode()).decode()
 VIDEO = "aqz-KE-bpKQ"  # Big Buck Bunny, de la Fundación Blender
+CAPITULO = []  # salió un episodio nuevo
 LIBRE = []  # si sobra una pantalla en la cuenta
 def tmdb(ruta, q):
     if q.get("api_key") != ["ab" * 16]: return {}
@@ -37,7 +38,7 @@ def tmdb(ruta, q):
     if ruta == "company/3": return dict(name="Pixar")
     if ruta == "discover/movie": return dict(results=[dict(id=n, title=f"Película {n}", original_title="y") for n in (19, 22, 25)] if q["with_companies"] == ["3"] and q["page"] == ["1"] else [])
     if ruta.startswith("search/"): n = q["query"][0]; return dict(results=[dict(id=int(n.split()[-1]), title=n, name=n, poster_path=f"/{n.split()[-1]}.png")] if n[-1].isdigit() else [])
-    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, external_ids=dict(imdb_id="tt" + ruta.split("/")[1]), vote_average=6.9,
+    if ruta.startswith(("movie/", "tv/")): return dict(overview="Después de una larga guerra, una historia inventada enseña cómo se ve la sinopsis en dos líneas.", genres=[dict(name="Historia")], release_date="2018-05-01", runtime=108, external_ids=dict(imdb_id="tt" + ruta.split("/")[1]), **{"watch/providers": dict(results=dict(US=dict(link="https://www.themoviedb.org/movie/1/watch", flatrate=[dict(provider_name="Netflix", logo_path="/1.png"), dict(provider_name="Netflix Standard with Ads", logo_path="/1.png")], ads=[dict(provider_name="Tubi TV", logo_path="/2.png")])))}, vote_average=6.9,
         videos=dict(results=[dict(site="YouTube", type="Trailer", iso_639_1="en", key=VIDEO)]))
     return {}
 def api(q):
@@ -48,8 +49,9 @@ def api(q):
         "get_vod_categories": cat("Acción", "Comedia", "Adultos +18"), "get_vod_streams": PELI,
         "get_series_categories": cat("Drama"), "get_series": SERIE,
         "get_short_epg": {"epg_listings": [dict(title=B64("Caso cerrado"), start_timestamp=str(int(time.time()) - 1500), stop_timestamp=str(int(time.time()) + 1800)), dict(title=B64("Las noticias"), start_timestamp=str(int(time.time()) + 1800), stop_timestamp=str(int(time.time()) + 5400))]},
+        "get_simple_data_table": {"epg_listings": [dict(title=B64(f"Programa {n + 1} del canal {q.get('stream_id', [''])[0]}"), start_timestamp=str(int(time.time()) - 1500 + n * 2700), stop_timestamp=str(int(time.time()) + 1200 + n * 2700)) for n in range(12)]},
         "get_vod_info": {"info": {"plot": "Una historia inventada para probar la ficha.", "genre": "Acción", "releasedate": "2026-01-02", "rating": "7.5", "cast": "Actriz Uno, Actor Dos", "backdrop_path": [img(5)]}},
-        "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 5)] for t in (1, 2)}},
+        "get_series_info": {"info": {"plot": "Serie inventada para la prueba.", "genre": "Drama"}, "episodes": {str(t): [dict(id=str(t * 100 + n), episode_num=n, title=f"Capítulo {n}", container_extension="mp4") for n in range(1, 6 if CAPITULO and t == 2 else 5)] for t in (1, 2)}},
     }.get(a, [])
 
 def lista(g, n, d=0): return "#EXTM3U\n" + "".join(f'#EXTINF:-1 tvg-logo="{img(i)}" group-title="{g}",{g} Canal {i}\n{H}/live/prueba/clave123/{i + d}.ts\n' for i in range(1, n + 1))
@@ -97,6 +99,7 @@ this.playVideo=function(){o.events.onStateChange({data:1})};var y=this;d.firstCh
         if u.path.startswith("/tmdb/"): return self.dar(json.dumps(tmdb(u.path[6:], parse_qs(u.query))).encode(), "application/json")
         if u.path == "/v.webm": return self.archivo("v.webm", "video/webm")
         if u.path in ("/libre", "/ocupar"): LIBRE[:] = [1] if u.path == "/libre" else []; return self.dar(b"ok", "text/plain")
+        if u.path == "/capitulo": CAPITULO.append(1); return self.dar(b"ok", "text/plain")
         if u.path == "/quitar": QUITADO.append(1); return self.dar(b"ok", "text/plain")
         if u.path.startswith("/repo/"): return self.dar(repo(u.path[6:]).encode(), "text/plain")
         if u.path in ("/mundo.m3u", "/es.m3u", "/mx.m3u", "/us.m3u", "/pr.m3u"): return self.dar(lista(u.path[1:-4].upper(), 1500 if "mundo" in u.path else 25).encode(), "text/plain")

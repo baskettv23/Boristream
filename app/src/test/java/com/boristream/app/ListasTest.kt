@@ -140,6 +140,20 @@ class ListasTest {
         assertEquals(5, x.fiestas[0].tema.size); assertTrue(Extras.leer("""{"fiestas":[{"n":"x","d":"01-01","h":"12-31","t":["#fff"]}]}""").fiestas.isEmpty())
     }
 
+    @Test fun perfilesGuiaYNovedades() {
+        val l = listOf(Perfil("", "Yo"), Perfil("a", "Leo \"ñ\"", 2, 3, true)); assertEquals(l, Perfiles.leer(Perfiles.guardar(l)))
+        assertEquals(listOf(Perfil("", "")), Perfiles.leer("")); assertEquals(listOf("", "b"), Perfiles.leer("""[{"id":"b","nombre":"B"}]""").map { it.id })
+        for (x in listOf("Kids", "US | KIDS HD", "Niños", "NIÑOS LATINO", "Infantil", "Películas de Animación", "Disney+", "Nickelodeon", "Dibujos animados", "Cartoon Network")) assertTrue(x, Ninos.es(x))
+        for (x in listOf("Acción", "Adultos XXX", "Cartoon XXX", "Kidnap", "Anime", "Terror")) assertFalse(x, Ninos.es(x))
+        fun e(t: Int, n: Int) = Episodio(cuenta = 1, serie = "s", ext = "$t$n", temporada = t, numero = n, nombre = "")
+        assertEquals("1.2|", Novedades.revisar(null, listOf(e(1, 1), e(1, 2)))); assertEquals("1.2|", Novedades.revisar("1.2|", listOf(e(1, 1), e(1, 2))))
+        assertEquals("2.1|T2 E1", Novedades.revisar("1.9|", listOf(e(1, 9), e(2, 1)))); assertEquals("2.1|T2 E1", Novedades.revisar("2.1|T2 E1", listOf(e(2, 1)))) // sigue hasta que se abra
+        assertEquals("1.2|", Novedades.revisar("1.2|", emptyList())); assertEquals("T2 E1", Novedades.aviso("2.1|T2 E1")); assertEquals("2.1|", Novedades.visto("2.1|T2 E1")); assertEquals("", Novedades.aviso(null))
+        val m = 60_000L; val a = Programa("A", 0, 40 * m); val b2 = Programa("B", 60 * m, 90 * m); val c = Programa("C", 80 * m, 200 * m)
+        assertEquals(listOf(a to 10, null to 20, b2 to 30, c to 30), com.boristream.app.ui.trozosGuia(listOf(a, b2, c), 30 * m, 120 * m)) // sin solaparse ni pasarse
+        assertEquals(listOf("com.wbd.stream"), com.boristream.app.ui.paquetes("HBO Max")); assertTrue(com.boristream.app.ui.paquetes("Cinemax Algo").isEmpty())
+    }
+
     @Test fun subtitulos() {
         val srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>¿Qué</i> tal?\r\nBien\r\n\r\n2\r\n00:00:03,000 --> 00:00:05,000\r\n{\\an8}Dos\r\n\r\nbasura\r\n"
         val l = Addons.lineas(srt.toByteArray())

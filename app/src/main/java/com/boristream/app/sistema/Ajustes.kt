@@ -16,6 +16,14 @@ class Ajustes(c: Context) {
     val formatoVivo = MutableStateFlow(p.getString("vivo", "ts")!!)
     val primeroVlc = MutableStateFlow(p.getBoolean("vlc", false))
 
+    val perfiles = MutableStateFlow(com.boristream.app.datos.Perfiles.leer(p.getString("perfiles", "")!!))
+    fun ponerPerfiles(l: List<com.boristream.app.datos.Perfil>) { perfiles.value = l; p.edit().putString("perfiles", com.boristream.app.datos.Perfiles.guardar(l)).apply() }
+
+    /** Cuándo se buscaron capítulos nuevos por última vez. */
+    var capitulos: Long
+        get() = p.getLong("capitulos", 0)
+        set(v) { p.edit().putLong("capitulos", v).apply() }
+
     val sincAuto = MutableStateFlow(p.getBoolean("sincauto", true))
     fun ponerSincAuto(si: Boolean) { sincAuto.value = si; p.edit().putBoolean("sincauto", si).apply() }
 
