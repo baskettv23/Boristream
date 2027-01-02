@@ -104,6 +104,7 @@ fun Raiz(m: Modelo = viewModel()) {
         Avisos(m)
     }
     m.opciones?.let { (e, l) -> ElegirCanal(m, e, l) }
+    m.pidiendo?.let { Pedir(m, it) { m.pidiendo = null } }
     m.pidiendoPin?.let { (motivo, _) -> TecladoPin(motivo, m.errorPin, { m.pidiendoPin = null }, m::escribirPin) }
 }
 

@@ -81,6 +81,8 @@ fun PantallaAjustes(m: Modelo) {
         item { Opcion("Canales en formato TS", formato == "ts", icono = Icons.Default.LiveTv, detalle = "Solo cuentas Xtream") { m.ajustes.ponerFormato("ts") } }
         item { Opcion("Canales en formato HLS", formato == "m3u8", icono = Icons.Default.LiveTv, detalle = "Prueba este si los canales se cortan") { m.ajustes.ponerFormato("m3u8") } }
 
+        item { m.ajustes.relevo.collectAsStateWithLifecycle().value.let { r -> Opcion("Cambiar de servidor solo", r, icono = Icons.Default.SwapHoriz, detalle = "Si un canal no abre, lo busca en otro de tus servidores") { m.ajustes.ponerRelevo(!r) } } }
+
         item { Titulo("Vistas previas") }
         val previas = listOf(Triple(1, "Sin sonido", "Canales y tráilers en movimiento, callados"), Triple(2, "Con sonido", "Suenan al quedarte en uno"), Triple(0, "Apagadas", "Gasta menos internet y no ocupa pantallas de tu cuenta"))
         items(previas, { "previa${it.first}" }) { (n, t, d2) -> Opcion(t, m.ajustes.previas.collectAsStateWithLifecycle().value == n, icono = Icons.Default.Theaters, detalle = d2) { m.ajustes.ponerPrevias(n) } }

@@ -259,8 +259,7 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         val u = a.url.toHttpUrlOrNull()!!.newBuilder().addPathSegment("catalog").addPathSegment(if (l.serie) "series" else "movie").addPathSegment(l.id + ".json").build().toString()
         val metas = pedir(u).use { Addons.metas(Xtream.leer(it.body!!.charStream())) }.take(100)
         val tipo = if (l.serie) Tipo.SERIE else Tipo.PELI
-        val k = "${cuenta.id}|$tipo|$todo|${cuenta.sincronizada}"
-        val indice = indices[k] ?: Addons.Indice(datos.titulos(cuenta.id, tipo, todo)).also { indices.keys.removeAll { x -> x.startsWith("${cuenta.id}|$tipo|") }; indices[k] = it }
+        val indice = indice(cuenta, tipo, todo)
         val antes = traducidos.size
         val ids = kotlinx.coroutines.coroutineScope {
             metas.map { m -> async {
@@ -276,6 +275,18 @@ class Repositorio(base: Base, private val http: OkHttpClient) {
         if (traducidos.size > antes) runCatching { carpeta?.let { java.io.File(it, "titulos.json") }?.writeText(Colecciones.guardar(traducidos.entries.take(5000).map { Saga(it.key, "", false, listOf(it.value)) })) }
         val items = datos.porIds(ids.map { it.first }).associateBy { it.id }
         ids.mapNotNull { (id, poster) -> items[id]?.let { if (poster.isEmpty()) it else it.copy(logo = poster) } }
+    }
+
+    private suspend fun indice(c: Cuenta, tipo: String, todo: Boolean): Addons.Indice {
+        val k = "${c.id}|$tipo|$todo|${c.sincronizada}"
+        return indices[k] ?: Addons.Indice(datos.titulos(c.id, tipo, todo)).also { indices.keys.removeAll { x -> x.startsWith("${c.id}|$tipo|") }; indices[k] = it }
+    }
+
+    /** Lo que el panel escogió para la portada, si este servidor lo tiene. */
+    suspend fun portada(c: Cuenta, l: List<Elegida>, todo: Boolean): List<Item> = withContext(Dispatchers.IO) {
+        val ids = l.mapNotNull { e -> indice(c, if (e.serie) Tipo.SERIE else Tipo.PELI, todo).buscar(e.parte)?.let { it to e.poster } }.distinctBy { it.first }
+        val items = datos.porIds(ids.map { it.first }).associateBy { it.id }
+        ids.mapNotNull { (id, u) -> items[id]?.let { if (u.isEmpty()) it else it.copy(logo = u) } }
     }
 
     /** Subtítulos de los addons para lo que se está viendo, primero en español. */

@@ -72,6 +72,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     val canales = lista { d.recientes(it.cuenta, Tipo.VIVO, it.todo) }
     val pelisNuevas = lista { d.recientes(it.cuenta, Tipo.PELI, it.todo) }
     val seriesNuevas = lista { d.recientes(it.cuenta, Tipo.SERIE, it.todo) }
+    /** Títulos que el panel puso en la portada de Inicio. */
+    val portada: StateFlow<List<Item>> = combine(vista, cuenta.map { it?.sincronizada }.distinctUntilChanged(), ajustes.extras.map { it.portada }.distinctUntilChanged()) { v, _, l -> v to l }
+        .mapLatest { (v, l) -> if (l.isEmpty()) emptyList() else cuenta.value?.takeIf { it.id == v.cuenta }?.let { repo.portada(it, l, v.todo) }.orEmpty() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), emptyList())
+    /** Título que se está pidiendo por WhatsApp. */
+    var pidiendo by mutableStateOf<String?>(null)
     val totales = d.totales().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val estados = mutableStateMapOf<Long, Estado?>()
     val conteos = lista { d.conteos(it.cuenta) }
@@ -251,6 +256,7 @@ class Modelo(a: Application) : AndroidViewModel(a) {
     private var ultimaBusqueda = Long.MAX_VALUE
     /** Al volver a la app se miran los cambios del panel, como mucho una vez por minuto. */
     fun alVolver() {
+        ponerTema(ajustes.temaDeHoy()) // puede haber cambiado el día
         if (System.currentTimeMillis() - ultimaBusqueda > 60_000) viewModelScope.launch { buscarIntegrados(); mantener() }
     }
 
@@ -265,10 +271,11 @@ class Modelo(a: Application) : AndroidViewModel(a) {
         if (r.paquete != null || r.aviso != null) ajustes.ponerExtras(r.paquete?.extras.orEmpty())
         if (seccion == Seccion.PROPIA && ajustes.extras.value.secciones.none { it.id == corte.value.seccion }) seccion = Seccion.INICIO
         r.paquete?.let {
-            ajustes.ponerPersona(it.nombre, it.vence, it.tema); ponerTema(it.tema); ajustes.ponerMinima(it.minima)
+            ajustes.ponerPersona(it.nombre, it.vence, it.tema); ajustes.ponerMinima(it.minima)
             if (repo.llaveTmdb != it.tmdb) { ajustes.tmdb = it.tmdb; repo.llaveTmdb = it.tmdb; fichasListas.clear(); dieces.clear() }
             if (it.minima > BuildConfig.VERSION_CODE && version == null) versionCallada()
         }
+        ponerTema(ajustes.temaDeHoy())
     }
 
     private var ronda: Job? = null

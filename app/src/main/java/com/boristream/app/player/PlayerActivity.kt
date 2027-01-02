@@ -34,6 +34,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.boristream.app.App
+import com.boristream.app.BuildConfig
 import com.boristream.app.datos.*
 import com.boristream.app.ui.*
 import kotlinx.coroutines.*
@@ -44,6 +45,14 @@ data class Pase(
     val cat: String, val url: String, val formato: String, val serie: String = "", val nombreSerie: String = "",
     val temporada: Int = 0, val numero: Int = 0,
 )
+
+/** Temporizador para dormir. Vive fuera del reproductor para que siga contando si se cambia de canal o de película. */
+object Dormir {
+    var hasta by mutableLongStateOf(0L); private set
+    var minutos by mutableIntStateOf(0); private set
+    fun en(m: Int) { minutos = m; hasta = if (m == 0) 0 else android.os.SystemClock.elapsedRealtime() + m * BuildConfig.MINUTO }
+    val falta get() = if (hasta == 0L) Long.MAX_VALUE else hasta - android.os.SystemClock.elapsedRealtime()
+}
 
 object Cola { var pases: List<Pase> = emptyList(); var indice = 0 }
 
@@ -70,6 +79,13 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
     private var aspecto by mutableIntStateOf(0)
     private var otros by mutableStateOf<List<Pair<Cuenta, Item>>>(emptyList())
     private var hoja by mutableStateOf(false)
+    /** Mensaje corto que se quita solo. */
+    private var nota by mutableStateOf("")
+    /** Servidores donde este canal ya no abrió, y el canal que se escogió al principio. */
+    private val probados = HashSet<Long>()
+    private var origen: Pair<List<Pase>, Int>? = null
+    private var codigoOrigen: Int? = null
+    private var avisado = false
     // Subtítulos de los addons: se dibujan aquí, igual con ExoPlayer que con VLC.
     private var ajenos by mutableStateOf<List<Sub>?>(null)
     private var buscandoSubs by mutableStateOf(false)
@@ -101,7 +117,12 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 delay(500)
                 motor?.let { posicion = it.posicion; duracion = it.duracion }
                 // Tras un minuto estable se perdonan los fallos anteriores.
-                if (!cargando && error == null && ++n % 120 == 0) intentos = 0
+                if (!cargando && error == null && ++n % 120 == 0) { intentos = 0; probados.clear(); origen = null }
+                when (Dormir.falta) {
+                    in Long.MIN_VALUE..0L -> { Dormir.en(0); dormir(); break }
+                    in 1L..BuildConfig.MINUTO -> if (!avisado) { avisado = true; nota = "Se apaga en 1 minuto. Puedes cambiarlo en Opciones." }
+                    else -> avisado = false
+                }
                 if (n % 20 == 19) guardar()
             }
         }
@@ -112,10 +133,14 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         guardar(); visible = false; tarea?.cancel(); quitarMotor()
     }
 
+    /** Cierra el reproductor y deja la TV en su pantalla de inicio, para que se duerma sola. */
+    private fun dormir() { finish(); app.primera?.moveTaskToBack(true) }
+
     private fun quitarMotor() { motor?.soltar(); motor = null; marco.removeAllViews() }
 
-    private fun ir(i: Int) {
+    private fun ir(i: Int, solo: Boolean = false) {
         val p = Cola.pases.getOrNull(i) ?: return
+        if (!solo) { probados.clear(); origen = null; nota = "" }
         if (pase != null) guardar()
         Cola.indice = i; pase = p; intentos = 0; codigo = null; otroFormato = false; restante = 0; posicion = 0; duracion = 0; velocidad = 1f; otros = emptyList()
         ajenos = null; ajeno = null; lineas = emptyList(); desfase = 0; buscandoSubs = false
@@ -175,6 +200,8 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         tarea?.cancel()
         // Se suelta ya: con cuentas de una sola pantalla, la conexión vieja bloquearía a la nueva.
         quitarMotor(); cargando = true
+        // Con los dos formatos probados, otro servidor suele arreglarlo antes que seguir insistiendo.
+        if (intentos >= (if (codigo != null) 2 else 3) && relevar(p)) return
         tarea = lifecycleScope.launch {
             if (codigo != null && intentos <= if (vivo) 3 else 1) {
                 // El servidor contestó que no: cambiar de reproductor no ayuda, cambiar de formato y esperar sí.
@@ -186,7 +213,12 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 if (intentos > 1) delay(2_000)
                 abrir(!eraVlc)
             } else {
-                val porque = withTimeoutOrNull(12_000) { app.repo.diagnostico(p.cuenta, vivo, this@PlayerActivity.codigo) }
+                // Si tampoco abrió en los demás, se vuelve al que se escogió y se explica ese.
+                val q = origen?.takeIf { probados.size > 1 }?.let { (l, n) ->
+                    Cola.pases = l; Cola.indice = n; this@PlayerActivity.codigo = codigoOrigen; nota = "Lo probé en ${probados.size} servidores."
+                    l[n].also { pase = it; otros = app.repo.enOtros(it.cuenta, it.nombre, app.todoVisible) }
+                } ?: p
+                val porque = withTimeoutOrNull(12_000) { app.repo.diagnostico(q.cuenta, vivo, this@PlayerActivity.codigo) }
                 cargando = false; mostrar()
                 error = porque ?: "El servidor no responde. Puede estar caído o tu internet está lento."
             }
@@ -219,14 +251,25 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
         }
     }
 
+    /** Pasa solo al mismo canal en un servidor que no se haya probado. */
+    private fun relevar(p: Pase): Boolean {
+        if (!vivo || !app.ajustes.relevo.value) return false
+        if (origen == null) { origen = Cola.pases to Cola.indice; codigoOrigen = codigo }
+        probados += p.cuenta
+        val (c, i) = otros.firstOrNull { it.first.id !in probados } ?: return false
+        nota = "No abre aquí. Probando en ${c.nombre}…"
+        cambiar(i, true)
+        return true
+    }
+
     /** Sigue viendo el mismo canal desde otro servidor. */
-    private fun cambiar(i: Item) {
+    private fun cambiar(i: Item, solo: Boolean = false) {
         hoja = false
         lifecycleScope.launch {
             val l = app.repo.datos.canales(i.cuenta, i.cat).ifEmpty { listOf(i) }
             guardar(); pase = null
             Cola.pases = l.map { Pase(it.cuenta, it.tipo, it.ext, it.nombre, it.logo, it.cat, it.url, it.formato) }
-            ir(l.indexOfFirst { it.ext == i.ext }.coerceAtLeast(0))
+            ir(l.indexOfFirst { it.ext == i.ext }.coerceAtLeast(0), solo)
         }
     }
 
@@ -304,6 +347,8 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                 if (controles && !hoja && sonando && error == null) { delay(5_000); controles = false }
             }
             BackHandler(hoja || (controles && error == null)) { if (hoja) hoja = false else controles = false }
+            LaunchedEffect(nota) { if (nota.isNotEmpty()) { delay(7_000); nota = "" } }
+            if (nota.isNotEmpty()) Text(nota, Modifier.align(Alignment.TopCenter).padding(top = if (controles) 84.dp else 24.dp).background(Color(0xDD0E1A3F), androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).padding(18.dp, 10.dp), color = Color.White)
             if (controles) Controles()
             if (hoja) Opciones()
         }
@@ -408,6 +453,9 @@ class PlayerActivity : ComponentActivity(), Motor.Oyente {
                     }
                 }
             }
+            Titulo("Apagar en")
+            if (Dormir.minutos > 0) Text("Faltan ${(Dormir.falta / BuildConfig.MINUTO + 1).coerceAtLeast(1)} min", Modifier.padding(14.dp, 4.dp), color = Suave)
+            listOf(0 to "No apagar", 30 to "30 minutos", 60 to "1 hora", 90 to "1 hora y media").forEach { (n, t) -> Opcion(t, Dormir.minutos == n, icono = Icons.Default.Bedtime) { Dormir.en(n); avisado = false } }
             if (!vivo) {
                 Titulo("Velocidad")
                 listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v -> Opcion("${v}x", v == velocidad) { velocidad = v; m.velocidad(v) } }

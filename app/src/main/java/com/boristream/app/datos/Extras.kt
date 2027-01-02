@@ -9,6 +9,11 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/** Título que el panel quiere en la portada. */
+data class Elegida(val serie: Boolean, val parte: Parte, val poster: String)
+/** Colores que se ponen solos entre dos fechas ("12-01"). */
+data class Fiesta(val nombre: String, val desde: String, val hasta: String, val tema: List<String>, val saludo: String)
+
 /** Cartel con cuenta regresiva. Los momentos son milisegundos, así cada quien ve su propia hora. */
 data class Evento(val id: String, val titulo: String, val detalle: String, val inicio: Long, val fin: Long, val canales: List<String>)
 /** Sección del menú creada en el panel; sus categorías llevan este id en [Categoria.seccion]. */
@@ -20,7 +25,14 @@ data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<P
     /** Cuándo se usan los pósters de TMDB: "falta", "siempre" o "nunca". */
     val poster: String = "falta",
     /** Pósters corregidos a mano en el panel, por título. */
-    val arreglos: Map<String, String> = emptyMap()) {
+    val arreglos: Map<String, String> = emptyMap(),
+    val portada: List<Elegida> = emptyList(),
+    val fiestas: List<Fiesta> = emptyList(),
+    /** WhatsApp de quien administra, para pedirle títulos; vacío si no quiere pedidos. */
+    val pedidos: String = "") {
+    /** La fiesta de ese día ("12-24"); puede empezar en diciembre y acabar en enero. */
+    fun fiesta(dia: String): Fiesta? = fiestas.firstOrNull { if (it.desde <= it.hasta) dia in it.desde..it.hasta else dia >= it.desde || dia <= it.hasta }
+
     fun arreglo(nombre: String): String? = if (arreglos.isEmpty()) null else arreglos[clave(nombre)]
 
     companion object {
@@ -37,6 +49,10 @@ data class Extras(val eventos: List<Evento> = emptyList(), val secciones: List<P
                         .filter { it.url.startsWith("http") && it.nombre.isNotEmpty() }.distinctBy { it.id },
                     o.txt("poster").takeIf { it in listOf("siempre", "nunca") } ?: "falta",
                     lista(o, "arreglos").filter { it.txt("u").startsWith("http") && it.txt("n").isNotEmpty() }.associate { clave(it.txt("n")) to it.txt("u") },
+                    lista(o, "portada").map { x -> Elegida(x.txt("t") == "serie", Parte(listOf(x.txt("n"), x.txt("o")).map { Tmdb.simple(Tmdb.titulo(it).first) }.filter { it.isNotEmpty() }.distinct(), x.txt("a").toIntOrNull() ?: 0), x.txt("u")) }.filter { it.parte.claves.isNotEmpty() },
+                    lista(o, "fiestas").map { f -> Fiesta(f.txt("n"), f.txt("d"), f.txt("h"), f.get("t")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }.orEmpty(), f.txt("s")) }
+                        .filter { f -> f.desde.length == 5 && f.hasta.length == 5 && f.tema.size == 5 && f.tema.all { it.matches(Regex("#[0-9A-Fa-f]{6}")) } },
+                    o.txt("pedidos").filter { it.isDigit() },
                 )
             }
         } catch (e: Exception) { Extras() }

@@ -107,11 +107,11 @@ object Grupo {
             if (cerrado) emptyList() else l.mapNotNull { it.obj() }.filter { it.txt("activo") != "false" && it.txt("url").isNotEmpty() && !vencio(it.txt("vence"), hoy) }.map {
                 Privado(it.txt("nombre"), it.txt("region"), it.txt("xtream") == "true", Acceso(it.txt("url"), it.txt("usuario"), it.txt("clave")), it.txt("id"), it.get("cats").obj()?.toString().orEmpty())
             },
-            o.txt("aviso").take(200), o.txt("nombre").take(40), vence, pausa,
+            o.txt("aviso").take(420), o.txt("nombre").take(40), vence, pausa,
             o?.get("tema")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }
                 ?.takeIf { l2 -> l2.size == 5 && l2.all { it.matches(Regex("#[0-9A-Fa-f]{6}")) } }.orEmpty(),
             o.txt("minima").toIntOrNull() ?: 0,
-            if (cerrado || o == null) "" else JsonObject().apply { for (k in listOf("eventos", "secciones", "addons", "poster", "arreglos")) o.get(k)?.let { add(k, it) } }.toString(),
+            if (cerrado || o == null) "" else JsonObject().apply { for (k in listOf("eventos", "secciones", "addons", "poster", "arreglos", "portada", "fiestas", "pedidos")) o.get(k)?.let { add(k, it) } }.toString(),
             if (cerrado) "" else o.txt("tmdb"),
         )
     }

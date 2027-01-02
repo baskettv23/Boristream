@@ -131,6 +131,15 @@ class ListasTest {
         assertEquals(listOf(1L, 3L, null, null, 5L, null), listOf(Parte(listOf("thematrix", "matrix"), 1999), Parte(listOf("it"), 2017), Parte(listOf("it"), 2005), Parte(listOf("up"), 2009), Parte(listOf("roma"), 2018), Parte(listOf("no"), 0)).map { i.buscar(it) })
     }
 
+    @Test fun portadaFiestasYPedidos() {
+        val p = abrir(recurso("panel.txt"), "AAAA-2222-BBBB")!!; val x = Extras.leer(p.extras)
+        assertEquals("Te vence el viernes\nAviso", p.aviso); assertEquals("Aviso", abrir(recurso("panel.txt"), "ABCD-2345-WXYZ")!!.aviso)
+        assertEquals(listOf(Elegida(false, Parte(listOf("theunhealer"), 2021), "https://image.tmdb.org/t/p/w500/a.jpg"), Elegida(true, Parte(listOf("miserie"), 0), "")), x.portada)
+        assertEquals("17875550100", x.pedidos)
+        assertEquals(listOf("Año Nuevo", "Año Nuevo", "Reyes Magos", "Reyes Magos", null, "Navidad", null), listOf("12-31", "01-02", "01-03", "01-07", "01-08", "12-24", "10-31").map { x.fiesta(it)?.nombre }) // Halloween está apagado
+        assertEquals(5, x.fiestas[0].tema.size); assertTrue(Extras.leer("""{"fiestas":[{"n":"x","d":"01-01","h":"12-31","t":["#fff"]}]}""").fiestas.isEmpty())
+    }
+
     @Test fun subtitulos() {
         val srt = "\uFEFF1\r\n00:00:01,000 --> 00:00:03,500\r\n<i>¿Qué</i> tal?\r\nBien\r\n\r\n2\r\n00:00:03,000 --> 00:00:05,000\r\n{\\an8}Dos\r\n\r\nbasura\r\n"
         val l = Addons.lineas(srt.toByteArray())

@@ -21,6 +21,8 @@ android {
         buildConfigField("String", "REPO", if (emulador) "\"http://10.0.2.2:8099/repo/\"" else "\"https://raw.githubusercontent.com/baskettv23/Boristream/main/\"")
         buildConfigField("String", "TMDB", if (emulador) "\"http://10.0.2.2:8099/tmdb/\"" else "\"https://api.themoviedb.org/3/\"")
         buildConfigField("String", "YOUTUBE", if (emulador) "\"http://10.0.2.2:8099\"" else "\"https://www.youtube.com\"")
+        // En el emulador un "minuto" del temporizador dura un segundo.
+        buildConfigField("long", "MINUTO", if (emulador) "1000L" else "60000L")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             // Solo para probar en el emulador de GitHub Actions.
@@ -80,6 +82,7 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.code.gson:gson:2.11.0")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     testImplementation("junit:junit:4.13.2")
