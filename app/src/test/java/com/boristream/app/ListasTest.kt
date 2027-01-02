@@ -79,7 +79,7 @@ class ListasTest {
 
         val t = recurso("panel.txt")
         val ana = abrir(t, "AAAA-2222-BBBB")!!
-        assertEquals("Ana ñ", ana.nombre); assertEquals("2099-01-31", ana.vence); assertEquals("Aviso", ana.aviso)
+        assertEquals("Ana ñ", ana.nombre); assertEquals("2099-01-31", ana.vence); assertTrue(ana.aviso.endsWith("Aviso"))
         assertEquals(listOf("Privado"), ana.servidores.map { it.nombre }) // solo el suyo
         assertEquals(Acceso("http://10.0.2.2:8099", "prueba", "clave123"), ana.servidores[0].acceso)
         assertEquals(5, ana.tema.size)

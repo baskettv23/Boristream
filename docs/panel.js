@@ -205,9 +205,9 @@ function pintarPersonas() {
     const sw = boton("", "suave interruptor", () => { p.activo = !p.activo; pintar(); $("personas").children[datos.personas.indexOf(p)].querySelector(".interruptor").focus(); });
     sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", p.activo); sw.setAttribute("aria-label", "Acceso de " + p.nombre); sw.append(crear("i"), p.activo ? "Con acceso" : "En pausa");
     const ver = boton("Ver código", "suave", () => { const v = c.textContent !== p.codigo; c.textContent = v ? p.codigo : "••••-••••-••••"; ver.textContent = v ? "Ocultar" : "Ver código"; });
-    const inv = boton("Copiar invitación", "suave", () => copiarEn(inv, invitacion(p), () => { c.textContent = p.codigo; }));
+    const inv = boton("Copiar", "suave", () => copiarEn(inv, invitacion(p), () => { c.textContent = p.codigo; }), "Copiar la invitación de " + p.nombre);
     if (p.mensaje) q.insertBefore(crear("p", "", "Mensaje: " + p.mensaje), c);
-    const wa = boton("Enviar por WhatsApp", "suave", () => whatsapp(p.tel, invitacion(p)), "Enviar su código a " + p.nombre + " por WhatsApp");
+    const wa = boton("WhatsApp", "suave", () => whatsapp(p.tel, invitacion(p)), "Enviar su código a " + p.nombre + " por WhatsApp");
     m.append(sw, ver, inv, wa);
     if (p.vence && faltan(p.vence) <= 7) m.append(boton("Avisar que vence", "suave", () => whatsapp(p.tel, `Hola ${p.nombre}. Tu acceso a Boristream ${cuando(p.vence).replace(/^V/, "v")}.`), "Avisar a " + p.nombre + " que vence"));
     m.append(boton("Editar", "suave", () => editarPersona(p), "Editar " + p.nombre)); li.append(q, m); ul.append(li);
