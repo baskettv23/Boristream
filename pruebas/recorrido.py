@@ -171,7 +171,7 @@ tocar("Inicio"); tocar("Ajustes"); tocar("Copiar categorías para el panel"); ve
 sh("am force-stop com.boristream.app"); sh("wm size 1920x1080"); sh("wm density 320"); time.sleep(3)
 sh("am start -n com.boristream.app/.MainActivity"); ver("TV en vivo", 40); time.sleep(3); foto("tv-inicio"); tocar("Cambiar servidor"); time.sleep(3); foto("tv-servidores")
 # pedir un título que no está
-tocar("Inicio"); time.sleep(2); ver("¡Feliz Día de Reyes!", 10); ver("Recomendadas", 10); foto("tv-portada"); tocar("Buscar"); escribir(0, "Zzqq"); tecla(111); tocar("Pedir «Zzqq»"); time.sleep(1); ver("Código QR para WhatsApp", 5); foto("tv-pedir"); tocar("Cerrar"); tocar("Cambiar servidor"); time.sleep(2)
+tocar("Inicio"); time.sleep(2); ver("¡Feliz Día de Reyes!", 10); sh("input swipe 900 850 900 450 400"); ver("Recomendadas", 10); time.sleep(2); foto("tv-portada"); tocar("Buscar"); escribir(0, "Zzqq"); tecla(111); tocar("Pedir «Zzqq»"); time.sleep(1); ver("Código QR para WhatsApp", 5); foto("tv-pedir"); tocar("Cerrar"); tocar("Cambiar servidor"); time.sleep(2)
 # pósters que se abren con el foco y ponen el tráiler
 urllib.request.urlopen("http://127.0.0.1:8099/libre").read(); time.sleep(46); tocar("Principal"); time.sleep(2); tocar("Películas"); time.sleep(3); foto("tv-peliculas"); ver("Mejor valoradas", 5); tecla(20, 20, 20); time.sleep(3); foto("tv-poster"); ver("Película  ·  Historia  ·  2018  ·  1 h 48 min", 8); ver("TMDB 6.9", 3)
 ver("Avance en el póster", 25, False); foto("tv-trailer"); avanza("avance en el póster"); vivo()

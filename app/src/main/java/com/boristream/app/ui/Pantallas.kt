@@ -110,6 +110,8 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
             }
         } }
         if (extras.eventos.isNotEmpty() && !perfil.ninos) item { Carteles(m, extras.eventos, ancha) }
+        // Lo que se escogió en el panel va antes que todo lo demás.
+        if (elegidas.isNotEmpty()) item("elegidas") { if (ancha) FilaCine(m, "Recomendadas", elegidas) else Portada(m, elegidas, true) }
         if (!ancha && conteos.isNotEmpty()) item { Accesos(m, conteos) }
         if (!ancha && (extras.secciones.isNotEmpty() || conteos.any { it.tipo == Tipo.PELI && it.total > 0 })) item { TusSecciones(m, extras.secciones) }
         if (aviso.isNotEmpty() && !perfil.ninos) item { AvisoGrupo(m, Modifier.padding(horizontal = 20.dp)) }
@@ -129,15 +131,14 @@ fun PantallaInicio(m: Modelo, ancha: Boolean) {
                 }
             }
         }
-        if (ancha && elegidas.isNotEmpty()) item("elegidas") { FilaCine(m, "Recomendadas", elegidas) }
         if (m.nuevos.isNotEmpty()) item("nuevos") {
             Titulo("Capítulos nuevos", Modifier.padding(horizontal = 20.dp))
             LazyRow(contentPadding = PaddingValues(20.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(m.nuevos.toList(), { it.first.id }) { (i, cual) -> Tarjeta("$cual · ${i.nombre}", i.logo, false, Modifier.width(130.dp).recordar(m, "nuevo${i.ext}"), tipo = Tipo.SERIE) { m.abrir(i) } }
             }
         }
-        val portada = if (elegidas.isNotEmpty()) elegidas else pelis.filter { it.logo.isNotBlank() }.take(5).zip(series.filter { it.logo.isNotBlank() }.take(5) + List(5) { null }).flatMap { (p, s) -> listOfNotNull(p, s) }.ifEmpty { series.filter { it.logo.isNotBlank() }.take(6) }.take(8)
-        if (!ancha && portada.isNotEmpty()) item { Portada(m, portada, elegidas.isNotEmpty()) }
+        val portada = if (elegidas.isNotEmpty()) emptyList() else pelis.filter { it.logo.isNotBlank() }.take(5).zip(series.filter { it.logo.isNotBlank() }.take(5) + List(5) { null }).flatMap { (p, s) -> listOfNotNull(p, s) }.ifEmpty { series.filter { it.logo.isNotBlank() }.take(6) }.take(8)
+        if (!ancha && portada.isNotEmpty()) item { Portada(m, portada) }
         if (ancha && pelis.isNotEmpty()) item { FilaCine(m, "Películas recientes", pelis) }
         if (ancha && series.isNotEmpty()) item { FilaCine(m, "Series recientes", series) }
         if (favs[0].isNotEmpty()) item { FilaItems(m, "Canales favoritos", favs[0]) }
